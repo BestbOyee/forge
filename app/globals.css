@@ -1,1 +1,87 @@
 @import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-canvas: #0a0d11;
+  --color-surface: #11151b;
+  --color-surface-raised: #171c24;
+  --color-surface-subtle: #0d1116;
+  --color-line: #222a35;
+  --color-line-strong: #344152;
+  --color-ink: #e9edf3;
+  --color-ink-muted: #9aa6b6;
+  --color-ink-faint: #6d798a;
+  --color-accent: #ff7a1a;
+  --color-accent-strong: #ff9547;
+  --color-accent-ink: #1c0e03;
+  --color-ok: #3ccf91;
+  --color-ok-soft: #12281f;
+  --color-warn: #f2b544;
+  --color-warn-soft: #2b2312;
+  --color-danger: #f26d6d;
+  --color-danger-soft: #2c1517;
+  --color-info: #6cb6ff;
+  --color-info-soft: #12233a;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-line);
+  }
+
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: rgb(255 122 26 / 0.35);
+    color: #ffffff;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Subtle engineering grid used behind hero sections. */
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+@utility bg-grid-fade {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 0%, black 35%, transparent 78%);
+}
+
+/* Thin scrollbars inside chat panels. */
+@utility scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}

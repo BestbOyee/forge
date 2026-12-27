@@ -1,0 +1,37 @@
+/**
+ * Public type surface of the deterministic engineering engine.
+ * Canonical definitions live in `types/engineering.ts`.
+ */
+export type {
+  BudgetAssessment,
+  BudgetStatus,
+  ComponentCategory,
+  ComplexityLevel,
+  EngineeringBlueprint,
+  EngineeringDiscipline,
+  ExperienceLevel,
+  FeasibilityInput,
+  FeasibilityReport,
+  OverallAssessment,
+  OverallStatus,
+  ProjectComponent,
+  ProjectStage,
+  ProjectSubsystem,
+  ResourceAssessment,
+  ResourceStatus,
+  RiskSeverity,
+  SafetyStatus,
+  SimulationModule,
+  SimulationRequest,
+  SimulationResult,
+  StageStatus,
+  TechnicalAssessment,
+  TechnicalRisk,
+  TechnicalStatus,
+  TimeAssessment,
+  TimeStatus,
+  UnresolvedCategory,
+  UnresolvedRequirement,
+  UnresolvedSeverity,
+  VerificationStatus,
+} from "@/types/engineering";

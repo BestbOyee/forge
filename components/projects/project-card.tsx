@@ -1,0 +1,78 @@
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { ArrowRight, Clock } from "lucide-react";
+import type { EngineeringProject } from "@/types/project";
+import { Card } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { buttonClasses } from "@/components/ui/button";
+import {
+  ComplexityBadge,
+  DisciplineBadge,
+  ProjectStatusBadge,
+} from "@/components/engineering/badges";
+import { getProjectProgress } from "@/lib/projects/workflow";
+import { formatDate } from "@/lib/utils/format";
+
+export function ProjectCard({
+  project,
+  actions,
+}: {
+  project: EngineeringProject;
+  actions?: ReactNode;
+}) {
+  const progress = getProjectProgress(project);
+
+  return (
+    <Card className="flex h-full flex-col">
+      <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <ProjectStatusBadge status={project.status} />
+          <div className="flex flex-wrap gap-1.5">
+            <DisciplineBadge discipline={project.discipline} />
+            <ComplexityBadge complexity={project.complexity} />
+          </div>
+        </div>
+
+        <div>
+          <h3 className="text-base font-semibold tracking-tight text-ink">
+            <Link href={`/projects/${project.id}`} className="hover:text-accent">
+              {project.title}
+            </Link>
+          </h3>
+          <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-muted">
+            {project.description || project.originalIdea}
+          </p>
+        </div>
+
+        <div className="mt-auto space-y-2 pt-1">
+          <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
+            {progress.hasBlueprint ? (
+              <span>
+                {progress.completedStages} of {progress.totalStages} build stages complete
+              </span>
+            ) : (
+              <span>Blueprint not generated yet</span>
+            )}
+            <span className="font-mono text-ink-faint">{progress.percent}%</span>
+          </div>
+          <Progress value={progress.percent} label={`${project.title} stage progress`} />
+          <p className="flex items-center gap-1.5 text-xs text-ink-faint">
+            <Clock className="h-3.5 w-3.5" aria-hidden />
+            Updated {formatDate(project.updatedAt)}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 sm:px-5">
+        <Link
+          href={`/projects/${project.id}`}
+          className={buttonClasses({ variant: "secondary", size: "sm" })}
+        >
+          Open workspace
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </Link>
+        {actions}
+      </div>
+    </Card>
+  );
+}

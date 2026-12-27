@@ -1,0 +1,284 @@
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { ideaInterpretationSchema } from "@/lib/ai/schemas/idea-schema";
+import { blueprintDraftSchema } from "@/lib/ai/schemas/blueprint-schema";
+import { assistantResponseSchema } from "@/lib/ai/schemas/assistant-schema";
+import { toGeminiJsonSchema } from "@/lib/ai/schemas/json-schema";
+import {
+  blueprintRequestSchema,
+  projectIdeaRequestSchema,
+} from "@/lib/validation/project-input";
+import { assistantRequestSchema, assistantProjectContextSchema } from "@/lib/validation/assistant";
+import {
+  validAssistantResponse,
+  validBlueprintDraft,
+  validConstraints,
+  validIdeaRequest,
+  validInterpretation,
+  makeAssistantContext,
+} from "./fixtures";
+
+describe("AI response schemas", () => {
+  it("accepts a valid idea interpretation", () => {
+    const parsed = ideaInterpretationSchema.safeParse(validInterpretation);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.discipline).toBe("robotics-electronics");
+      expect(parsed.data.safetyAssessment.status).toBe("standard");
+    }
+  });
+
+  it("rejects an interpretation with missing fields", () => {
+    const { primaryObjective: _removed, ...incomplete } = validInterpretation;
+    void _removed;
+    const parsed = ideaInterpretationSchema.safeParse(incomplete);
+    expect(parsed.success).toBe(false);
+  });
+
+  it("rejects an interpretation with an unknown discipline or empty title", () => {
+    expect(
+      ideaInterpretationSchema.safeParse({ ...validInterpretation, discipline: "chemical" }).success,
+    ).toBe(false);
+    expect(ideaInterpretationSchema.safeParse({ ...validInterpretation, title: "" }).success).toBe(
+      false,
+    );
+  });
+
+  it("rejects an interpretation with an unexpected structure", () => {
+    expect(ideaInterpretationSchema.safeParse("just text").success).toBe(false);
+    expect(
+      ideaInterpretationSchema.safeParse({ ...validInterpretation, primaryObjective: 42 }).success,
+    ).toBe(false);
+  });
+
+  it("accepts a restricted interpretation with no subsystems or system description", () => {
+    const restricted = {
+      ...validInterpretation,
+      proposedSystem: "Not applicable.",
+      primaryObjective: "Not applicable due to safety restrictions.",
+      mainSubsystems: [],
+      initialTechnicalChallenges: [],
+      realism: {
+        assessment: "unrealistic" as const,
+        explanation: "The project is restricted because it asks for a weapon.",
+        suggestedModifications: ["Choose an educational project instead."],
+      },
+      safetyAssessment: {
+        status: "restricted" as const,
+        guidance: "FORGE does not support the design of weapons or harmful devices.",
+      },
+    };
+    expect(ideaInterpretationSchema.safeParse(restricted).success).toBe(true);
+  });
+
+  it("accepts a valid blueprint draft and trims strings", () => {
+    const parsed = blueprintDraftSchema.safeParse(validBlueprintDraft);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.components).toHaveLength(3);
+      expect(parsed.data.stages).toHaveLength(2);
+    }
+  });
+
+  it("accepts null costs and unknown verification status in a blueprint", () => {
+    const draft = structuredClone(validBlueprintDraft);
+    draft.components[0].estimatedCost = null;
+    draft.components[0].verificationStatus = "unverified";
+    expect(blueprintDraftSchema.safeParse(draft).success).toBe(true);
+  });
+
+  it("rejects a blueprint with invalid quantity, category, cost, or too few stages", () => {
+    const invalidQuantity = structuredClone(validBlueprintDraft);
+    invalidQuantity.components[0].quantity = 0;
+    expect(blueprintDraftSchema.safeParse(invalidQuantity).success).toBe(false);
+
+    const invalidCategory = structuredClone(validBlueprintDraft) as unknown as Record<string, unknown>;
+    (invalidCategory.components as Array<Record<string, unknown>>)[0].category = "magic";
+    expect(blueprintDraftSchema.safeParse(invalidCategory).success).toBe(false);
+
+    const negativeCost = structuredClone(validBlueprintDraft);
+    negativeCost.components[0].estimatedCost = -5;
+    expect(blueprintDraftSchema.safeParse(negativeCost).success).toBe(false);
+
+    const tooFewStages = { ...structuredClone(validBlueprintDraft), stages: [{ ...validBlueprintDraft.stages[0] }] };
+    expect(blueprintDraftSchema.safeParse(tooFewStages).success).toBe(false);
+  });
+
+  it("rejects a blueprint that claims components are verified", () => {
+    const draft = structuredClone(validBlueprintDraft) as unknown as {
+      components: Array<Record<string, unknown>>;
+    };
+    draft.components[0].verificationStatus = "verified";
+    expect(blueprintDraftSchema.safeParse(draft).success).toBe(false);
+  });
+
+  it("accepts a valid assistant response and rejects an empty answer", () => {
+    expect(assistantResponseSchema.safeParse(validAssistantResponse).success).toBe(true);
+    expect(assistantResponseSchema.safeParse({ ...validAssistantResponse, answer: "" }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("request validation", () => {
+  it("accepts a valid project idea request", () => {
+    const parsed = projectIdeaRequestSchema.safeParse(validIdeaRequest);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.idea).toBe(validIdeaRequest.idea);
+      expect(parsed.data.availableTime.totalHours).toBe(12);
+    }
+  });
+
+  it("rejects an idea that is too short or an unknown discipline", () => {
+    expect(projectIdeaRequestSchema.safeParse({ ...validIdeaRequest, idea: "robot" }).success).toBe(
+      false,
+    );
+    expect(
+      projectIdeaRequestSchema.safeParse({ ...validIdeaRequest, discipline: "chemical" }).success,
+    ).toBe(false);
+  });
+
+  it("rejects invalid numeric constraints", () => {
+    expect(projectIdeaRequestSchema.safeParse({ ...validIdeaRequest, budget: -5 }).success).toBe(false);
+    expect(
+      projectIdeaRequestSchema.safeParse({
+        ...validIdeaRequest,
+        availableTime: { hoursPerWeek: 500, weeks: 2, totalHours: 1000 },
+      }).success,
+    ).toBe(false);
+    expect(
+      projectIdeaRequestSchema.safeParse({
+        ...validIdeaRequest,
+        availableTime: { hoursPerWeek: 4, weeks: 1.5, totalHours: 6 },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("recomputes totalHours and removes duplicate tools server-side", () => {
+    const parsed = projectIdeaRequestSchema.safeParse({
+      ...validIdeaRequest,
+      availableTools: ["Multimeter", " multimeter ", "Screwdriver"],
+      availableTime: { hoursPerWeek: 5, weeks: 2, totalHours: 999 },
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.availableTime.totalHours).toBe(10);
+      expect(parsed.data.availableTools).toEqual(["Multimeter", "Screwdriver"]);
+    }
+  });
+
+  it("allows missing budget and unknown time by storing them as null", () => {
+    const parsed = projectIdeaRequestSchema.safeParse({
+      ...validIdeaRequest,
+      budget: null,
+      availableTime: { hoursPerWeek: null, weeks: null },
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.budget).toBeNull();
+      expect(parsed.data.availableTime.totalHours).toBeNull();
+    }
+  });
+
+  it("validates the blueprint request wrapper", () => {
+    const valid = blueprintRequestSchema.safeParse({
+      interpretation: validInterpretation,
+      constraints: validConstraints,
+    });
+    expect(valid.success).toBe(true);
+    expect(
+      blueprintRequestSchema.safeParse({ interpretation: {}, constraints: validConstraints }).success,
+    ).toBe(false);
+  });
+
+  it("validates the assistant request and project context", () => {
+    const context = makeAssistantContext();
+    expect(assistantProjectContextSchema.safeParse(context).success).toBe(true);
+
+    const request = {
+      message: "Why do I need the ultrasonic sensor?",
+      history: [{ role: "user", content: "Hello" }],
+      projectContext: context,
+    };
+    expect(assistantRequestSchema.safeParse(request).success).toBe(true);
+    expect(assistantRequestSchema.safeParse({ ...request, message: "" }).success).toBe(false);
+    expect(
+      assistantRequestSchema.safeParse({
+        ...request,
+        projectContext: { ...context, projectId: "" },
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("toGeminiJsonSchema", () => {
+  const schema = z.object({
+    name: z.string().min(2).describe("Name"),
+    kind: z.enum(["a", "b"]),
+    count: z.number().int().min(1).max(10),
+    note: z.string().nullable(),
+    items: z.array(z.string()).min(1).max(3),
+  });
+
+  it("produces a cleaned object schema for Gemini", () => {
+    const json = toGeminiJsonSchema(schema) as Record<string, unknown>;
+    expect(json.$schema).toBeUndefined();
+    expect(json.type).toBe("object");
+    const properties = json.properties as Record<string, Record<string, unknown>>;
+    expect(properties.name.description).toBe("Name");
+    expect(properties.name.minLength).toBeUndefined();
+    expect(properties.items.minItems).toBeUndefined();
+    expect(properties.items.maxItems).toBeUndefined();
+    expect(properties.count.minimum).toBeUndefined();
+    expect(properties.count.maximum).toBeUndefined();
+    expect(properties.note.type).toEqual(["string", "null"]);
+    expect(json.required).toEqual(["name", "kind", "count", "note", "items"]);
+  });
+
+  it("merges nullable unions into a type array", () => {
+    const nullableSchema = z.object({
+      cost: z.number().min(0).max(100).nullable().describe("Estimated cost"),
+      kind: z.enum(["a", "b"]).nullable(),
+    });
+    const json = toGeminiJsonSchema(nullableSchema) as Record<string, unknown>;
+    const properties = json.properties as Record<string, Record<string, unknown>>;
+    expect(properties.cost.anyOf).toBeUndefined();
+    expect(properties.cost.type).toEqual(["number", "null"]);
+    expect(properties.cost.description).toBe("Estimated cost");
+    expect(properties.cost.minimum).toBeUndefined();
+    expect(properties.kind.anyOf).toBeUndefined();
+    expect(properties.kind.type).toEqual(["string", "null"]);
+    expect(properties.kind.enum).toEqual(["a", "b", null]);
+  });
+
+  it("simplifies the blueprint schema so Gemini accepts it", () => {
+    const json = toGeminiJsonSchema(blueprintDraftSchema) as Record<string, unknown>;
+    const serialized = JSON.stringify(json);
+    expect(serialized).not.toContain("anyOf");
+    expect(serialized).not.toContain("maxItems");
+    expect(serialized).not.toContain("\"minimum\"");
+    expect(serialized).not.toContain("\"maximum\"");
+    const properties = json.properties as Record<string, Record<string, unknown>>;
+    const components = properties.components as Record<string, unknown>;
+    const componentItems = components.items as Record<string, unknown>;
+    const componentProps = componentItems.properties as Record<string, Record<string, unknown>>;
+    expect(componentProps.estimatedCost.type).toEqual(["number", "null"]);
+  });
+
+  it("converts const keywords into single-value enums", () => {
+    const literalSchema = z.object({ mode: z.literal("fast") });
+    const json = toGeminiJsonSchema(literalSchema) as Record<string, unknown>;
+    const properties = json.properties as Record<string, Record<string, unknown>>;
+    expect(properties.mode.const).toBeUndefined();
+    expect(properties.mode.enum).toEqual(["fast"]);
+  });
+
+  it("works on the real AI response schemas", () => {
+    for (const s of [ideaInterpretationSchema, blueprintDraftSchema, assistantResponseSchema]) {
+      const json = toGeminiJsonSchema(s) as Record<string, unknown>;
+      expect(json.type).toBe("object");
+      expect(Array.isArray(json.required)).toBe(true);
+    }
+  });
+});

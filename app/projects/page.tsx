@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { ProjectsView } from "@/components/projects/projects-view";
+
+export const metadata: Metadata = {
+  title: "My Projects",
+  description: "Engineering projects saved in this browser.",
+};
+
+export default function ProjectsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="animate-pulse space-y-4" aria-hidden>
+          <div className="h-20 rounded-lg border border-line bg-surface" />
+          <div className="h-64 rounded-lg border border-line bg-surface" />
+        </div>
+      }
+    >
+      <ProjectsView />
+    </Suspense>
+  );
+}
