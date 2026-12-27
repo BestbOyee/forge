@@ -1,3 +1,5 @@
+import "server-only";
+
 import type { AiErrorCode } from "@/types/ai";
 
 const HTTP_STATUS_BY_CODE: Record<AiErrorCode, number> = {

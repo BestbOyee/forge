@@ -132,20 +132,26 @@ export function classifyAiError(error: unknown): AiError {
   );
 }
 
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, context: string): Promise<T> {
+function timeoutError(): AiError {
+  return new AiError(
+    "AI_TIMEOUT",
+    "The AI service took too long to respond. Please try again.",
+  );
+}
+
+function remainingTimeOrThrow(deadline: number): number {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) throw timeoutError();
+  return remaining;
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       promise,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          const timeoutError = new AiError(
-            "AI_TIMEOUT",
-            "The AI service took too long to respond. Please try again.",
-          );
-          logAiError(timeoutError, context);
-          reject(timeoutError);
-        }, timeoutMs);
+        timer = setTimeout(() => reject(timeoutError()), Math.max(1, timeoutMs));
       }),
     ]);
   } finally {
@@ -194,6 +200,7 @@ export interface StructuredGenerationOptions<T> {
   operation: string;
   temperature?: number;
   maxOutputTokens?: number;
+  /** Overall time budget in milliseconds for the whole call, including tool rounds. */
   timeoutMs?: number;
   tools?: AiFunctionTool[];
   executeTool?: (call: {
@@ -237,6 +244,7 @@ export async function generateStructured<T>(
   const config = getAiModelConfig();
   const ai = getGeminiClient(config.apiKey);
   const timeoutMs = options.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS;
+  const deadline = Date.now() + timeoutMs;
   const maxToolRounds = options.maxToolRounds ?? MAX_TOOL_ROUNDS_DEFAULT;
 
   const tools = options.tools?.map((tool) => ({
@@ -268,13 +276,16 @@ export async function generateStructured<T>(
 
   let interaction: InteractionLike;
   try {
+    const remaining = remainingTimeOrThrow(deadline);
     interaction = (await withTimeout(
-      ai.interactions.create({
-        ...requestBase,
-        system_instruction: options.systemInstruction,
-      }),
-      timeoutMs,
-      options.operation,
+      ai.interactions.create(
+        {
+          ...requestBase,
+          system_instruction: options.systemInstruction,
+        },
+        { timeout_ms: remaining },
+      ),
+      remaining,
     )) as unknown as InteractionLike;
   } catch (error) {
     const aiError = classifyAiError(error);
@@ -330,17 +341,20 @@ export async function generateStructured<T>(
     );
 
     try {
+      const remaining = remainingTimeOrThrow(deadline);
       interaction = (await withTimeout(
-        ai.interactions.create({
-          model: config.model,
-          previous_interaction_id: interaction.id,
-          input: toolResults,
-          response_format: responseFormat,
-          generation_config: generationConfig,
-          ...(tools.length > 0 ? { tools } : {}),
-        }),
-        timeoutMs,
-        options.operation,
+        ai.interactions.create(
+          {
+            model: config.model,
+            previous_interaction_id: interaction.id,
+            input: toolResults,
+            response_format: responseFormat,
+            generation_config: generationConfig,
+            ...(tools.length > 0 ? { tools } : {}),
+          },
+          { timeout_ms: remaining },
+        ),
+        remaining,
       )) as unknown as InteractionLike;
     } catch (error) {
       const aiError = classifyAiError(error);

@@ -1,3 +1,5 @@
+import "server-only";
+
 import { AiError } from "@/lib/ai/errors";
 
 /**
@@ -14,11 +16,14 @@ import { AiError } from "@/lib/ai/errors";
  */
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
-/** Upper bound for a single Gemini request, including tool rounds. */
-export const DEFAULT_AI_TIMEOUT_MS = 60_000;
+/** Upper bound for one Gemini operation, including all tool rounds. */
+export const DEFAULT_AI_TIMEOUT_MS = 50_000;
 
 /** Reasoning level passed to Gemini's generation config for these tasks. */
 export const AI_THINKING_LEVEL = "low" as const;
+
+/** Accept plain Gemini model IDs such as "gemini-3.5-flash-lite". */
+const MODEL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
 export interface AiModelConfig {
   apiKey: string;
@@ -36,10 +41,16 @@ export function getAiModelConfig(
   if (!apiKey) {
     throw new AiError(
       "AI_NOT_CONFIGURED",
-      "AI features are not configured. Set GEMINI_API_KEY in .env.local and restart the server.",
+      "AI features are not configured on the server. Set GEMINI_API_KEY in the server environment and restart.",
     );
   }
 
   const model = env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  if (!MODEL_ID_PATTERN.test(model)) {
+    throw new AiError(
+      "AI_NOT_CONFIGURED",
+      "GEMINI_MODEL is not a valid model ID. Use a name like gemini-3.5-flash-lite, or leave it empty for the default.",
+    );
+  }
   return { apiKey, model };
 }

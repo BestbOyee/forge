@@ -49,6 +49,35 @@ started. Nothing crashes.
 `.env.local` is ignored by git. Only the server-side AI modules read these values; no key is ever
 sent to the browser or written to logs.
 
+### AI health check
+
+`GET /api/ai/health` reports whether Gemini configuration is present, without ever returning the
+key. It reads the environment at request time and is never cached.
+
+- Configured: `200` with `{ "status": "ok", "provider": "google-gemini", "configured": true, "model": "<model>" }`
+- Missing or invalid config: `503` with `"configured": false`, `"model": null`, and a short message
+
+Use it after deployment to confirm `GEMINI_API_KEY` reached the server and to see which model is
+selected. It does not call Gemini.
+
+### Deploying on Vercel
+
+1. Add `GEMINI_API_KEY` (required) and `GEMINI_MODEL` (optional) in Vercel: Project Settings ->
+   Environment Variables, for Production and Preview. Do not add `.env.local` to git.
+2. Redeploy so the new variables are available to the serverless functions.
+3. Open `/api/ai/health` on the deployment. `configured` must be `true`.
+4. Run one AI action (for example, interpret a test idea). If it fails with `AI_UNAVAILABLE` or
+   `AI_TIMEOUT`, the selected model may be under heavy demand; set `GEMINI_MODEL` to
+   `gemini-3.5-flash-lite` (or remove it) and redeploy.
+5. AI requests run only in Node.js route handlers with `maxDuration = 60` (health: `10`). The AI
+   client uses a single 50-second budget per operation, including assistant tool rounds, so it can
+   return a clear `AI_TIMEOUT` JSON error before the platform limit.
+
+Troubleshooting: `AI_NOT_CONFIGURED` means the key is missing or `GEMINI_MODEL` is not a valid
+model ID. `AI_AUTH_FAILED` means the key was rejected. `AI_RATE_LIMITED`, `AI_UNAVAILABLE`, and
+`AI_TIMEOUT` are retryable provider conditions. `AI_INVALID_RESPONSE` means the model returned
+JSON that failed validation. No error message includes the key.
+
 ## Scripts
 
 | Command             | Purpose |

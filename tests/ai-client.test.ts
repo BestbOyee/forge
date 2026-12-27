@@ -78,6 +78,17 @@ describe("model configuration", () => {
       "my-custom-model",
     );
   });
+
+  it("rejects an invalid GEMINI_MODEL value with a clear configuration error", () => {
+    try {
+      getAiModelConfig({ GEMINI_API_KEY: "k", GEMINI_MODEL: "not a model!" });
+      throw new Error("Expected getAiModelConfig to fail");
+    } catch (error) {
+      expect(error).toBeInstanceOf(AiError);
+      expect((error as AiError).code).toBe("AI_NOT_CONFIGURED");
+      expect((error as AiError).userMessage).toContain("GEMINI_MODEL");
+    }
+  });
 });
 
 describe("classifyAiError", () => {
@@ -180,6 +191,46 @@ describe("generateStructured", () => {
       code: "AI_TIMEOUT",
       httpStatus: 504,
     });
+  });
+
+  it("passes a request timeout to the SDK within the overall budget", async () => {
+    createMock.mockResolvedValue(completed(validReply));
+    await generateStructured({ ...baseOptions, timeoutMs: 5_000 });
+    const requestOptions = createMock.mock.calls[0][1];
+    expect(typeof requestOptions.timeout_ms).toBe("number");
+    expect(requestOptions.timeout_ms).toBeGreaterThan(0);
+    expect(requestOptions.timeout_ms).toBeLessThanOrEqual(5_000);
+  });
+
+  it("uses one shared time budget across tool rounds", async () => {
+    let round = 0;
+    createMock.mockImplementation(async () => {
+      round += 1;
+      if (round === 1) {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        return {
+          id: "int-1",
+          status: "requires_action",
+          steps: [
+            { type: "function_call", id: "call-1", name: "run_feasibility_check", arguments: {} },
+          ],
+        };
+      }
+      return new Promise(() => {});
+    });
+    const startedAt = Date.now();
+    await expect(
+      generateStructured({
+        ...baseOptions,
+        timeoutMs: 80,
+        tools: [{ name: "run_feasibility_check", description: "check", parameters: {} }],
+        executeTool: () => "{}",
+      }),
+    ).rejects.toMatchObject({ code: "AI_TIMEOUT" });
+    expect(Date.now() - startedAt).toBeLessThan(500);
+    const firstBudget = createMock.mock.calls[0][1].timeout_ms as number;
+    const secondBudget = createMock.mock.calls[1][1].timeout_ms as number;
+    expect(secondBudget).toBeLessThan(firstBudget);
   });
 
   it("maps rate limit, auth, network, and server failures", async () => {
