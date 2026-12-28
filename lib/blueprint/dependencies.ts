@@ -190,6 +190,7 @@ const STATUS_TEXT: Record<BuildTaskStatus, string> = {
   "in-progress": "in progress",
   blocked: "blocked",
   completed: "completed",
+  "needs-revision": "needs revision",
 };
 
 export function isTaskCompletionValid(task: Pick<BuildTask, "status" | "completedValidity">): boolean {
@@ -270,7 +271,14 @@ export function computeTaskStatuses(
   const byId = new Map(tasks.map((task) => [task.id, task]));
   const blockers = new Map<string, TaskBlockingPrerequisite[]>();
   const next = tasks.map((task) => {
-    if (task.status === "completed" || task.status === "in-progress") return task;
+    if (task.status === "completed" || task.status === "in-progress" || task.status === "needs-revision") {
+      return task;
+    }
+    // A student-reported blocker is kept until the student explicitly unblocks it.
+    if (task.status === "blocked" && task.blockedReason?.trim()) {
+      blockers.set(task.id, prerequisiteBlockers(task, byId));
+      return task;
+    }
     const taskBlockers = prerequisiteBlockers(task, byId);
     blockers.set(task.id, taskBlockers);
     const status: BuildTaskStatus = taskBlockers.length === 0 ? "ready" : "blocked";

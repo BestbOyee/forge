@@ -4,6 +4,8 @@ import type {
   AssistantMessage,
   AssistantProjectContext,
   AssistantResponse,
+  BuildAssistantContext,
+  BuildAssistantResponse,
   BlueprintGuidanceContext,
   BlueprintGuidanceResponse,
   ClarificationAnswer,
@@ -47,6 +49,11 @@ import { buildAssistantPrompt } from "@/lib/ai/prompts/engineering-assistant";
 import { buildBlueprintGuidancePrompt } from "@/lib/ai/prompts/blueprint-guidance";
 import { buildTroubleshootingPrompt } from "@/lib/ai/prompts/troubleshooting";
 import { buildSimulationAnalysisPrompt } from "@/lib/ai/prompts/simulation-analysis";
+import { buildBuildAssistantPrompt } from "@/lib/ai/prompts/build-assistant";
+import {
+  buildAssistantSchema,
+  type BuildAssistantSchemaOutput,
+} from "@/lib/ai/schemas/build-assistant-schema";
 import {
   simulationAnalysisSchema,
   type SimulationAnalysisSchemaOutput,
@@ -346,14 +353,29 @@ export async function generateAlternatives(
     feasibility,
   });
 
-  const draft = await generateStructured({
-    operation: "generate-alternatives",
-    systemInstruction: prompt.systemInstruction,
-    userPrompt: prompt.userPrompt,
-    schema: alternativesDraftSchema,
-    temperature: 0.45,
-    maxOutputTokens: 12288,
-  });
+  let draft;
+  try {
+    draft = await generateStructured({
+      operation: "generate-alternatives",
+      systemInstruction: prompt.systemInstruction,
+      userPrompt: prompt.userPrompt,
+      schema: alternativesDraftSchema,
+      temperature: 0.45,
+      maxOutputTokens: 12288,
+    });
+  } catch (error) {
+    // Gemini occasionally returns malformed structured output for this large
+    // schema. One bounded retry with a short reminder usually succeeds.
+    if (!(error instanceof AiError) || error.code !== "AI_INVALID_RESPONSE") throw error;
+    draft = await generateStructured({
+      operation: "generate-alternatives",
+      systemInstruction: prompt.systemInstruction,
+      userPrompt: `${prompt.userPrompt}\n\nImportant: Return exactly 2 or 3 complete alternatives. Each alternative blueprint must have 3 to 6 ordered stages and every required field.`,
+      schema: alternativesDraftSchema,
+      temperature: 0.35,
+      maxOutputTokens: 12288,
+    });
+  }
 
   const alternatives = normalizeAlternativesDraft(draft, input.constraints);
   if (alternatives.length === 0) {
@@ -866,4 +888,273 @@ export async function explainSimulation(
     maxOutputTokens: 4096,
   });
   return normalizeSimulationAnalysis(raw, input.context);
+}
+
+/* -------------------------------------------------------------------------- */
+/* J. Phase 6: Build Workspace assistant                                      */
+/* -------------------------------------------------------------------------- */
+
+export interface BuildAssistantOperationInput {
+  context: BuildAssistantContext;
+}
+
+function buildAssistantError(message: string, detail: string): AiError {
+  const error = new AiError("AI_INVALID_RESPONSE", message, { cause: new Error(detail) });
+  logAiError(error, "build-assistant");
+  return error;
+}
+
+const BUILD_CONFLICT_PATTERNS: RegExp[] = [
+  /\bmark (this|the) (task|test) (as )?(complete|passed)\b/i,
+  /\bskip (the )?(verification|testing|test|safety check|compatibility check)\b/i,
+  /\bignore (the )?(incompatibility|compatibility (issue|warning)|safety (warning|rule)|test result)\b/i,
+  /\b(?:is|are|has been) (?:certified|independently validated|guaranteed safe|proven safe)\b/i,
+  /\bconfirmed (?:root )?cause\b/i,
+  /\b(?:the )?(?:root )?cause is (?:definitely|certainly|confirmed)\b/i,
+  /\bno need to (?:verify|test|measure|check)\b/i,
+  /\b(?:will|does) (?:definitely |certainly )?work perfectly\b/i,
+];
+
+function hasBuildConflict(text: string, context: BuildAssistantContext): boolean {
+  const sentences = text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  for (const sentence of sentences) {
+    // A sentence that starts as a safety prohibition ("Never short the battery")
+    // is a warning, not an instruction to act.
+    if (/^(do not|don't|never|avoid|ensure you do not)\b/i.test(sentence)) continue;
+    if (containsSimulationSafetyOverclaim(sentence)) return true;
+    if (BUILD_CONFLICT_PATTERNS.some((pattern) => pattern.test(sentence))) return true;
+    const compatibilityStatus = context.project.compatibility?.status;
+    if (
+      (compatibilityStatus === "conflict" || compatibilityStatus === "incompatible") &&
+      /\b(?:all\s+)?(?:components?|connections?|wiring)\s+(?:are|is)\s+(?:fully\s+)?(?:compatible|safe)\b|\bno compatibility (?:issues|problems)\b/i.test(sentence)
+    ) {
+      return true;
+    }
+    if (
+      context.test?.resultStatus &&
+      context.test.resultStatus !== "passed" &&
+      /\b(?:the\s+)?test\s+(?:has\s+)?passed\b|\btests?\s+(?:was|were)\s+successful\b/i.test(sentence)
+    ) {
+      return true;
+    }
+    if (
+      context.comparison &&
+      context.comparison.conditionsEquivalent !== "yes" &&
+      /\bconditions?\s+(?:are|were)\s+(?:equivalent|the same)\b|\bcomparison is valid\b/i.test(sentence)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function deterministicBuildEvidence(context: BuildAssistantContext): { label: string; value: string }[] {
+  const evidence: { label: string; value: string }[] = [];
+  const push = (label: string, value: string) => {
+    if (evidence.length < 12 && value.trim()) evidence.push({ label, value: value.trim().slice(0, 400) });
+  };
+  push("Project context", `${context.project.title} — ${context.project.discipline}`);
+  if (context.project.currentStage) {
+    push(
+      "Current stage",
+      `${context.project.currentStage.title} (${context.project.currentStage.status}, ${context.project.currentStage.completedTasks}/${context.project.currentStage.totalTasks} tasks complete)`,
+    );
+  }
+  if (context.task) {
+    push("Task", `${context.task.title} — expected result: ${context.task.expectedResult}`);
+    if (context.task.completionCriteria.length > 0) {
+      push("Completion criteria", context.task.completionCriteria.join("; "));
+    }
+  }
+  if (context.issue) {
+    push("Reported issue", `${context.issue.title} (${context.issue.severity} severity, ${context.issue.status})`);
+    if (context.issue.attempts.length > 0) {
+      const last = context.issue.attempts[context.issue.attempts.length - 1];
+      push("Last troubleshooting attempt", `${last.text}${last.outcome ? ` → ${last.outcome}` : ""}`);
+    }
+  }
+  if (context.comparison) {
+    push(
+      "Simulation comparison",
+      `${context.comparison.simulationName} — conditions equivalent: ${context.comparison.conditionsEquivalent}${context.comparison.conditionNotes ? ` (${context.comparison.conditionNotes})` : ""}`,
+    );
+    for (const entry of context.comparison.entries.slice(0, 4)) {
+      if (entry.predictedValue == null || entry.predictedConvertedToMeasurementUnit == null) {
+        push(`${entry.measurementName} vs ${entry.experimentName}`, `measured ${entry.measuredValue} ${entry.measuredUnit}; predicted value not compatible/available (${entry.status})`);
+        continue;
+      }
+      push(
+        `${entry.measurementName} vs ${entry.experimentName}`,
+        `measured ${entry.measuredValue} ${entry.measuredUnit}; predicted ${entry.predictedConvertedToMeasurementUnit} ${entry.measuredUnit}; difference ${entry.difference ?? "n/a"} ${entry.differenceUnit ?? entry.measuredUnit}${entry.percentDifference != null ? ` (${entry.percentDifference.toFixed(1)}%)` : ""} — ${entry.status}`,
+      );
+    }
+    if (context.comparison.assumptions.length > 0) {
+      push("Model assumptions", context.comparison.assumptions.slice(0, 3).join("; "));
+    }
+  }
+  if (context.test) {
+    push("Physical test", `${context.test.name} — ${context.test.resultStatus ?? "no result yet"}`);
+    if (context.test.actualResults) push("Actual test results", context.test.actualResults);
+    if (context.test.conclusions) push("Test conclusions", context.test.conclusions);
+  }
+  const measurements = context.issue?.relatedMeasurements.length
+    ? context.issue.relatedMeasurements
+    : context.test?.measurements.length
+      ? context.test.measurements
+      : context.comparison?.measurements.length
+        ? context.comparison.measurements
+        : context.project.recentMeasurements;
+  for (const measurement of measurements.slice(0, 3)) {
+    push(
+      `Measurement: ${measurement.name}`,
+      `${measurement.value} ${measurement.unit} (${measurement.valueKind}, ${measurement.mode})${measurement.conditions ? ` — ${measurement.conditions}` : ""}`,
+    );
+  }
+  return evidence;
+}
+
+export function normalizeBuildAssistantResponse(
+  raw: BuildAssistantSchemaOutput,
+  context: BuildAssistantContext,
+  now?: string,
+): BuildAssistantResponse {
+  const timestamp = now ?? new Date().toISOString();
+  const checkTexts = [
+    raw.summary,
+    ...raw.knownFacts,
+    ...raw.possibleCauses.flatMap((cause) => [cause.title, cause.explanation]),
+    ...raw.diagnosticSteps.flatMap((step) => [step.title, step.whyItMatters, step.whatItTests, step.safetyNote ?? ""]),
+    ...raw.recommendations,
+  ];
+  if (context.project.safetyStatus === "restricted") {
+    throw new AiError(
+      "AI_SAFETY_BLOCKED",
+      "FORGE cannot guide construction of this project because it was marked as restricted for safety. Read the safety guidance in the project.",
+    );
+  }
+  if (checkTexts.some((text) => hasBuildConflict(text, context))) {
+    throw buildAssistantError(
+      "The AI returned guidance that conflicts with the project's deterministic engineering results. Please try again.",
+      `Conflicting build-assistant guidance for kind ${context.kind}`,
+    );
+  }
+
+  const knownFacts = dedupeStrings(raw.knownFacts).slice(0, 8);
+  if (knownFacts.length === 0) {
+    knownFacts.push(`Project context: ${context.project.title} (${context.project.discipline}).`);
+  }
+  const missingInformation = dedupeStrings([
+    ...raw.missingInformation,
+    ...(context.task?.missingInformation ?? []),
+    ...context.project.components.flatMap((component) => component.missingInformation),
+  ]).slice(0, 8);
+
+  const possibleCauses = raw.possibleCauses.slice(0, 6).map((cause) => ({
+    title: cause.title.trim(),
+    explanation: cause.explanation.trim(),
+    certainty: cause.certainty === "possible" ? ("possible" as const) : ("unverified" as const),
+  }));
+
+  let removedUnsafe = false;
+  const diagnosticSteps: BuildAssistantResponse["diagnosticSteps"] = [];
+  for (const step of raw.diagnosticSteps) {
+    const combined = [step.title, step.whyItMatters, step.whatItTests, step.safetyNote ?? ""].join(" ");
+    if (isUnsafeDiagnosticStep(combined)) {
+      removedUnsafe = true;
+      continue;
+    }
+    diagnosticSteps.push({
+      title: step.title.trim(),
+      whyItMatters: step.whyItMatters.trim(),
+      whatItTests: step.whatItTests.trim(),
+      safetyNote: step.safetyNote?.trim() ? step.safetyNote.trim() : null,
+    });
+  }
+  if (diagnosticSteps.length === 0) {
+    const procedureStep = context.task?.instructions[0]?.trim();
+    const verificationStep = context.task?.verification.procedure[0]?.trim();
+    const safetyNote =
+      context.task?.safetyConsiderations[0]?.trim() ||
+      "Use qualified supervision for any powered test and follow the manufacturer documentation.";
+    diagnosticSteps.push({
+      title: procedureStep
+        ? "Follow the recorded task procedure"
+        : verificationStep
+          ? "Verify the task with the recorded check"
+          : "Recheck the build context and record what you observe",
+      whyItMatters: procedureStep
+        ? "This step comes from the project-specific procedure in your build plan."
+        : verificationStep
+          ? "The build plan lists this check as the way to verify the task."
+          : "A careful observation separates a measurement problem from a physical fault.",
+      whatItTests: procedureStep ?? verificationStep ?? "Whether the observed behavior matches the known project state and recorded measurements.",
+      safetyNote,
+    });
+  }
+
+  const recommendations: string[] = [];
+  for (const recommendation of raw.recommendations) {
+    if (isUnsafeDiagnosticStep(recommendation)) {
+      removedUnsafe = true;
+      continue;
+    }
+    recommendations.push(recommendation.trim());
+  }
+  if (recommendations.length === 0) {
+    recommendations.push("Review the recorded project evidence with your teacher or mentor before changing the design.");
+  }
+
+  const safetyNotes = dedupeStrings(raw.safetyNotes);
+  if (context.project.safetyStatus === "supervision-advised" || context.task?.safetyConsiderations.length) {
+    safetyNotes.unshift(
+      "This build involves activities that may need qualified adult or teacher supervision. Follow manufacturer documentation and applicable safety rules.",
+    );
+  }
+  if (removedUnsafe) {
+    safetyNotes.push("One or more AI-suggested items were removed because they were unsafe or could not be displayed safely.");
+  }
+  safetyNotes.push("AI guidance is an educational aid, not certification or independent engineering validation.");
+
+  const evidence = deterministicBuildEvidence(context);
+  if (evidence.length === 0) {
+    evidence.push({ label: "Project context", value: context.project.title });
+  }
+
+  return {
+    source: "ai-build-assistant",
+    kind: context.kind,
+    summary: raw.summary.trim(),
+    knownFacts,
+    missingInformation,
+    possibleCauses,
+    diagnosticSteps: diagnosticSteps.slice(0, 8),
+    recommendations: dedupeStrings(recommendations).slice(0, 8),
+    safetyNotes: dedupeStrings(safetyNotes).slice(0, 6),
+    evidence,
+    generatedAt: timestamp,
+  };
+}
+
+export async function askBuildAssistant(
+  input: BuildAssistantOperationInput,
+): Promise<BuildAssistantResponse> {
+  if (input.context.project.safetyStatus === "restricted") {
+    throw new AiError(
+      "AI_SAFETY_BLOCKED",
+      "FORGE cannot guide construction of this project because it was marked as restricted for safety. Read the safety guidance in the project.",
+    );
+  }
+  const prompt = buildBuildAssistantPrompt({ context: input.context });
+  const raw = await generateStructured({
+    operation: "build-assistant",
+    systemInstruction: prompt.systemInstruction,
+    userPrompt: prompt.userPrompt,
+    schema: buildAssistantSchema,
+    temperature: 0.3,
+    maxOutputTokens: 4096,
+  });
+  return normalizeBuildAssistantResponse(raw, input.context);
 }

@@ -12,6 +12,7 @@ export const TASK_STATUS_LABELS: Record<BuildTaskStatus, string> = {
   "in-progress": "In progress",
   blocked: "Blocked",
   completed: "Completed",
+  "needs-revision": "Needs revision",
 };
 
 export const TASK_STATUS_TONES: Record<BuildTaskStatus, BadgeTone> = {
@@ -20,6 +21,7 @@ export const TASK_STATUS_TONES: Record<BuildTaskStatus, BadgeTone> = {
   "in-progress": "accent",
   blocked: "warn",
   completed: "ok",
+  "needs-revision": "danger",
 };
 
 export function TaskStatusBadge({ status }: { status: BuildTaskStatus }) {

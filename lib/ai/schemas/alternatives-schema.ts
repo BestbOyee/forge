@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AlternativesDraft } from "@/types/ai";
-import { blueprintDraftSchema } from "@/lib/ai/schemas/blueprint-schema";
+import { alternativeBlueprintDraftSchema } from "@/lib/ai/schemas/blueprint-schema";
 
 const shortList = (maxItems: number, maxLength = 220) =>
   z.array(z.string().trim().min(1).max(maxLength)).max(maxItems);
@@ -38,7 +38,7 @@ const alternativeDraftSchema = z.object({
     .min(15)
     .max(420)
     .describe("How the student could later evolve this option toward the original ambitious idea."),
-  blueprint: blueprintDraftSchema.describe(
+  blueprint: alternativeBlueprintDraftSchema.describe(
     "A complete, compact preliminary blueprint for THIS alternative, following all blueprint rules. Keep it lean: 2 to 5 subsystems, 3 to 8 components, and 3 to 6 stages. Use generic component names; mark costs and specifications as rough or unverified; never invent verified data. Its safetyStatus must match the project's safety context.",
   ),
 });
@@ -46,8 +46,8 @@ const alternativeDraftSchema = z.object({
 export const alternativesDraftSchema = z.object({
   alternatives: z
     .array(alternativeDraftSchema)
-    .min(2)
-    .max(3)
+    .min(1)
+    .max(4)
     .describe(
       "Two or three genuinely distinct alternatives that preserve the original engineering objective as much as possible. Do not replace the idea with an unrelated project.",
     ),

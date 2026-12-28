@@ -77,12 +77,23 @@ export function carryStudentWork(
   return {
     ...newTask,
     // Student-owned state is never reset by regeneration.
-    status: oldTask.status === "completed" || oldTask.status === "in-progress" ? oldTask.status : newTask.status,
+    status:
+      oldTask.status === "completed" ||
+      oldTask.status === "in-progress" ||
+      oldTask.status === "needs-revision"
+        ? oldTask.status
+        : oldTask.status === "blocked" && oldTask.blockedReason
+          ? "blocked"
+          : newTask.status,
     notes: oldTask.notes.map((note) => ({ ...note })),
     completedAt: oldTask.completedAt ?? null,
     completedValidity: oldTask.completedValidity ?? null,
     validityReason: oldTask.validityReason ?? null,
     aiGuidance: contentChanged ? null : (oldTask.aiGuidance ?? null),
+    progressPercent: oldTask.progressPercent ?? null,
+    progressNote: oldTask.progressNote ?? null,
+    blockedReason: oldTask.blockedReason ?? null,
+    revisionReason: oldTask.revisionReason ?? null,
     updatedAt: contentChanged ? now : oldTask.updatedAt ?? null,
   };
 }

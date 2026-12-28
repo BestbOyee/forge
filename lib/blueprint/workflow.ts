@@ -217,12 +217,21 @@ export function startBuildTask(
   }
   if (task.status === "in-progress") return project;
   if (task.status === "blocked") {
+    if (task.blockedReason) {
+      throw new Error(`This task is marked blocked: ${task.blockedReason}. Unblock it before starting.`);
+    }
     const blockers = getTaskBlockers(task, computed.tasks);
     throw new Error(
       `This task is blocked by incomplete prerequisites: ${blockers.map((blocker) => blocker.title).join(", ") || "unknown prerequisite"}.`,
     );
   }
-  const updatedTask: BuildTask = { ...task, status: "in-progress", updatedAt: timestamp };
+  const updatedTask: BuildTask = {
+    ...task,
+    status: "in-progress",
+    blockedReason: null,
+    revisionReason: null,
+    updatedAt: timestamp,
+  };
   const nextTasks = computed.tasks.map((item) => (item.id === taskId ? updatedTask : item));
   const statuses = computeTaskStatuses(nextTasks);
   const history = makeHistoryEntry({
@@ -285,6 +294,10 @@ export function completeBuildTask(
     completedAt: timestamp,
     completedValidity: "still-valid",
     validityReason: null,
+    progressPercent: 100,
+    progressNote: null,
+    blockedReason: null,
+    revisionReason: null,
     notes,
     updatedAt: timestamp,
   };
@@ -330,6 +343,10 @@ export function reopenBuildTask(
     completedAt: null,
     completedValidity: null,
     validityReason: null,
+    progressPercent: null,
+    progressNote: null,
+    blockedReason: null,
+    revisionReason: null,
     updatedAt: timestamp,
   };
   const nextTasks = tasks.map((item) => (item.id === taskId ? reopened : item));

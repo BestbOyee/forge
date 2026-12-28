@@ -175,17 +175,23 @@ describe("AI response schemas", () => {
     ).toBe(false);
   });
 
-  it("accepts valid alternatives and rejects too few or malformed alternatives", () => {
+  it("accepts valid alternatives and rejects empty or malformed alternatives", () => {
     const parsed = alternativesDraftSchema.safeParse(validAlternativeDraft);
     expect(parsed.success).toBe(true);
     if (parsed.success) {
       expect(parsed.data.alternatives).toHaveLength(2);
       expect(parsed.data.alternatives[0].blueprint.subsystems.length).toBeGreaterThan(0);
     }
+    // A single complete alternative is still useful when the model returns less than requested.
     expect(
       alternativesDraftSchema.safeParse({ alternatives: [validAlternativeDraft.alternatives[0]] })
         .success,
-    ).toBe(false);
+    ).toBe(true);
+    // Compact alternative blueprints may contain one stage or more than the usual 3-6.
+    const compact = structuredClone(validAlternativeDraft);
+    compact.alternatives[0].blueprint.stages = [compact.alternatives[0].blueprint.stages[0]];
+    expect(alternativesDraftSchema.safeParse(compact).success).toBe(true);
+    expect(alternativesDraftSchema.safeParse({ alternatives: [] }).success).toBe(false);
     const broken = structuredClone(validAlternativeDraft) as unknown as {
       alternatives: Array<{ blueprint: Record<string, unknown> }>;
     };

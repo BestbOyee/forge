@@ -18,6 +18,35 @@ const optionalId = z
 const shortList = (maxItems: number, maxLength = 220) =>
   z.array(z.string().trim().min(1).max(maxLength)).max(maxItems);
 
+export const blueprintStageSchema = z.object({
+  id: optionalId,
+  title: z.string().trim().min(3).max(90).describe("Short stage title that starts with a verb."),
+  description: z.string().trim().min(15).max(500).describe("What the student does in this stage."),
+  prerequisites: shortList(8, 160).describe("Knowledge, tools, or earlier stages needed before this stage."),
+  requiredComponents: shortList(15, 90).describe(
+    "IDs of components from the component list that this stage uses. Use an empty array if none.",
+  ),
+  completionCriteria: shortList(6, 200).describe(
+    "Observable checks that show this stage is complete.",
+  ),
+  expectedResult: z.string().trim().min(10).max(300).describe("What should work or exist when this stage ends."),
+  estimatedDuration: z
+    .string()
+    .trim()
+    .min(2)
+    .max(60)
+    .describe("Human-readable rough duration, for example '2-3 hours'. This is an estimate."),
+  estimatedDurationHours: z
+    .number()
+    .min(0.5)
+    .max(200)
+    .nullable()
+    .describe("Rough hands-on time for this stage in hours. Use null only when it cannot be estimated."),
+  phase: buildPhaseSchema.describe(
+    "Build phase: design, acquisition, construction, programming, integration, testing, or iteration.",
+  ),
+});
+
 export const blueprintDraftSchema = z.object({
   objective: z
     .string()
@@ -162,36 +191,7 @@ export const blueprintDraftSchema = z.object({
   ),
   requiredSkills: shortList(12, 120).describe("Skills the student needs or will learn."),
   stages: z
-    .array(
-      z.object({
-        id: optionalId,
-        title: z.string().trim().min(3).max(90).describe("Short stage title that starts with a verb."),
-        description: z.string().trim().min(15).max(500).describe("What the student does in this stage."),
-        prerequisites: shortList(8, 160).describe("Knowledge, tools, or earlier stages needed before this stage."),
-        requiredComponents: shortList(15, 90).describe(
-          "IDs of components from the component list that this stage uses. Use an empty array if none.",
-        ),
-        completionCriteria: shortList(6, 200).describe(
-          "Observable checks that show this stage is complete.",
-        ),
-        expectedResult: z.string().trim().min(10).max(300).describe("What should work or exist when this stage ends."),
-        estimatedDuration: z
-          .string()
-          .trim()
-          .min(2)
-          .max(60)
-          .describe("Human-readable rough duration, for example '2-3 hours'. This is an estimate."),
-        estimatedDurationHours: z
-          .number()
-          .min(0.5)
-          .max(200)
-          .nullable()
-          .describe("Rough hands-on time for this stage in hours. Use null only when it cannot be estimated."),
-        phase: buildPhaseSchema.describe(
-          "Build phase: design, acquisition, construction, programming, integration, testing, or iteration.",
-        ),
-      }),
-    )
+    .array(blueprintStageSchema)
     .min(2)
     .max(10)
     .describe("Ordered development stages. Start with the simplest useful test and build up."),
@@ -225,6 +225,19 @@ export const blueprintDraftSchema = z.object({
     .array(z.string().trim().min(5).max(240))
     .max(12)
     .describe("Items that are estimated or unverified and must be checked before buying or building."),
+});
+
+/**
+ * Slightly wider stage-count bounds for compact alternative blueprints. Models
+ * sometimes return one extra/fewer stage for an option; the deterministic
+ * normalizer still validates every stage's references and content.
+ */
+export const alternativeBlueprintDraftSchema = blueprintDraftSchema.extend({
+  stages: z
+    .array(blueprintStageSchema)
+    .min(1)
+    .max(14)
+    .describe("Ordered development stages. Start with the simplest useful test and build up."),
 });
 
 export type BlueprintDraftSchemaOutput = z.infer<typeof blueprintDraftSchema>;

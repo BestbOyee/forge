@@ -26,6 +26,7 @@ import type {
   TroubleshootingRecord,
 } from "./blueprint";
 import type { EngineeringExperiment } from "./simulation";
+import type { BuildWorkspace } from "./build";
 
 export const PROJECT_STATUSES = [
   "interpreted",
@@ -126,4 +127,7 @@ export interface EngineeringProject {
   /* Phase 5 extensions (optional for projects saved before Phase 5). */
   /** Saved deterministic simulation experiments, oldest first. */
   experiments?: EngineeringExperiment[];
+  /* Phase 6 extensions (optional for projects saved before Phase 6). */
+  /** Build Workspace records: inventory, logs, measurements, tests, issues, proposals. */
+  buildWorkspace?: BuildWorkspace | null;
 }

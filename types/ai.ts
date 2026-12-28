@@ -624,6 +624,179 @@ export interface SimulationAnalysisResponse {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Phase 6: Build Workspace assistant                                         */
+/* -------------------------------------------------------------------------- */
+
+export type BuildAssistantKind = "task-guidance" | "issue-diagnosis" | "discrepancy" | "test-review";
+
+export interface BuildAssistantComponentContext {
+  name: string;
+  catalogComponentId: string | null;
+  category: string;
+  verificationStatus: string;
+  subsystemName: string | null;
+  role: string;
+  purpose: string;
+  specificationNotes: string[];
+  compatibilitySummary: string | null;
+  missingInformation: string[];
+}
+
+export interface BuildAssistantMeasurementContext {
+  id: string;
+  name: string;
+  value: number;
+  unit: string;
+  kind: string;
+  mode: string;
+  conditions: string;
+  method: string;
+  instrument: string;
+  valueKind: string;
+  timestamp: string;
+}
+
+export interface BuildAssistantContext {
+  kind: BuildAssistantKind;
+  question: string | null;
+  project: {
+    title: string;
+    discipline: EngineeringDiscipline;
+    experienceLevel: ExperienceLevel;
+    objective: string;
+    safetyStatus: SafetyStatus;
+    safetyNotes: string[];
+    subsystems: {
+      name: string;
+      function: string;
+      componentNames: string[];
+      dependencies: string[];
+    }[];
+    components: BuildAssistantComponentContext[];
+    compatibility: {
+      status: string;
+      summaryText: string;
+      issues: { title: string; status: string; summary: string; nextSteps: string[] }[];
+    } | null;
+    feasibility: { overallStatus: string; summary: string } | null;
+    currentStage: { title: string; status: string; completedTasks: number; totalTasks: number } | null;
+    completedTaskTitles: string[];
+    readyTaskTitles: string[];
+    blockedTaskTitles: string[];
+    openIssues: { title: string; severity: string; status: string }[];
+    recentMeasurements: BuildAssistantMeasurementContext[];
+    recentSimulationResults: {
+      experimentName: string;
+      simulationName: string;
+      modelVersion: string;
+      outputs: { label: string; value: string; unit: string }[];
+      assumptions: string[];
+      limitations: string[];
+    }[];
+    recentTests: {
+      name: string;
+      status: string;
+      resultStatus: string | null;
+      conclusions: string;
+    }[];
+    recentBuildLogs: { workPerformed: string; observations: string; occurredAt: string }[];
+  };
+  task: {
+    id: string;
+    title: string;
+    purpose: string;
+    subsystemName: string | null;
+    requiredComponentNames: string[];
+    prerequisiteTitles: string[];
+    instructions: string[];
+    expectedResult: string;
+    completionCriteria: string[];
+    verification: {
+      procedure: string[];
+      expectedObservation: string;
+      failureConditions: string[];
+      troubleshooting: string[];
+    };
+    commonProblems: string[];
+    safetyConsiderations: string[];
+    documentationBasis: string;
+    missingInformation: string[];
+  } | null;
+  issue: {
+    id: string;
+    title: string;
+    description: string;
+    severity: string;
+    status: string;
+    taskTitle: string | null;
+    componentName: string | null;
+    subsystemName: string | null;
+    evidence: string;
+    possibleCauses: string[];
+    attempts: { text: string; outcome: string }[];
+    relatedMeasurements: BuildAssistantMeasurementContext[];
+  } | null;
+  comparison: {
+    simulationName: string;
+    conditionsEquivalent: string;
+    conditionNotes: string;
+    measurements: BuildAssistantMeasurementContext[];
+    entries: {
+      experimentName: string;
+      measurementName: string;
+      measuredValue: number;
+      measuredUnit: string;
+      measurementMode: string;
+      predictedValue: number | null;
+      predictedUnit: string | null;
+      predictedConvertedToMeasurementUnit: number | null;
+      difference: number | null;
+      differenceUnit: string | null;
+      percentDifference: number | null;
+      comparable: boolean;
+      status: string;
+      notes: string[];
+    }[];
+    assumptions: string[];
+    limitations: string[];
+    possibleDiscrepancySources: string[];
+    cautionNotes: string[];
+  } | null;
+  test: {
+    id: string;
+    name: string;
+    objective: string;
+    hypothesis: string;
+    subsystemName: string | null;
+    procedure: string[];
+    conditions: string;
+    independentVariables: string[];
+    dependentVariables: string[];
+    controlledVariables: string[];
+    expectedResults: string;
+    actualResults: string;
+    resultStatus: string | null;
+    conclusions: string;
+    nextSteps: string;
+    measurements: BuildAssistantMeasurementContext[];
+  } | null;
+}
+
+export interface BuildAssistantResponse {
+  source: "ai-build-assistant";
+  kind: BuildAssistantKind;
+  summary: string;
+  knownFacts: string[];
+  missingInformation: string[];
+  possibleCauses: { title: string; explanation: string; certainty: "possible" | "unverified" }[];
+  diagnosticSteps: { title: string; whyItMatters: string; whatItTests: string; safetyNote: string | null }[];
+  recommendations: string[];
+  safetyNotes: string[];
+  evidence: { label: string; value: string }[];
+  generatedAt: string;
+}
+
+/* -------------------------------------------------------------------------- */
 /* API request / response contracts                                           */
 /* -------------------------------------------------------------------------- */
 

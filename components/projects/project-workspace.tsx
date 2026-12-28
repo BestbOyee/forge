@@ -28,6 +28,7 @@ import {
   ShieldExclamationPoint,
   Sparkles,
   Target,
+  Wrench,
 } from "lucide-react";
 import type {
   AssistantMessage,
@@ -129,10 +130,12 @@ import { NextStepsCard } from "@/components/blueprint/next-steps-card";
 import { TroubleshootingPanel } from "@/components/blueprint/troubleshooting-panel";
 import { WorkspaceSkeleton } from "@/components/projects/workspace-skeleton";
 import { SimulationLab } from "@/components/simulation/simulation-lab";
+import { BuildWorkspace } from "@/components/build/build-workspace";
 
 type TabId =
   | "overview"
   | "build-plan"
+  | "build-workspace"
   | "learning"
   | "requirements"
   | "architecture"
@@ -152,6 +155,7 @@ const TABS: {
 }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "build-plan", label: "Build Plan", icon: Hammer },
+  { id: "build-workspace", label: "Build Workspace", icon: Wrench },
   { id: "learning", label: "Learning", icon: GraduationCap },
   { id: "requirements", label: "Engineering Requirements", icon: ListChecks },
   { id: "architecture", label: "System Architecture", icon: Network },
@@ -1069,6 +1073,12 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     if (id === "build-plan" && buildProgress) {
       return `${buildProgress.completedTasks}/${buildProgress.totalTasks}`;
     }
+    if (id === "build-workspace") {
+      const openIssues = (project.buildWorkspace?.issues ?? []).filter(
+        (issue) => issue.status === "open" || issue.status === "investigating",
+      ).length;
+      return openIssues > 0 ? String(openIssues) : null;
+    }
     if (id === "learning" && buildBlueprint) return String(buildBlueprint.learningPathway.length);
     if (id === "troubleshooting") {
       return openTroubleshootingCount > 0 ? String(openTroubleshootingCount) : null;
@@ -1517,6 +1527,16 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
             ) : null}
 
             {/* ------------------------------- Learning ----------------------------- */}
+            {/* --------------------------- Build Workspace -------------------------- */}
+            {activeTab === "build-workspace" ? (
+              <BuildWorkspace
+                project={project}
+                onProjectChange={(next) => {
+                  void persist(next);
+                }}
+              />
+            ) : null}
+
             {activeTab === "learning" ? (
               buildBlueprint ? (
                 <LearningPathwayPanel

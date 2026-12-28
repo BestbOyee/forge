@@ -383,12 +383,12 @@ export async function generateStructured<T>(
 
   const parsed = options.schema.safeParse(parsedJson);
   if (!parsed.success) {
-    const error = invalidResponseError(
-      `Schema validation failed at: ${parsed.error.issues
-        .slice(0, 5)
-        .map((issue) => issue.path.join(".") || "(root)")
-        .join(", ")}`,
-    );
+    const failedPaths = parsed.error.issues
+      .slice(0, 5)
+      .map((issue) => issue.path.join(".") || "(root)")
+      .join(", ");
+    const error = invalidResponseError(`Schema validation failed at: ${failedPaths}`);
+    console.error(`[forge-ai] invalid-response detail: ${failedPaths}`);
     logAiError(error, options.operation);
     throw error;
   }

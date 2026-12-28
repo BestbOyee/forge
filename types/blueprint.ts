@@ -26,6 +26,7 @@ export const BUILD_TASK_STATUSES = [
   "in-progress",
   "blocked",
   "completed",
+  "needs-revision",
 ] as const;
 export type BuildTaskStatus = (typeof BUILD_TASK_STATUSES)[number];
 
@@ -137,6 +138,14 @@ export interface BuildTask {
   completedValidity?: CompletedTaskValidity | null;
   validityReason?: string | null;
   aiGuidance?: TaskAiGuidance | null;
+  /** Phase 6: partial progress recorded by the student (0-100). */
+  progressPercent?: number | null;
+  /** Phase 6: note describing the latest partial progress or blocker. */
+  progressNote?: string | null;
+  /** Phase 6: student-reported blocker reason. Manual blockers stay blocked until unblocked. */
+  blockedReason?: string | null;
+  /** Phase 6: why a completed task needs revision (e.g. new test evidence). */
+  revisionReason?: string | null;
   updatedAt?: string | null;
 }
 
@@ -333,7 +342,11 @@ export type TaskHistoryEventType =
   | "invalidated"
   | "updated"
   | "removed"
-  | "note";
+  | "note"
+  | "progress"
+  | "blocked"
+  | "unblocked"
+  | "needs-revision";
 
 export interface TaskHistoryEntry {
   id: string;

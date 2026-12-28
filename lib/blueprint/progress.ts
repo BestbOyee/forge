@@ -12,6 +12,7 @@ export function getStageStatusFromTasks(tasks: ReadonlyArray<BuildTask>): BuildT
   if (tasks.every((task) => task.status === "completed" && isTaskCompletionValid(task))) {
     return "completed";
   }
+  if (tasks.some((task) => task.status === "needs-revision")) return "needs-revision";
   if (tasks.some((task) => task.status === "in-progress")) return "in-progress";
   if (tasks.some((task) => task.status === "ready")) return "ready";
   if (
@@ -79,6 +80,7 @@ export function getBlueprintProgress(
   const readyTasks = tasks.filter((task) => task.status === "ready").length;
   const blockedTasks = tasks.filter((task) => task.status === "blocked").length;
   const notStartedTasks = tasks.filter((task) => task.status === "not-started").length;
+  const needsRevisionTasks = tasks.filter((task) => task.status === "needs-revision").length;
 
   const sortedStages = [...stages].sort((a, b) => a.order - b.order);
   let currentStage: BlueprintProgress["currentStage"] = null;
@@ -118,6 +120,11 @@ export function getBlueprintProgress(
   if (blockedTasks > 0) {
     outstanding.push(`${blockedTasks} task${blockedTasks === 1 ? "" : "s"} are blocked by prerequisites.`);
   }
+  if (needsRevisionTasks > 0) {
+    outstanding.push(
+      `${needsRevisionTasks} task${needsRevisionTasks === 1 ? "" : "s"} need revision from new build evidence.`,
+    );
+  }
   if (total > 0 && validCompleted === total) {
     outstanding.push("All build tasks are complete and valid.");
   } else if (total === 0) {
@@ -147,5 +154,6 @@ export function getTaskCounts(tasks: ReadonlyArray<BuildTask>): Record<BuildTask
     "in-progress": tasks.filter((task) => task.status === "in-progress").length,
     blocked: tasks.filter((task) => task.status === "blocked").length,
     completed: tasks.filter((task) => task.status === "completed").length,
+    "needs-revision": tasks.filter((task) => task.status === "needs-revision").length,
   };
 }

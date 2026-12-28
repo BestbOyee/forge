@@ -42,6 +42,17 @@ preserved evidence, and guarded comparisons; an AI interpretation layer that exp
 actual calculated results; and approval-gated, blueprint-updating design change proposals with
 change-impact reports and preserved experiment evidence.
 
+Phase 6 adds the **Build Workspace, Physical Construction Guidance & Experiment Tracking**:
+project-specific construction stages derived from the actual blueprint with dependency-aware tasks
+and preserved task history; an engineering build log with optional validated image attachments;
+component, material, and tool inventory with catalog-based substitution proposals; unit-aware
+measurement recording with trends; physical test records with repeatable iterations; deterministic
+simulation-vs-reality comparisons with preserved configurations and comparability checks;
+contextual AI troubleshooting and discrepancy explanations that never replace deterministic
+results; approval-gated design-improvement proposals that reuse Adaptive Engineering; an
+organized project report that separates predictions, measurements, verified results, estimates,
+and unresolved issues; and a printable report view (Print / Save as PDF).
+
 Supported disciplines (extensible): Robotics & Electronics, Aerospace, Mechanical, Environmental.
 
 ## Stack
@@ -417,6 +428,101 @@ or physical testing. Simulation results are theoretical model predictions, not m
 proof that a design is safe; verify components, wiring, and operating limits against
 manufacturer documentation.
 
+## Phase 6: Build Workspace, Physical Construction Guidance & Experiment Tracking
+
+The **Build Workspace** tab turns the adaptive blueprint into a construction workflow. Its
+sections are:
+
+- **Build Overview** — project discipline, current stage, progress derived from actual task
+  statuses, component acquisition, missing materials/tools, blockers, latest measurement, recent
+  tests, and a recommended next action with **Continue Building**.
+- **Construction Stages** — stages derived from the project's blueprint and subsystem
+  architecture: objective, subsystems, required components/tools/materials, prerequisite stages,
+  tasks, expected outcome, completion criteria, and safety notes.
+- **Build Instructions** — a task picker and project-specific instructional view: what you are
+  building, why it matters, actual components with verification status and missing information,
+  tools, prerequisites, step-by-step procedure, expected result, verification procedure, common
+  mistakes, safety precautions, documentation basis, task actions, notes, and contextual AI
+  guidance.
+- **Materials & Tools** — inventory for components (required/acquired/installed), materials
+  (required/available/unit/consumable/alternative), and tools (availability, required tasks,
+  alternative suitability). Reporting an unavailable component searches the existing catalog for
+  same-category alternatives, shows affected tasks/subsystems and recalculated compatibility and
+  feasibility trade-offs, and creates a proposal for student approval. Material and tool
+  substitutes follow the same approval path. Nothing changes automatically.
+- **Engineering Log** — structured build log entries with date/time, stage, task, subsystem, work
+  performed, components used, changes, observations, unexpected problems, linked measurements,
+  status, next action, and optional validated image attachments (PNG/JPEG/WebP/GIF, maximum 4
+  images per entry, 1.5 MB each, stored with the project in browser storage).
+- **Measurements & Observations** — flexible measurement records (voltage, current, temperature,
+  motor speed, distance, mass, time, power, torque, force, resistance, frequency, linear speed,
+  environmental, custom) with value, unit, timestamp, subsystem/component links, method,
+  instrument, conditions, uncertainty, value kind (measured/calculated/estimated), and mode
+  (steady-state/transient/peak/unspecified). Unit-aware validation rejects incompatible dimensions
+  and impossible values; repeated measurements are grouped into canonical trends.
+- **Experiments & Tests** — physical test records with objective, hypothesis, subsystem,
+  components, procedure, conditions, independent/dependent/controlled variables, expected and
+  actual results, linked measurements, passed/failed/needs-investigation status, conclusions, and
+  next steps. Tests can be drafts, scheduled, completed, failed, or need investigation; repeating a
+  test creates a new iteration and preserves earlier results. Failed or underperforming tests can
+  produce design-improvement proposals with evidence, possible causes, affected items, expected
+  benefit, and trade-offs.
+- **Simulation vs Reality** — compares saved Phase 5 simulation experiments with physical
+  measurements. Original experiment configurations are deep-copied into snapshots; only
+  compatible quantities are compared; steady-state predictions are flagged against transient or
+  peak measurements; percentage difference is withheld unless conditions are marked equivalent;
+  assumptions, limitations, cautions, and possible discrepancy sources are shown. AI discrepancy
+  explanations reference the actual values and are presented as possible causes only.
+- **Issues & Troubleshooting** — engineering issue tracking with severity, description, linked
+  task/component/subsystem/test/comparison/measurements, evidence, possible causes,
+  troubleshooting attempts, resolution, status, and contextual AI diagnostic help.
+- **Build History & Report** — chronological history derived from task history, component history,
+  approved project changes, blueprint versions, experiments, and Phase 6 workspace events; design
+  revision records; and a link to the printable project report.
+
+### Build Workspace data and persistence
+
+All Phase 6 records are stored on the existing project record in browser `localStorage`
+(`project.buildWorkspace`; no new database or server storage). Types live in `types/build.ts`.
+Construction stages are derived from `project.buildBlueprint` and reconciled inventory, so
+approved component/tool/material changes appear automatically while student quantities are
+preserved. Task state changes (`lib/build/tasks.ts` and the Phase 4 workflow) are recorded in
+`project.taskHistory`; manual blockers and needs-revision states are preserved by dependency
+recomputation. Measurements, tests, issues, logs, comparisons, proposals, and revisions carry
+stable IDs and explicit references to project records. Existing projects without a workspace load
+normally and get a workspace on first use.
+
+### Build Workspace AI responsibilities
+
+`POST /api/ai/build-assistant` accepts a validated `BuildAssistantContext` built deterministically
+from actual project records (`lib/build/ai-payload.ts`). Gemini receives the task, issue,
+comparison, or test context plus project architecture, components, compatibility, feasibility,
+stage progress, recent measurements, simulation results, open issues, tests, and logs. It returns
+structured guidance validated with Zod. Server-side normalization removes unsafe diagnostic steps
+and recommendations, rejects suggestions that conflict with deterministic compatibility,
+comparison, or test results, blocks restricted projects, forces possible causes to be
+`possible`/`unverified`, appends deterministic evidence from the project context, and adds safety
+notes. AI never changes calculations, measurements, task status, or the design.
+
+### Adaptive changes and reporting
+
+Approved improvement proposals use the existing Phase 4 preview/approval workflow
+(`previewProjectChange` / `applyApprovedProjectChange`): impact is previewed with
+`ChangeImpactPanel`, and approval creates a new blueprint revision, updates affected tasks while
+preserving completed work and history, recalculates compatibility and feasibility, and records a
+`ProjectRevision` with links to the change and blueprint version. The report page at
+`/projects/[projectId]/report` (`components/build/project-report-view.tsx`) organizes the
+objective, requirements, architecture, component selections, feasibility, construction stages,
+build logs, measurements, predictions, comparisons, tests, troubleshooting, revisions, and
+unresolved issues. It labels original predictions, actual measurements, verified student results,
+estimates, and unresolved issues separately and uses browser Print / Save as PDF; it never claims
+success unsupported by tests.
+
+Not included in Phase 6: a new database, image cloud storage, hardware control, live sensor
+integration, CAD, public sharing, marketplace features, or AI-generated claims of physical
+validation. Physical tests, images, and measurements are student-entered and stored locally in
+the browser.
+
 ## Scripts
 
 | Command             | Purpose |
@@ -537,7 +643,12 @@ models, boundaries, invalid inputs, rover avoidance/collisions, battery and proj
 (`tests/simulation-experiments.test.ts`), project parameter loading, battery feasibility
 integration, design proposals, and approved change workflow (`tests/simulation-project.test.ts`),
 mocked Gemini simulation analysis (`tests/phase5-ai.test.ts`), and lab UI workflows
-(`tests/simulation-ui.test.tsx`).
+(`tests/simulation-ui.test.tsx`). Phase 6 test files cover the Build Workspace engine
+(`tests/build-workspace-engine.test.ts`: stages/tasks/dependencies, resources and substitutions,
+measurement validation and trends, physical test iteration, comparisons, issues, adaptive
+approval, history, and report), mocked Gemini build-assistant validation/conflicts/errors and API
+route (`tests/build-assistant.test.ts`), and workspace/report UI workflows
+(`tests/build-workspace-ui.test.tsx`).
 
 To verify the live integration end to end:
 
@@ -586,7 +697,20 @@ To verify the live integration end to end:
     the suggested motor replacement, cancel once, then approve and confirm compatibility,
     feasibility, blueprint revision, and the linked experiment evidence update after refresh.
     Also test the standalone `/simulations` page.
-12. Optional API check:
+12. Phase 6 checks: open the **Build Workspace** tab, confirm the overview shows derived progress
+    and a next action, then click **Continue Building**. Start a task, record progress, block and
+    unblock it, mark it needing revision, complete it with confirmation, reopen it, and confirm
+    task history keeps every event. Open **Materials & Tools**, update quantities, and use **Find
+    alternatives** on a catalog-linked component; preview the impact and approve the proposal.
+    Record repeated measurements (try an incompatible unit and confirm it is rejected), add a
+    build log entry with an optional image, create a physical test, record a failed result, repeat
+    it as a new iteration, and create a design-improvement proposal. In **Simulation vs Reality**,
+    compare a saved experiment with a measurement, mark conditions not equivalent and confirm the
+    percentage is withheld, then ask AI to explain discrepancies. Report an issue and ask for
+    diagnostic help. Open **Build History & Report** and export the report; confirm it separates
+    predictions, measurements, verified results, estimates, and unresolved issues and prints or
+    saves as PDF. Refresh and confirm all workspace records persist.
+13. Optional API check:
 
 ```bash
 curl -s -X POST http://localhost:3000/api/ai/interpret-idea \
@@ -611,8 +735,10 @@ schema, but stalled on schema-constrained structured output, which is why it is 
 ## Data and privacy notes
 
 - All project data, compatibility results, component history, build plans, blueprint versions,
-  project changes, task history, troubleshooting records, and simulation experiments stay in
-  this browser only (`localStorage`, key `forge.projects.v1`). This is **not** a multi-user database and does not
+  project changes, task history, troubleshooting records, simulation experiments, and Phase 6
+  Build Workspace records (inventory, build logs and images, measurements, tests, issues,
+  proposals, comparisons, revisions, history) stay in this browser only (`localStorage`, key
+  `forge.projects.v1`). This is **not** a multi-user database and does not
   sync across devices or browsers. The catalog is static local data in the application.
 - The browser sends project data to FORGE's own API routes; those routes send the needed context
   to Gemini from the server. The API key stays on the server.
@@ -620,7 +746,16 @@ schema, but stalled on schema-constrained structured output, which is why it is 
 
 ## Known limitations
 
-- Local-only persistence; clearing browser data removes projects.
+- Local-only persistence; clearing browser data removes projects. Build log images are stored
+  as data URLs inside browser storage, so large attachments can hit the browser storage quota;
+  validation caps images at 4 per entry and 1.5 MB each.
+- Phase 6 stages are derived from the build blueprint; if a project has no build blueprint yet,
+  the Build Workspace prompts the student to generate one in Build Plan. Build log entries can be
+  deleted, and deleting measurements removes their links from logs, tests, and issues; earlier
+  test results are preserved through iterations rather than overwritten.
+- AI build guidance is explanatory only; all measurements, conversions, differences, task
+  dependencies, progress, and test status are deterministic. Possible causes from AI are never
+  confirmed, and AI guidance is not certification.
 - No authentication or collaboration.
 - Compatibility checks only cover catalog-linked components and the documented deterministic
   rules. Unlinked components, missing specs, mechanical/electrical details not in the catalog,
