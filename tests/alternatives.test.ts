@@ -219,7 +219,11 @@ describe("alternative selection and restoration", () => {
     expect(selected.feasibility?.budgetAssessment.knownEstimatedCost).toBe(21);
     expect(selected.feasibility?.budgetAssessment.status).toBe("within-budget");
     expect(selected.feasibility?.budgetAssessment.unknownCostComponents).toEqual([]);
-    expect(selected.feasibility?.overallAssessment.status).toBe("feasible");
+    // Phase 3: unlinked blueprint components yield Unknown compatibility, so a
+    // cost-feasible design is reported with that caveat until parts are linked.
+    expect(selected.compatibility?.results.length).toBeGreaterThan(0);
+    expect(selected.feasibility?.compatibilityAssessment?.status).toBe("unknown");
+    expect(selected.feasibility?.overallAssessment.status).toBe("feasible-with-caveats");
 
     // The original idea, objective, interpretation, and first blueprint stay intact.
     expect(selected.originalIdea).toBe(validIdeaRequest.idea);

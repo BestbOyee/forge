@@ -11,6 +11,11 @@ import type {
   SafetyStatus,
   TechnicalRisk,
 } from "./engineering";
+import type {
+  CompatibilityDimension,
+  CompatibilityStatus,
+  CompatibilitySummary,
+} from "./compatibility";
 
 /* -------------------------------------------------------------------------- */
 /* Idea interpretation                                                        */
@@ -272,6 +277,259 @@ export interface AssistantProjectContext {
     difficultConcepts: string[];
     prerequisites: string[];
   } | null;
+  /* Phase 3 context: deterministic compatibility results for this project. */
+  compatibility?: AssistantCompatibilityContext | null;
+  /* Phase 4 context: deterministic build plan summary for this project. */
+  buildPlan?: AssistantBuildPlanContext | null;
+}
+
+/** Compact deterministic build-plan context sent to the assistant. */
+export interface AssistantBuildPlanContext {
+  revision: number;
+  versionId: string;
+  progress: {
+    completedTasks: number;
+    totalTasks: number;
+    percent: number;
+    currentStage: string | null;
+    blockedTasks: number;
+    readyTasks: number;
+    invalidatedCompletedTasks: number;
+    completedNeedingVerification: number;
+  };
+  nextSteps: {
+    readyTaskTitles: string[];
+    blockedTaskTitles: string[];
+    recommendedTaskTitle: string | null;
+    recommendedWhy: string | null;
+    missingPrerequisites: string[];
+  };
+  stages: {
+    title: string;
+    order: number;
+    status: string;
+    completedTasks: number;
+    totalTasks: number;
+  }[];
+  tasks: {
+    id: string;
+    title: string;
+    status: string;
+    scope: string;
+    subsystemName: string | null;
+    purpose: string;
+    prerequisiteTaskIds: string[];
+    requiredComponentNames: string[];
+    documentationBasis: string;
+    missingInformation: string[];
+    completedValidity: string | null;
+  }[];
+  learning: {
+    concept: string;
+    whyItMatters: string;
+    difficulty: string;
+    relatedTaskTitles: string[];
+  }[];
+  recentTroubleshooting: {
+    problem: string;
+    subsystemName: string | null;
+    status: string;
+    createdAt: string;
+    topCauses: { title: string; certainty: string }[];
+  }[];
+  versions: { versionId: string; revision: number; reason: string; createdAt: string }[];
+  recentChanges: { title: string; summary: string; timestamp: string }[];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Phase 4 AI guidance contracts                                              */
+/* -------------------------------------------------------------------------- */
+
+export interface BlueprintGuidanceComponentContext {
+  name: string;
+  catalogComponentId: string | null;
+  verificationStatus: string;
+  role: string;
+  purpose: string;
+  specificationNotes: string[];
+  documentationSources: string[];
+  missingInformation: string[];
+}
+
+export interface BlueprintGuidanceTaskContext {
+  id: string;
+  title: string;
+  scope: string;
+  subsystemName: string | null;
+  purpose: string;
+  requiredComponentNames: string[];
+  components: BlueprintGuidanceComponentContext[];
+  prerequisiteTitles: string[];
+  instructions: string[];
+  expectedResult: string;
+  completionCriteria: string[];
+  verification: {
+    procedure: string[];
+    expectedObservation: string;
+    failureConditions: string[];
+    troubleshooting: string[];
+  };
+  commonProblems: string[];
+  safetyConsiderations: string[];
+  documentationBasis: string;
+  documentationNotes: string[];
+  missingInformation: string[];
+}
+
+export interface BlueprintGuidanceContext {
+  projectTitle: string;
+  experienceLevel: ExperienceLevel;
+  discipline: EngineeringDiscipline;
+  objective: string;
+  safetyStatus: SafetyStatus;
+  safetyNotes: string[];
+  compatibility: {
+    status: string;
+    summaryText: string;
+    summary: CompatibilitySummary;
+    issueResults: {
+      title: string;
+      status: CompatibilityStatus;
+      dimension: string;
+      summary: string;
+      nextSteps: string[];
+    }[];
+  } | null;
+  tasks: BlueprintGuidanceTaskContext[];
+}
+
+export interface BlueprintGuidanceEntry {
+  taskId: string;
+  summary: string;
+  whyItMatters: string;
+  procedure: string[];
+  verificationSteps: string[];
+  commonProblems: string[];
+  safetyNotes: string[];
+}
+
+export interface BlueprintGuidanceResponse {
+  taskGuidance: BlueprintGuidanceEntry[];
+  notes: string[];
+}
+
+export interface TroubleshootingAiContext {
+  projectTitle: string;
+  experienceLevel: ExperienceLevel;
+  discipline: EngineeringDiscipline;
+  safetyStatus: SafetyStatus;
+  safetyNotes: string[];
+  budget: number | null;
+  availableTools: string[];
+  availableMaterials: string[];
+  subsystems: {
+    name: string;
+    function: string;
+    componentNames: string[];
+    completionCriteria: string[];
+  }[];
+  components: {
+    name: string;
+    catalogComponentId: string | null;
+    verificationStatus: string;
+    category: string;
+    purpose: string;
+    subsystemName: string | null;
+    specificationNotes: string[];
+    missingInformation: string[];
+  }[];
+  compatibility: {
+    status: string;
+    summary: CompatibilitySummary;
+    summaryText: string;
+    results: {
+      title: string;
+      status: CompatibilityStatus;
+      dimension: string;
+      summary: string;
+      nextSteps: string[];
+    }[];
+  } | null;
+  tasks: {
+    id: string;
+    title: string;
+    status: string;
+    scope: string;
+    subsystemName: string | null;
+    requiredComponentNames: string[];
+    prerequisiteTitles: string[];
+    completionCriteria: string[];
+    missingInformation: string[];
+    completedValidity: string | null;
+  }[];
+  feasibility: {
+    overallStatus: OverallStatus;
+    summary: string;
+    missingTools: string[];
+    missingMaterials: string[];
+    missingSoftware: string[];
+  } | null;
+}
+
+export interface TroubleshootingDeterministicSummary {
+  problem: string;
+  affectedSubsystem: string | null;
+  causes: { title: string; certainty: string; explanation: string }[];
+  diagnosticQuestions: string[];
+  diagnosticSteps: string[];
+  conflictingEvidence: string[];
+  supervisionRecommended: boolean;
+}
+
+export interface TroubleshootingSuggestionEntry {
+  title: string;
+  explanation: string;
+  certainty: "plausible" | "unverified";
+  rationale: string;
+  safetyNote: string | null;
+}
+
+export interface TroubleshootingSuggestionResponse {
+  summary: string;
+  hypotheses: TroubleshootingSuggestionEntry[];
+  diagnosticQuestions: string[];
+  diagnosticSteps: string[];
+  safetyNotes: string[];
+}
+
+/** Compact deterministic compatibility results sent to the assistant. */
+export interface AssistantCompatibilityContext {
+  status: "pass" | "conditional" | "conflict" | "unknown";
+  summary: CompatibilitySummary;
+  summaryText: string;
+  results: {
+    id: string;
+    status: CompatibilityStatus;
+    dimension: CompatibilityDimension;
+    ruleId: string;
+    title: string;
+    summary: string;
+    explanation: string;
+    components: string[];
+    nextSteps: string[];
+  }[];
+  alternatives: {
+    id: string;
+    kind: string;
+    title: string;
+    summary: string;
+    actionable: boolean;
+    simulatedIssueStatus: CompatibilityStatus | null;
+  }[];
+  unmatchedComponentNames: string[];
+  missingSpecifications: { componentName: string; missing: string[] }[];
+  supportingComponents: { name: string; neededBy: string[]; presentInProject: boolean }[];
+  recentChanges: { summary: string; timestamp: string }[];
 }
 
 /* -------------------------------------------------------------------------- */

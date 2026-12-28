@@ -1,4 +1,5 @@
 import type { EngineeringBlueprint, FeasibilityInput } from "@/types/engineering";
+import type { ProjectCompatibilityReport } from "@/types/compatibility";
 import type { ProjectConstraints } from "@/types/project";
 import { summarizeStageHours } from "@/lib/engineering/calculations/time";
 
@@ -22,10 +23,12 @@ export type FeasibilityConstraintSource = Pick<
 export function buildFeasibilityInputFromBlueprint(
   blueprint: EngineeringBlueprint | null,
   constraints: FeasibilityConstraintSource,
+  compatibilityReport?: ProjectCompatibilityReport | null,
 ): FeasibilityInput {
   const stageHours = summarizeStageHours(blueprint?.stages ?? []);
 
   return {
+    ...(compatibilityReport ? { compatibilityReport } : {}),
     components: blueprint?.components ?? [],
     availableBudget: constraints.budget,
     requiredTools: blueprint?.requiredTools ?? [],

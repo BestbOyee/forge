@@ -42,15 +42,19 @@ describe("ProjectWorkspace", () => {
 
     // Workspace sections are tabs; only the active section is shown.
     const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(8);
+    expect(tabs).toHaveLength(12);
     for (const label of [
       /^Overview/,
+      /^Build Plan/,
+      /^Learning/,
       /^Engineering Requirements/,
       /^System Architecture/,
       /^Subsystems/,
       /^Components/,
+      /^Compatibility/,
       /^Feasibility/,
       /^Alternatives/,
+      /^Troubleshooting/,
       /^Development Roadmap/,
     ]) {
       expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
@@ -265,7 +269,11 @@ describe("ProjectWorkspace", () => {
     expect(saved?.feasibility?.source).toBe("forge-deterministic-engine");
     expect(saved?.feasibility?.budgetAssessment.knownEstimatedCost).toBe(21);
     expect(saved?.feasibility?.budgetAssessment.status).toBe("within-budget");
-    expect(saved?.feasibility?.overallAssessment.status).toBe("feasible");
+    // Phase 3: the selected alternative's components are not linked to catalog
+    // records yet, so compatibility is Unknown and feasibility carries a caveat.
+    expect(saved?.compatibility?.results.length).toBeGreaterThan(0);
+    expect(saved?.feasibility?.compatibilityAssessment?.status).toBe("unknown");
+    expect(saved?.feasibility?.overallAssessment.status).toBe("feasible-with-caveats");
 
     // The active design banner records the choice.
     expect(screen.getByText("Active design")).toBeInTheDocument();

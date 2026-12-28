@@ -12,6 +12,8 @@ import type {
   TimeAssessment,
   UnresolvedRequirement,
 } from "@/types/engineering";
+import type { CompatibilityAssessment } from "@/types/compatibility";
+import { assessCompatibility } from "@/lib/engineering/compatibility/evaluate";
 import {
   calculateRemainingBudget,
   summarizeComponentCosts,
@@ -46,6 +48,7 @@ interface EvaluationContext {
   input: FeasibilityInput;
   budgetAnalysis: BudgetAnalysis;
   resourceAnalysis: ResourceAnalysis;
+  compatibility: CompatibilityAssessment | null;
 }
 
 function assessBudget(availableBudget: number | null, cost: CostSummary): BudgetAssessment {
@@ -235,7 +238,10 @@ function assessTime(input: FeasibilityInput): TimeAssessment {
   };
 }
 
-function assessTechnical(components: ReadonlyArray<ProjectComponent>): TechnicalAssessment {
+function assessTechnical(
+  components: ReadonlyArray<ProjectComponent>,
+  compatibility: CompatibilityAssessment | null,
+): TechnicalAssessment {
   const totalComponents = components.length;
   const verifiedComponents = components.filter(
     (component) => component.verificationStatus === "verified",
@@ -243,6 +249,7 @@ function assessTechnical(components: ReadonlyArray<ProjectComponent>): Technical
   const componentsWithCompatibilityChecks = components.filter(
     (component) => component.compatibilityRequirements.length > 0,
   ).length;
+  const hasCompatibilityResults = compatibility != null && compatibility.summary.total > 0;
 
   const notes: string[] = [];
   if (totalComponents > 0) {
@@ -250,9 +257,12 @@ function assessTechnical(components: ReadonlyArray<ProjectComponent>): Technical
       "Check voltage, current, logic levels, dimensions, mounting, and operating limits against real datasheets before you buy parts.",
     );
   }
+  if (hasCompatibilityResults) {
+    notes.push(`Component compatibility (deterministic engine): ${compatibility.summaryText}`);
+  }
   if (componentsWithCompatibilityChecks > 0) {
     notes.push(
-      `${componentsWithCompatibilityChecks} component(s) list compatibility requirements. None have been checked yet.`,
+      `${componentsWithCompatibilityChecks} component(s) list compatibility requirements. ${hasCompatibilityResults ? "See the compatibility results for which checks passed, need conditions, failed, or remain unknown." : "None have been checked yet."}`,
     );
   }
 
@@ -287,9 +297,14 @@ function buildOverallAssessment(
   time: TimeAssessment,
   cost: CostSummary,
   input: FeasibilityInput,
+  compatibility: CompatibilityAssessment | null,
 ): OverallAssessment {
+  const hasCompatibility = compatibility != null && compatibility.summary.total > 0;
   let status: OverallStatus;
-  const hardFailure = budget.status === "over-budget" || time.status === "insufficient";
+  const hardFailure =
+    budget.status === "over-budget" ||
+    time.status === "insufficient" ||
+    (hasCompatibility && compatibility.status === "conflict");
   const notEnoughInfo =
     cost.itemCount === 0 && input.availableBudget == null && input.availableTimeHours == null;
 
@@ -301,7 +316,8 @@ function buildOverallAssessment(
     budget.status === "within-budget" &&
     time.status === "sufficient" &&
     resources.status === "all-available" &&
-    cost.unknownCostComponents.length === 0
+    cost.unknownCostComponents.length === 0 &&
+    (!hasCompatibility || compatibility.status === "pass")
   ) {
     status = "feasible";
   } else {
@@ -319,6 +335,11 @@ function buildOverallAssessment(
         `the build plan needs ${formatHours(Math.abs(time.marginHours))} more than the time available`,
       );
     }
+    if (hasCompatibility && compatibility.status === "conflict") {
+      reasons.push(
+        `${compatibility.summary.incompatible} known component incompatibility(ies) must be resolved`,
+      );
+    }
     summary = `This plan does not fit your stated constraints: ${reasons.join("; ")}. Adjust the plan or your constraints, then check again.`;
   } else if (status === "unknown") {
     summary =
@@ -326,16 +347,46 @@ function buildOverallAssessment(
   } else if (status === "feasible") {
     summary =
       "The plan fits your stated budget, time, and available tools and materials. The technical design is still AI preliminary and has not been verified.";
+    if (hasCompatibility) {
+      summary += ` Compatibility: ${compatibility.summaryText}`;
+    }
   } else {
     summary =
       "No hard budget or time conflict was found, but some items are unknown, missing, or unverified. Review the unresolved requirements below.";
+    if (hasCompatibility) {
+      summary += ` Compatibility: ${compatibility.summaryText}`;
+    }
   }
 
-  return { status, summary, assumptions: [...ENGINE_ASSUMPTIONS] };
+  const assumptions = [...ENGINE_ASSUMPTIONS];
+  if (hasCompatibility) {
+    assumptions.push(
+      "Component compatibility results come from FORGE's deterministic rules on structured catalog specifications. Missing or unverified specifications are not treated as compatible.",
+    );
+  }
+  return { status, summary, assumptions };
 }
 
 function buildRisks(t: EvaluationContext): string[] {
   const risks: string[] = [];
+  const compatibility = t.compatibility;
+  if (compatibility && compatibility.summary.total > 0) {
+    if (compatibility.summary.incompatible > 0) {
+      risks.push(
+        `Component incompatibility: ${compatibility.incompatibleIssues.slice(0, 3).join("; ")}`,
+      );
+    }
+    if (compatibility.summary.conditional > 0) {
+      risks.push(
+        `Compatibility conditions: ${compatibility.summary.conditional} relationship(s) need specific conditions or supporting parts before building.`,
+      );
+    }
+    if (compatibility.summary.unknown > 0) {
+      risks.push(
+        `Unverified compatibility: ${compatibility.summary.unknown} relationship(s) are unknown because specifications are missing, unverified, or unmatched.`,
+      );
+    }
+  }
 
   for (const risk of t.input.technicalRisks) {
     risks.push(`AI-identified risk: ${risk.title} (${risk.severity}) — ${risk.description}`);
@@ -443,13 +494,39 @@ function buildUnresolved(t: EvaluationContext): UnresolvedRequirement[] {
     add("information", "warning", "No components have been proposed yet.");
   }
 
-  for (const component of t.input.components) {
-    if (component.compatibilityRequirements.length > 0) {
+  const compatibility = t.compatibility;
+  const hasCompatibility = compatibility != null && compatibility.summary.total > 0;
+  if (hasCompatibility) {
+    for (const issue of compatibility.incompatibleIssues.slice(0, 4)) {
+      add("technical", "critical", `Compatibility conflict: ${issue}`);
+    }
+    for (const issue of compatibility.conditionalIssues.slice(0, 4)) {
+      add("technical", "warning", `Compatibility condition: ${issue}`);
+    }
+    for (const issue of compatibility.unknownIssues.slice(0, 4)) {
+      add("technical", "warning", `Compatibility unknown: ${issue}`);
+    }
+    if (
+      compatibility.summary.incompatible +
+        compatibility.summary.conditional +
+        compatibility.summary.unknown >
+      12
+    ) {
       add(
         "technical",
         "info",
-        `Verify compatibility for "${component.name}": ${component.compatibilityRequirements.join("; ")}.`,
+        "More compatibility results need review. Open the Compatibility tab in the workspace for the full list.",
       );
+    }
+  } else {
+    for (const component of t.input.components) {
+      if (component.compatibilityRequirements.length > 0) {
+        add(
+          "technical",
+          "info",
+          `Verify compatibility for "${component.name}": ${component.compatibilityRequirements.join("; ")}.`,
+        );
+      }
     }
   }
   if (t.technical.status !== "verified" && t.input.components.length > 0) {
@@ -465,6 +542,24 @@ function buildUnresolved(t: EvaluationContext): UnresolvedRequirement[] {
 
 function buildRecommendations(t: EvaluationContext): string[] {
   const recommendations: string[] = [];
+
+  if (t.compatibility && t.compatibility.summary.total > 0) {
+    if (t.compatibility.summary.incompatible > 0) {
+      recommendations.push(
+        "Resolve the known component incompatibility(ies) before building. Open the Compatibility tab to review the cause and supported alternative parts or power-system changes.",
+      );
+    }
+    if (t.compatibility.summary.conditional > 0) {
+      recommendations.push(
+        "Review the compatibility conditions and add any required supporting parts or configuration notes before building.",
+      );
+    }
+    if (t.compatibility.summary.unknown > 0) {
+      recommendations.push(
+        "Collect the missing or verified specifications for the unknown compatibility checks, or select matched catalog components.",
+      );
+    }
+  }
 
   if (t.budget.status === "over-budget") {
     recommendations.push(
@@ -584,7 +679,9 @@ export function evaluateFeasibility(input: FeasibilityInput): FeasibilityReport 
   const budget = assessBudget(input.availableBudget, cost);
   const resources = assessResources(input);
   const time = assessTime(input);
-  const technical = assessTechnical(input.components);
+  const hasCompatibilityReport = input.compatibilityReport != null;
+  const compatibility = hasCompatibilityReport ? assessCompatibility(input.compatibilityReport) : null;
+  const technical = assessTechnical(input.components, compatibility);
   const budgetAnalysis = assessBudgetDetails({
     cost,
     components: input.components,
@@ -605,12 +702,13 @@ export function evaluateFeasibility(input: FeasibilityInput): FeasibilityReport 
     input,
     budgetAnalysis,
     resourceAnalysis,
+    compatibility,
   };
 
   return {
     source: "forge-deterministic-engine",
     generatedAt: input.generatedAt ?? new Date().toISOString(),
-    overallAssessment: buildOverallAssessment(budget, resources, time, cost, input),
+    overallAssessment: buildOverallAssessment(budget, resources, time, cost, input, compatibility),
     budgetAssessment: budget,
     technicalAssessment: technical,
     resourceAssessment: resources,
@@ -619,6 +717,7 @@ export function evaluateFeasibility(input: FeasibilityInput): FeasibilityReport 
     resourceAnalysis,
     skillAssessment,
     timeAnalysis,
+    ...(compatibility ? { compatibilityAssessment: compatibility } : {}),
     identifiedRisks: buildRisks(context),
     recommendations: buildRecommendations(context),
     unresolvedQuestions: buildQuestions(context),

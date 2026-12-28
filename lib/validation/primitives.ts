@@ -57,6 +57,7 @@ export const projectComponentSchema = z.object({
   compatibilityRequirements: z.array(z.string().trim().max(200)).max(12),
   supportingComponents: z.array(z.string().trim().max(160)).max(12).optional(),
   verificationStatus: verificationStatusSchema,
+  catalogComponentId: z.string().trim().max(80).nullable().optional(),
 });
 
 export const feasibilityStageInputSchema = z.object({

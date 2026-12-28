@@ -57,6 +57,173 @@ const engineeringAnalysisContextSchema = z.object({
     .max(10),
 });
 
+const compatibilityStatusSchema = z.enum([
+  "compatible",
+  "compatible-with-conditions",
+  "incompatible",
+  "unknown",
+]);
+
+const compatibilityContextSchema = z.object({
+  status: z.enum(["pass", "conditional", "conflict", "unknown"]),
+  summary: z.object({
+    compatible: z.number().int().min(0).max(10_000),
+    conditional: z.number().int().min(0).max(10_000),
+    incompatible: z.number().int().min(0).max(10_000),
+    unknown: z.number().int().min(0).max(10_000),
+    total: z.number().int().min(0).max(10_000),
+  }),
+  summaryText: shortString(1000),
+  results: z
+    .array(
+      z.object({
+        id: shortString(140),
+        status: compatibilityStatusSchema,
+        dimension: z.enum(["electrical", "power", "mechanical", "communication", "resources"]),
+        ruleId: shortString(80),
+        title: shortString(200),
+        summary: shortString(800),
+        explanation: shortString(1400),
+        components: shortList(12, 120),
+        nextSteps: shortList(8, 300),
+      }),
+    )
+    .max(80),
+  alternatives: z
+    .array(
+      z.object({
+        id: shortString(160),
+        kind: shortString(40),
+        title: shortString(240),
+        summary: shortString(700),
+        actionable: z.boolean(),
+        simulatedIssueStatus: compatibilityStatusSchema.nullable(),
+      }),
+    )
+    .max(30),
+  unmatchedComponentNames: shortList(60, 120),
+  missingSpecifications: z
+    .array(
+      z.object({
+        componentName: shortString(120),
+        missing: shortList(20, 120),
+      }),
+    )
+    .max(60),
+  supportingComponents: z
+    .array(
+      z.object({
+        name: shortString(160),
+        neededBy: shortList(20, 120),
+        presentInProject: z.boolean(),
+      }),
+    )
+    .max(40),
+  recentChanges: z
+    .array(
+      z.object({
+        summary: shortString(300),
+        timestamp: shortString(40),
+      }),
+    )
+    .max(10),
+});
+
+const assistantBuildPlanContextSchema = z
+  .object({
+    revision: z.number().int().min(1).max(100_000),
+    versionId: shortString(120),
+    progress: z.object({
+      completedTasks: z.number().int().min(0).max(10_000),
+      totalTasks: z.number().int().min(0).max(10_000),
+      percent: z.number().min(0).max(100),
+      currentStage: shortString(160).nullable(),
+      blockedTasks: z.number().int().min(0).max(10_000),
+      readyTasks: z.number().int().min(0).max(10_000),
+      invalidatedCompletedTasks: z.number().int().min(0).max(10_000),
+      completedNeedingVerification: z.number().int().min(0).max(10_000),
+    }),
+    nextSteps: z.object({
+      readyTaskTitles: shortList(12, 200),
+      blockedTaskTitles: shortList(12, 200),
+      recommendedTaskTitle: shortString(200).nullable(),
+      recommendedWhy: shortString(500).nullable(),
+      missingPrerequisites: shortList(15, 260),
+    }),
+    stages: z
+      .array(
+        z.object({
+          title: shortString(160),
+          order: z.number().int().min(1).max(1000),
+          status: shortString(30),
+          completedTasks: z.number().int().min(0).max(10_000),
+          totalTasks: z.number().int().min(0).max(10_000),
+        }),
+      )
+      .max(40),
+    tasks: z
+      .array(
+        z.object({
+          id: shortString(140),
+          title: shortString(200),
+          status: shortString(30),
+          scope: shortString(30),
+          subsystemName: shortString(120).nullable(),
+          purpose: shortString(500),
+          prerequisiteTaskIds: shortList(15, 140),
+          requiredComponentNames: shortList(15, 120),
+          documentationBasis: shortString(40),
+          missingInformation: shortList(6, 300),
+          completedValidity: shortString(30).nullable(),
+        }),
+      )
+      .max(80),
+    learning: z
+      .array(
+        z.object({
+          concept: shortString(160),
+          whyItMatters: shortString(500),
+          difficulty: shortString(30),
+          relatedTaskTitles: shortList(10, 200),
+        }),
+      )
+      .max(24),
+    recentTroubleshooting: z
+      .array(
+        z.object({
+          problem: shortString(500),
+          subsystemName: shortString(120).nullable(),
+          status: shortString(30),
+          createdAt: shortString(40),
+          topCauses: z
+            .array(z.object({ title: shortString(200), certainty: shortString(30) }))
+            .max(5),
+        }),
+      )
+      .max(8),
+    versions: z
+      .array(
+        z.object({
+          versionId: shortString(120),
+          revision: z.number().int().min(1).max(100_000),
+          reason: shortString(300),
+          createdAt: shortString(40),
+        }),
+      )
+      .max(8),
+    recentChanges: z
+      .array(
+        z.object({
+          title: shortString(200),
+          summary: shortString(500),
+          timestamp: shortString(40),
+        }),
+      )
+      .max(8),
+  })
+  .nullable()
+  .optional();
+
 export const assistantProjectContextSchema = z.object({
   projectId: z.string().min(1).max(100),
   title: z.string().trim().min(1).max(200),
@@ -163,6 +330,8 @@ export const assistantProjectContextSchema = z.object({
     })
     .nullable()
     .optional(),
+  compatibility: compatibilityContextSchema.nullable().optional(),
+  buildPlan: assistantBuildPlanContextSchema,
 });
 
 export const assistantHistoryItemSchema = z.object({

@@ -4,9 +4,14 @@ import type {
   AssistantMessage,
   AssistantProjectContext,
   AssistantResponse,
+  BlueprintGuidanceContext,
+  BlueprintGuidanceResponse,
   ClarificationAnswer,
   ClarifyingQuestionsResult,
   IdeaInterpretation,
+  TroubleshootingAiContext,
+  TroubleshootingDeterministicSummary,
+  TroubleshootingSuggestionResponse,
 } from "@/types/ai";
 import type {
   EngineeringAnalysis,
@@ -20,6 +25,14 @@ import { generateStructured } from "@/lib/ai/client";
 import { ideaInterpretationSchema } from "@/lib/ai/schemas/idea-schema";
 import { blueprintDraftSchema } from "@/lib/ai/schemas/blueprint-schema";
 import { assistantResponseSchema } from "@/lib/ai/schemas/assistant-schema";
+import {
+  blueprintGuidanceSchema,
+  type BlueprintGuidanceSchemaOutput,
+} from "@/lib/ai/schemas/blueprint-guidance-schema";
+import {
+  troubleshootingResponseSchema,
+  type TroubleshootingResponseSchemaOutput,
+} from "@/lib/ai/schemas/troubleshooting-schema";
 import { clarifyingQuestionsSchema } from "@/lib/ai/schemas/clarify-schema";
 import { engineeringAnalysisSchema } from "@/lib/ai/schemas/analysis-schema";
 import { alternativesDraftSchema } from "@/lib/ai/schemas/alternatives-schema";
@@ -29,6 +42,12 @@ import { buildEngineeringAnalysisPrompt } from "@/lib/ai/prompts/engineering-ana
 import { buildBlueprintPrompt } from "@/lib/ai/prompts/blueprint-generation";
 import { buildAlternativesPrompt } from "@/lib/ai/prompts/alternatives";
 import { buildAssistantPrompt } from "@/lib/ai/prompts/engineering-assistant";
+import { buildBlueprintGuidancePrompt } from "@/lib/ai/prompts/blueprint-guidance";
+import { buildTroubleshootingPrompt } from "@/lib/ai/prompts/troubleshooting";
+import {
+  AI_STEP_FALLBACK_NOTE,
+  isUnsafeDiagnosticStep,
+} from "@/lib/blueprint/troubleshooting";
 import { normalizeBlueprintDraft } from "@/lib/engineering/components/normalize";
 import { normalizeAlternativesDraft } from "@/lib/engineering/alternatives/normalize";
 import { validateBlueprintIntegrity } from "@/lib/engineering/validation/blueprint";
@@ -380,4 +399,268 @@ export async function askEngineeringAssistant(
       return summarizeReportForTool(report);
     },
   });
+}
+
+/* -------------------------------------------------------------------------- */
+/* G. Phase 4: task guidance (additive, never overrides deterministic data)   */
+/* -------------------------------------------------------------------------- */
+
+export interface BlueprintGuidanceOperationInput {
+  context: BlueprintGuidanceContext;
+}
+
+const GUIDANCE_CONTRADICTION_PATTERNS: RegExp[] = [
+  /\bmark (this|the) task (as )?complete\b/i,
+  /\btask is (already )?complete\b/i,
+  /\byou (can|may) skip (this task|verification|testing)\b/i,
+  /\bno need to (verify|test|check)\b/i,
+  /\bautomatically complete\b/i,
+  /\boverride (the )?(status|compatibility|result)\b/i,
+  /\bignore (the )?(incompatibility|compatibility (issue|warning)|safety)\b/i,
+  /\b(bypass|disable) (the )?safety\b/i,
+];
+
+function guidanceError(message: string, detail: string): AiError {
+  const error = new AiError("AI_INVALID_RESPONSE", message, { cause: new Error(detail) });
+  logAiError(error, "blueprint-guidance");
+  return error;
+}
+
+function guidanceEntriesFromRaw(
+  raw: BlueprintGuidanceSchemaOutput,
+  context: BlueprintGuidanceContext,
+): BlueprintGuidanceResponse {
+  const expectedIds = context.tasks.map((task) => task.id);
+  const allowed = new Set(expectedIds);
+  const seen = new Set<string>();
+  const byId = new Map<string, BlueprintGuidanceResponse["taskGuidance"][number]>();
+
+  for (const entry of raw.taskGuidance) {
+    const id = entry.taskId.trim();
+    if (!allowed.has(id)) {
+      throw guidanceError(
+        "The AI returned guidance for a task that is not in the current build plan. Please try again.",
+        `Unknown task id in AI guidance: ${id}`,
+      );
+    }
+    if (seen.has(id)) {
+      throw guidanceError(
+        "The AI returned duplicate guidance for the same task. Please try again.",
+        `Duplicate task id in AI guidance: ${id}`,
+      );
+    }
+    seen.add(id);
+    const procedure = dedupeStrings(entry.procedure);
+    if (procedure.length === 0) {
+      throw guidanceError(
+        "The AI returned a task with an empty procedure. Please try again.",
+        `Empty procedure for task ${id}`,
+      );
+    }
+    const summary = entry.summary.trim();
+    const whyItMatters = entry.whyItMatters.trim();
+    if (summary.length < 5 || whyItMatters.length < 5) {
+      throw guidanceError(
+        "The AI returned incomplete task guidance. Please try again.",
+        `Missing summary or rationale for task ${id}`,
+      );
+    }
+    const verificationSteps = dedupeStrings(entry.verificationSteps);
+    const commonProblems = dedupeStrings(entry.commonProblems);
+    const safetyNotes = dedupeStrings(entry.safetyNotes);
+    const allText = [
+      summary,
+      whyItMatters,
+      ...procedure,
+      ...verificationSteps,
+      ...commonProblems,
+      ...safetyNotes,
+    ].join("\n");
+    if (GUIDANCE_CONTRADICTION_PATTERNS.some((pattern) => pattern.test(allText))) {
+      throw guidanceError(
+        "The AI returned guidance that contradicts the deterministic build plan. Please try again.",
+        `Contradictory guidance for task ${id}`,
+      );
+    }
+    const instructionLines = [procedure, verificationSteps, commonProblems, safetyNotes].flat();
+    if (instructionLines.some((line) => isUnsafeDiagnosticStep(line))) {
+      throw guidanceError(
+        "The AI returned guidance with an unsafe instruction. Please try again.",
+        `Unsafe instruction in guidance for task ${id}`,
+      );
+    }
+    byId.set(id, {
+      taskId: id,
+      summary,
+      whyItMatters,
+      procedure: procedure.slice(0, 10),
+      verificationSteps: verificationSteps.slice(0, 8),
+      commonProblems: commonProblems.slice(0, 8),
+      safetyNotes: safetyNotes.slice(0, 6),
+    });
+  }
+
+  const missingIds = expectedIds.filter((id) => !byId.has(id));
+  if (missingIds.length > 0) {
+    throw guidanceError(
+      "The AI returned incomplete guidance for the requested tasks. Please try again.",
+      `Missing guidance for task ids: ${missingIds.join(", ")}`,
+    );
+  }
+
+  return {
+    taskGuidance: expectedIds.map((id) => byId.get(id)!),
+    notes: dedupeStrings(raw.notes).slice(0, 5),
+  };
+}
+
+export async function generateBlueprintGuidance(
+  input: BlueprintGuidanceOperationInput,
+): Promise<BlueprintGuidanceResponse> {
+  if (input.context.tasks.length === 0) {
+    throw guidanceError(
+      "There are no build tasks to explain yet. Generate the build blueprint first.",
+      "Empty task list for blueprint guidance",
+    );
+  }
+  const prompt = buildBlueprintGuidancePrompt({ context: input.context });
+  const raw = await generateStructured({
+    operation: "blueprint-guidance",
+    systemInstruction: prompt.systemInstruction,
+    userPrompt: prompt.userPrompt,
+    schema: blueprintGuidanceSchema,
+    temperature: 0.25,
+    maxOutputTokens: 6144,
+  });
+  return guidanceEntriesFromRaw(raw, input.context);
+}
+
+/* -------------------------------------------------------------------------- */
+/* H. Phase 4: troubleshooting suggestions (never confirmed causes)           */
+/* -------------------------------------------------------------------------- */
+
+export interface TroubleshootingOperationInput {
+  context: TroubleshootingAiContext;
+  deterministic: TroubleshootingDeterministicSummary;
+}
+
+function troubleshootingError(message: string, detail: string): AiError {
+  const error = new AiError("AI_INVALID_RESPONSE", message, { cause: new Error(detail) });
+  logAiError(error, "troubleshooting");
+  return error;
+}
+
+export function normalizeTroubleshootingSuggestions(
+  raw: TroubleshootingResponseSchemaOutput,
+  input: Pick<TroubleshootingOperationInput, "deterministic">,
+): TroubleshootingSuggestionResponse {
+  const summary = raw.summary.trim().replace(/\s+/g, " ");
+  if (summary.length < 5) {
+    throw troubleshootingError(
+      "The AI returned incomplete troubleshooting suggestions. Please try again.",
+      "Missing troubleshooting summary",
+    );
+  }
+  let removedUnsafe = false;
+  const hypotheses: TroubleshootingSuggestionResponse["hypotheses"] = [];
+  const seenTitles = new Set<string>();
+  for (const hypothesis of raw.hypotheses) {
+    const title = hypothesis.title.trim();
+    const explanation = hypothesis.explanation.trim();
+    const rationale = hypothesis.rationale.trim();
+    if (title.length < 3 || explanation.length < 8) continue;
+    if (seenTitles.has(title.toLowerCase())) continue;
+    if (isUnsafeDiagnosticStep(`${title}. ${explanation} ${rationale}`)) {
+      removedUnsafe = true;
+      continue;
+    }
+    // AI hypotheses are never confirmed. A claimed confirmation is downgraded
+    // to the least certain category; plausible stays plausible.
+    const certainty: "plausible" | "unverified" =
+      hypothesis.certainty === "plausible" ? "plausible" : "unverified";
+    const safetyNote = hypothesis.safetyNote?.trim() ? hypothesis.safetyNote.trim() : null;
+    if (safetyNote && isUnsafeDiagnosticStep(safetyNote)) {
+      removedUnsafe = true;
+    }
+    seenTitles.add(title.toLowerCase());
+    hypotheses.push({
+      title,
+      explanation,
+      certainty,
+      rationale:
+        rationale || "Suggested from the project context; not confirmed by deterministic checks.",
+      safetyNote: safetyNote && !isUnsafeDiagnosticStep(safetyNote) ? safetyNote : null,
+    });
+    if (hypotheses.length >= 5) break;
+  }
+  if (hypotheses.length === 0) {
+    throw troubleshootingError(
+      "The AI returned no usable troubleshooting hypotheses. Please try again.",
+      "No valid hypotheses after normalization",
+    );
+  }
+
+  const questions: string[] = [];
+  for (const rawQuestion of raw.diagnosticQuestions) {
+    const question = rawQuestion.trim().replace(/\s+/g, " ");
+    if (!question) continue;
+    if (isUnsafeDiagnosticStep(question)) {
+      removedUnsafe = true;
+      continue;
+    }
+    if (questions.some((item) => item.toLowerCase() === question.toLowerCase())) continue;
+    questions.push(question);
+    if (questions.length >= 4) break;
+  }
+
+  const steps: string[] = [];
+  for (const rawStep of raw.diagnosticSteps) {
+    const step = rawStep.trim().replace(/\s+/g, " ");
+    if (!step) continue;
+    if (isUnsafeDiagnosticStep(step)) {
+      removedUnsafe = true;
+      continue;
+    }
+    if (steps.some((item) => item.toLowerCase() === step.toLowerCase())) continue;
+    steps.push(step);
+    if (steps.length >= 4) break;
+  }
+
+  const safetyNotes = dedupeStrings(
+    raw.safetyNotes.map((note) => note.trim()).filter((note) => note.length > 0),
+  ).slice(0, 5);
+  if (input.deterministic.supervisionRecommended) {
+    safetyNotes.unshift(
+      "Qualified supervision is recommended for powered or hazardous tests in this project.",
+    );
+  }
+  if (removedUnsafe) {
+    safetyNotes.push(AI_STEP_FALLBACK_NOTE);
+  }
+
+  return {
+    summary,
+    hypotheses,
+    diagnosticQuestions: questions,
+    diagnosticSteps: steps,
+    safetyNotes: dedupeStrings(safetyNotes).slice(0, 6),
+  };
+}
+
+export async function suggestTroubleshooting(
+  input: TroubleshootingOperationInput,
+): Promise<TroubleshootingSuggestionResponse> {
+  const prompt = buildTroubleshootingPrompt({
+    context: input.context,
+    deterministic: input.deterministic,
+  });
+  const raw = await generateStructured({
+    operation: "troubleshooting",
+    systemInstruction: prompt.systemInstruction,
+    userPrompt: prompt.userPrompt,
+    schema: troubleshootingResponseSchema,
+    temperature: 0.35,
+    maxOutputTokens: 4096,
+  });
+  return normalizeTroubleshootingSuggestions(raw, input);
 }

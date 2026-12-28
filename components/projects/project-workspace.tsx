@@ -1,18 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
   Bot,
   Check,
+  CircleCheck,
   Cpu,
   ExternalLink,
   FolderKanban,
   Gauge,
   GitBranch,
+  GraduationCap,
+  Hammer,
   LayoutDashboard,
+  LifeBuoy,
   ListChecks,
   ListTree,
   Network,
@@ -24,7 +28,12 @@ import {
   Sparkles,
   Target,
 } from "lucide-react";
-import type { AssistantMessage } from "@/types/ai";
+import type {
+  AssistantMessage,
+  BlueprintGuidanceResponse,
+  TroubleshootingSuggestionResponse,
+} from "@/types/ai";
+import type { ProposedChange, TaskNoteKind } from "@/types/blueprint";
 import type {
   EngineeringAnalysis,
   EngineeringBlueprint,
@@ -33,11 +42,18 @@ import type {
 } from "@/types/engineering";
 import type { EngineeringProject, ProjectConstraints } from "@/types/project";
 import {
+  addCatalogComponentToProject,
   applyBlueprintToProject,
-  computeProjectFeasibility,
+  applyComponentAlternative,
+  assignComponentToSubsystem,
+  getComponentDependents,
   getNextRecommendedAction,
   getProjectProgress,
+  removeProjectComponent,
+  rerunProjectCompatibility,
+  restoreComponentHistory,
   restoreOriginalProjectDesign,
+  selectCatalogComponentForProject,
   selectProjectAlternative,
   setProjectAlternatives,
   shouldSuggestAlternatives,
@@ -45,6 +61,27 @@ import {
 } from "@/lib/projects/workflow";
 import { DISCIPLINE_INFO, EXPERIENCE_LEVEL_INFO } from "@/lib/engineering/disciplines";
 import { getProjectRepository, ProjectStorageError } from "@/lib/storage/project-repository";
+import { buildBlueprintGuidanceContext } from "@/lib/blueprint/ai-payload";
+import { getBlueprintProgress } from "@/lib/blueprint/progress";
+import {
+  applyAiTroubleshootingSuggestions,
+  buildTroubleshootingAiContext,
+  buildTroubleshootingRecord,
+  summarizeTroubleshootingForAi,
+} from "@/lib/blueprint/troubleshooting";
+import {
+  addBuildTaskNote,
+  applyApprovedProjectChange,
+  applyTaskAiGuidance,
+  completeBuildTask,
+  generateProjectBuildBlueprint,
+  previewProjectChange,
+  reopenBuildTask,
+  resolveTroubleshootingRecord,
+  startBuildTask,
+  upsertTroubleshootingRecord,
+} from "@/lib/blueprint/workflow";
+import type { ProjectChangePreview } from "@/lib/blueprint/workflow";
 import { postJson } from "@/lib/utils/client-api";
 import { nowIso } from "@/lib/utils/id";
 import { cn, formatDate, formatHours, formatUsd } from "@/lib/utils/format";
@@ -66,6 +103,7 @@ import {
   BudgetStatusBadge,
   ComplexityBadge,
   DisciplineBadge,
+  EngineProvenanceBadge,
   OverallStatusBadge,
   ProjectStatusBadge,
   ResourceStatusBadge,
@@ -73,23 +111,35 @@ import {
 } from "@/components/engineering/badges";
 import { AlternativesPanel } from "@/components/engineering/alternatives-panel";
 import { ArchitectureMap } from "@/components/engineering/architecture-map";
-import { ComponentList } from "@/components/engineering/component-list";
+import { CompatibilityPanel } from "@/components/engineering/compatibility-panel";
+import { ComponentManager } from "@/components/engineering/component-manager";
 import { FeasibilitySummary } from "@/components/engineering/feasibility-summary";
+import { RelationshipMap } from "@/components/engineering/relationship-map";
 import { InterpretationReview } from "@/components/engineering/interpretation-review";
 import { RequirementsPanel } from "@/components/engineering/requirements-panel";
 import { StageList } from "@/components/engineering/stage-list";
 import { SubsystemList } from "@/components/engineering/subsystem-list";
 import { AssistantPanel } from "@/components/assistant/assistant-panel";
+import { AdaptiveControls } from "@/components/blueprint/adaptive-controls";
+import { BuildPlanEmptyState, BuildPlanPanel } from "@/components/blueprint/build-plan-panel";
+import { ChangeImpactPanel } from "@/components/blueprint/change-impact-panel";
+import { LearningPathwayPanel } from "@/components/blueprint/learning-pathway-panel";
+import { NextStepsCard } from "@/components/blueprint/next-steps-card";
+import { TroubleshootingPanel } from "@/components/blueprint/troubleshooting-panel";
 import { WorkspaceSkeleton } from "@/components/projects/workspace-skeleton";
 
 type TabId =
   | "overview"
+  | "build-plan"
+  | "learning"
   | "requirements"
   | "architecture"
   | "subsystems"
   | "components"
+  | "compatibility"
   | "feasibility"
   | "alternatives"
+  | "troubleshooting"
   | "roadmap";
 
 const TABS: {
@@ -98,12 +148,16 @@ const TABS: {
   icon: typeof LayoutDashboard;
 }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "build-plan", label: "Build Plan", icon: Hammer },
+  { id: "learning", label: "Learning", icon: GraduationCap },
   { id: "requirements", label: "Engineering Requirements", icon: ListChecks },
   { id: "architecture", label: "System Architecture", icon: Network },
   { id: "subsystems", label: "Subsystems", icon: ListTree },
   { id: "components", label: "Components", icon: Cpu },
+  { id: "compatibility", label: "Compatibility", icon: CircleCheck },
   { id: "feasibility", label: "Feasibility", icon: Gauge },
   { id: "alternatives", label: "Alternatives", icon: GitBranch },
+  { id: "troubleshooting", label: "Troubleshooting", icon: LifeBuoy },
   { id: "roadmap", label: "Development Roadmap", icon: Route },
 ];
 
@@ -158,10 +212,37 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [busyStageId, setBusyStageId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [rechecking, setRechecking] = useState(false);
+  const [rerunningCompatibility, setRerunningCompatibility] = useState(false);
+  const [componentBusyKey, setComponentBusyKey] = useState<string | null>(null);
+  const [applyingCompatibilityAlternative, setApplyingCompatibilityAlternative] = useState<
+    string | null
+  >(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [generatingAlternatives, setGeneratingAlternatives] = useState(false);
   const [applyingAlternative, setApplyingAlternative] = useState(false);
   const [supervisionAcknowledged, setSupervisionAcknowledged] = useState(false);
+
+  // Phase 4: adaptive build plan state.
+  const projectRef = useRef<EngineeringProject | null>(null);
+  const [generatingBuildPlan, setGeneratingBuildPlan] = useState(false);
+  const [buildPlanError, setBuildPlanError] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [pendingChange, setPendingChange] = useState<{
+    proposed: ProposedChange;
+    preview: ProjectChangePreview;
+  } | null>(null);
+  const [pendingChangeError, setPendingChangeError] = useState<string | null>(null);
+  const [applyingChange, setApplyingChange] = useState(false);
+  const [changeNotice, setChangeNotice] = useState<string | null>(null);
+  const [guidanceBusyTaskId, setGuidanceBusyTaskId] = useState<string | null>(null);
+  const [guidanceError, setGuidanceError] = useState<string | null>(null);
+  const [troubleshootingActiveRecordId, setTroubleshootingActiveRecordId] = useState<
+    string | null
+  >(null);
+  const [troubleshootingAiBusyRecordId, setTroubleshootingAiBusyRecordId] = useState<
+    string | null
+  >(null);
+  const [troubleshootingError, setTroubleshootingError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -170,6 +251,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         const loaded = await getProjectRepository().get(projectId);
         if (cancelled) return;
         if (loaded) {
+          projectRef.current = loaded;
           setProject(loaded);
           setLoadState("ready");
         } else {
@@ -185,6 +267,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   }, [projectId]);
 
   async function persist(next: EngineeringProject): Promise<boolean> {
+    projectRef.current = next;
     setProject(next);
     try {
       await getProjectRepository().save(next);
@@ -213,14 +296,85 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     if (!project?.blueprint) return;
     setRechecking(true);
     setActionError(null);
-    const timestamp = nowIso();
-    const next: EngineeringProject = {
-      ...project,
-      feasibility: computeProjectFeasibility(project, timestamp),
-      updatedAt: timestamp,
-    };
+    const next = rerunProjectCompatibility(project, nowIso());
     await persist(next);
     setRechecking(false);
+  }
+
+  async function handleRerunCompatibility() {
+    if (!project?.blueprint) return;
+    setRerunningCompatibility(true);
+    setActionError(null);
+    try {
+      const next = rerunProjectCompatibility(project, nowIso());
+      await persist(next);
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not re-run the compatibility checks.",
+      );
+    } finally {
+      setRerunningCompatibility(false);
+    }
+  }
+
+  async function handleComponentOperation(
+    busyKey: string,
+    proposed: ProposedChange,
+    legacyOperation: () => EngineeringProject,
+    fallbackMessage: string,
+  ) {
+    if (!project?.blueprint) return;
+    setComponentBusyKey(busyKey);
+    setActionError(null);
+    try {
+      if (project.buildBlueprint) {
+        // Adaptive workflow: show the deterministic impact report first.
+        const preview = previewProjectChange(project, proposed, nowIso());
+        setPendingChange({ proposed, preview });
+        setPendingChangeError(null);
+        setChangeNotice(null);
+      } else {
+        const next = legacyOperation();
+        if (next !== project) await persist(next);
+      }
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error && caught.message ? caught.message : fallbackMessage,
+      );
+    } finally {
+      setComponentBusyKey(null);
+    }
+  }
+
+  async function handleApplyCompatibilityAlternative(alternativeId: string) {
+    if (!project?.blueprint) return;
+    setApplyingCompatibilityAlternative(alternativeId);
+    setActionError(null);
+    try {
+      if (project.buildBlueprint) {
+        const proposed: ProposedChange = {
+          kind: "apply-compatibility-alternative",
+          alternativeId,
+        };
+        const preview = previewProjectChange(project, proposed, nowIso());
+        setPendingChange({ proposed, preview });
+        setPendingChangeError(null);
+        setChangeNotice(null);
+      } else {
+        const next = applyComponentAlternative(project, alternativeId, nowIso());
+        await persist(next);
+      }
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not apply that compatibility change.",
+      );
+    } finally {
+      setApplyingCompatibilityAlternative(null);
+    }
   }
 
   async function handleGenerateBlueprint() {
@@ -333,11 +487,19 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     setApplyingAlternative(true);
     setAlternativesError(null);
     try {
-      const next = selectProjectAlternative(project, alternativeId, reason, nowIso());
-      if (next !== project) {
-        await persist(next);
+      if (project.buildBlueprint) {
+        const proposed: ProposedChange = { kind: "alternative", alternativeId, reason };
+        const preview = previewProjectChange(project, proposed, nowIso());
+        setPendingChange({ proposed, preview });
+        setPendingChangeError(null);
+        setChangeNotice(null);
       } else {
-        setAlternativesError("That alternative is no longer available. Generate alternatives again.");
+        const next = selectProjectAlternative(project, alternativeId, reason, nowIso());
+        if (next !== project) {
+          await persist(next);
+        } else {
+          setAlternativesError("That alternative is no longer available. Generate alternatives again.");
+        }
       }
     } catch (caught) {
       setAlternativesError(
@@ -355,8 +517,16 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     setApplyingAlternative(true);
     setAlternativesError(null);
     try {
-      const next = restoreOriginalProjectDesign(project, nowIso());
-      await persist(next);
+      if (project.buildBlueprint) {
+        const proposed: ProposedChange = { kind: "restore-original" };
+        const preview = previewProjectChange(project, proposed, nowIso());
+        setPendingChange({ proposed, preview });
+        setPendingChangeError(null);
+        setChangeNotice(null);
+      } else {
+        const next = restoreOriginalProjectDesign(project, nowIso());
+        await persist(next);
+      }
     } catch (caught) {
       setAlternativesError(
         caught instanceof Error && caught.message
@@ -366,6 +536,291 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     } finally {
       setApplyingAlternative(false);
     }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Phase 4: adaptive blueprint handlers                                   */
+  /* ---------------------------------------------------------------------- */
+
+  async function handleGenerateBuildPlan() {
+    const base = projectRef.current ?? project;
+    if (!base?.blueprint) return;
+    if (base.buildBlueprint) {
+      setActiveTab("build-plan");
+      return;
+    }
+    setGeneratingBuildPlan(true);
+    setBuildPlanError(null);
+    setActionError(null);
+    try {
+      const next = generateProjectBuildBlueprint(base, nowIso());
+      if (next === base) {
+        throw new Error(
+          "FORGE could not generate a build plan because the engineering blueprint is missing or a plan already exists.",
+        );
+      }
+      const saved = await persist(next);
+      if (saved) setActiveTab("build-plan");
+    } catch (caught) {
+      setBuildPlanError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not generate the build plan.",
+      );
+    } finally {
+      setGeneratingBuildPlan(false);
+    }
+  }
+
+  function handleSelectTask(taskId: string | null) {
+    setGuidanceError(null);
+    setSelectedTaskId(taskId);
+  }
+
+  function handleOpenTask(taskId: string) {
+    handleSelectTask(taskId);
+    setActiveTab("build-plan");
+  }
+
+  async function handleStartTask(taskId: string) {
+    const base = projectRef.current ?? project;
+    if (!base?.buildBlueprint) return;
+    setActionError(null);
+    try {
+      await persist(startBuildTask(base, taskId, nowIso()));
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not start that build task.",
+      );
+    }
+  }
+
+  async function handleCompleteTask(taskId: string, note?: string) {
+    const base = projectRef.current ?? project;
+    if (!base?.buildBlueprint) return;
+    setActionError(null);
+    try {
+      // Explicit confirmation is always required; tasks never complete automatically.
+      await persist(completeBuildTask(base, taskId, { confirm: true, note }, nowIso()));
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not mark that build task complete.",
+      );
+    }
+  }
+
+  async function handleReopenTask(taskId: string) {
+    const base = projectRef.current ?? project;
+    if (!base?.buildBlueprint) return;
+    setActionError(null);
+    try {
+      await persist(reopenBuildTask(base, taskId, undefined, nowIso()));
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not reopen that build task.",
+      );
+    }
+  }
+
+  async function handleAddTaskNote(taskId: string, kind: TaskNoteKind, text: string) {
+    const base = projectRef.current ?? project;
+    if (!base?.buildBlueprint) return;
+    setActionError(null);
+    try {
+      await persist(addBuildTaskNote(base, taskId, { kind, text }, nowIso()));
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not save that task note.",
+      );
+    }
+  }
+
+  async function handleRequestGuidance(taskId: string) {
+    const base = projectRef.current ?? project;
+    if (!base?.buildBlueprint) return;
+    setGuidanceBusyTaskId(taskId);
+    setGuidanceError(null);
+    try {
+      const context = buildBlueprintGuidanceContext(base, [taskId]);
+      if (!context) {
+        throw new Error("That build task is no longer in the current build plan.");
+      }
+      const data = await postJson<{ guidance: BlueprintGuidanceResponse }>(
+        "/api/ai/blueprint-guidance",
+        context,
+      );
+      const entry = data.guidance?.taskGuidance?.find((item) => item.taskId === taskId);
+      if (
+        !entry ||
+        typeof entry.summary !== "string" ||
+        entry.summary.trim().length === 0 ||
+        typeof entry.whyItMatters !== "string" ||
+        entry.whyItMatters.trim().length === 0 ||
+        !Array.isArray(entry.procedure) ||
+        entry.procedure.length === 0
+      ) {
+        throw new Error("The AI returned incomplete guidance for this task. Please try again.");
+      }
+      const latest = projectRef.current ?? base;
+      const next = applyTaskAiGuidance(
+        latest,
+        taskId,
+        {
+          summary: entry.summary,
+          whyItMatters: entry.whyItMatters,
+          procedure: entry.procedure,
+          verificationSteps: Array.isArray(entry.verificationSteps)
+            ? entry.verificationSteps
+            : [],
+          commonProblems: Array.isArray(entry.commonProblems) ? entry.commonProblems : [],
+          safetyNotes: Array.isArray(entry.safetyNotes) ? entry.safetyNotes : [],
+        },
+        nowIso(),
+      );
+      await persist(next);
+    } catch (caught) {
+      setGuidanceError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not get AI guidance for this task. Please try again.",
+      );
+    } finally {
+      setGuidanceBusyTaskId(null);
+    }
+  }
+
+  async function handleCreateTroubleshooting(problem: string) {
+    const base = projectRef.current ?? project;
+    if (!base?.blueprint) return;
+    setTroubleshootingError(null);
+    try {
+      const record = buildTroubleshootingRecord(base, problem, nowIso());
+      const saved = await persist(upsertTroubleshootingRecord(base, record));
+      if (saved) setTroubleshootingActiveRecordId(record.id);
+    } catch (caught) {
+      setTroubleshootingError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not analyze that problem.",
+      );
+    }
+  }
+
+  async function handleSuggestTroubleshooting(recordId: string) {
+    const base = projectRef.current ?? project;
+    if (!base?.blueprint) return;
+    setTroubleshootingAiBusyRecordId(recordId);
+    setTroubleshootingError(null);
+    try {
+      const record = (base.troubleshootingHistory ?? []).find((item) => item.id === recordId);
+      if (!record) throw new Error("That troubleshooting record is no longer available.");
+      const context = buildTroubleshootingAiContext(base, record);
+      const deterministic = summarizeTroubleshootingForAi(record);
+      const data = await postJson<{ suggestions: TroubleshootingSuggestionResponse }>(
+        "/api/ai/troubleshooting",
+        { context, deterministic },
+      );
+      if (!data.suggestions || !Array.isArray(data.suggestions.hypotheses)) {
+        throw new Error("The AI returned an unreadable troubleshooting response. Please try again.");
+      }
+      const latest = projectRef.current ?? base;
+      const latestRecord = (latest.troubleshootingHistory ?? []).find(
+        (item) => item.id === recordId,
+      );
+      if (!latestRecord) throw new Error("That troubleshooting record is no longer available.");
+      const merged = applyAiTroubleshootingSuggestions(latestRecord, data.suggestions, nowIso());
+      await persist(upsertTroubleshootingRecord(latest, merged));
+    } catch (caught) {
+      setTroubleshootingError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not get AI troubleshooting suggestions. Please try again.",
+      );
+    } finally {
+      setTroubleshootingAiBusyRecordId(null);
+    }
+  }
+
+  async function handleResolveTroubleshooting(recordId: string, notes: string) {
+    const base = projectRef.current ?? project;
+    if (!base) return;
+    setTroubleshootingError(null);
+    try {
+      const next = resolveTroubleshootingRecord(base, recordId, notes, nowIso());
+      await persist(next);
+    } catch (caught) {
+      setTroubleshootingError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not resolve that troubleshooting record.",
+      );
+    }
+  }
+
+  function handleRequestProjectChange(proposed: ProposedChange) {
+    const base = projectRef.current ?? project;
+    if (!base?.blueprint) return;
+    if (!base.buildBlueprint) {
+      setPendingChangeError("Generate the build plan before proposing adaptive changes.");
+      return;
+    }
+    setPendingChangeError(null);
+    setActionError(null);
+    setChangeNotice(null);
+    try {
+      const preview = previewProjectChange(base, proposed, nowIso());
+      setPendingChange({ proposed, preview });
+    } catch (caught) {
+      setPendingChangeError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not prepare the change preview.",
+      );
+    }
+  }
+
+  async function handleApproveChange() {
+    const base = projectRef.current ?? project;
+    if (!base || !pendingChange) return;
+    setApplyingChange(true);
+    setActionError(null);
+    try {
+      const result = applyApprovedProjectChange(base, pendingChange.proposed, nowIso());
+      const saved = await persist(result.project);
+      if (saved) {
+        setPendingChange(null);
+        setPendingChangeError(null);
+        setSelectedTaskId((current) =>
+          current && result.project.buildBlueprint?.tasks.some((task) => task.id === current)
+            ? current
+            : null,
+        );
+        setChangeNotice(
+          `Approved and applied "${result.change.title}". Build plan revised to revision ${result.change.nextRevision ?? result.project.buildBlueprint?.revision ?? "?"}; ${result.change.affectedTaskIds.length} affected task${result.change.affectedTaskIds.length === 1 ? "" : "s"} updated, ${result.change.unaffectedTaskIds.length} preserved, and completed-task history kept.`,
+        );
+      }
+    } catch (caught) {
+      setActionError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not apply the approved change.",
+      );
+    } finally {
+      setApplyingChange(false);
+    }
+  }
+
+  function handleCancelChange() {
+    setPendingChange(null);
+    setPendingChangeError(null);
   }
 
   async function handleMessages(messages: AssistantMessage[]) {
@@ -584,6 +1039,13 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   const nextAction = getNextRecommendedAction(project);
   const suggestAlternatives = shouldSuggestAlternatives(project.feasibility);
   const softwareNeeded = blueprint.requiredSoftware ?? [];
+  const buildBlueprint = project.buildBlueprint ?? null;
+  const buildProgress = buildBlueprint
+    ? getBlueprintProgress(buildBlueprint.tasks, buildBlueprint.stages)
+    : null;
+  const openTroubleshootingCount = (project.troubleshootingHistory ?? []).filter(
+    (record) => record.status === "open",
+  ).length;
 
   const suggestions: string[] = ["What should I do first?"];
   const firstComponent = blueprint.components[0];
@@ -595,7 +1057,21 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   else if (selectedAlternative) suggestions.push(`What changed in ${selectedAlternative.alternativeName}?`);
 
   const tabCounts = (id: TabId): string | null => {
+    if (id === "build-plan" && buildProgress) {
+      return `${buildProgress.completedTasks}/${buildProgress.totalTasks}`;
+    }
+    if (id === "learning" && buildBlueprint) return String(buildBlueprint.learningPathway.length);
+    if (id === "troubleshooting") {
+      return openTroubleshootingCount > 0 ? String(openTroubleshootingCount) : null;
+    }
     if (id === "components") return String(blueprint.components.length);
+    if (id === "compatibility" && project.compatibility) {
+      const attention =
+        project.compatibility.summary.incompatible +
+        project.compatibility.summary.conditional +
+        project.compatibility.summary.unknown;
+      return attention > 0 ? String(attention) : null;
+    }
     if (id === "roadmap") return `${progress.completedStages}/${progress.totalStages}`;
     if (id === "subsystems") return String(blueprint.subsystems.length);
     return null;
@@ -682,6 +1158,13 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                     aria-label="Constraint conflict"
                   />
                 ) : null}
+                {tab.id === "compatibility" &&
+                (project.compatibility?.summary.incompatible ?? 0) > 0 ? (
+                  <span
+                    className="ml-0.5 h-1.5 w-1.5 rounded-full bg-danger"
+                    aria-label="Known incompatibility"
+                  />
+                ) : null}
               </button>
             );
           })}
@@ -704,6 +1187,20 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
           supervisor and follow local safety rules and established standards. FORGE does not
           validate safety.
         </Alert>
+      ) : null}
+      {changeNotice ? (
+        <Alert tone="ok" role="status" title="Change approved and applied">
+          {changeNotice}
+        </Alert>
+      ) : null}
+
+      {pendingChange ? (
+        <ChangeImpactPanel
+          preview={pendingChange.preview}
+          busy={applyingChange}
+          onApprove={() => void handleApproveChange()}
+          onCancel={handleCancelChange}
+        />
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-12">
@@ -786,6 +1283,22 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                       <p className="mt-2 text-sm leading-relaxed text-ink-muted">
                         {project.feasibility.overallAssessment.summary}
                       </p>
+                      {project.feasibility.compatibilityAssessment &&
+                      project.feasibility.compatibilityAssessment.summary.total > 0 ? (
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-surface px-3 py-2">
+                          <p className="text-xs leading-relaxed text-ink-muted">
+                            <span className="font-medium text-ink">Component compatibility:</span>{" "}
+                            {project.feasibility.compatibilityAssessment.summaryText}
+                          </p>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setActiveTab("compatibility")}
+                          >
+                            Open compatibility
+                          </Button>
+                        </div>
+                      ) : null}
                       {suggestAlternatives && !selectedAlternative ? (
                         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-warn/30 bg-warn-soft/50 px-3 py-2">
                           <p className="text-xs leading-relaxed text-warn">
@@ -948,6 +1461,86 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
               </Card>
             ) : null}
 
+            {/* ------------------------------ Build Plan ---------------------------- */}
+            {activeTab === "build-plan" ? (
+              buildBlueprint ? (
+                <div className="space-y-5">
+                  <BuildPlanPanel
+                    project={project}
+                    blueprint={buildBlueprint}
+                    selectedTaskId={selectedTaskId}
+                    onSelectTask={handleSelectTask}
+                    onStartTask={(taskId) => void handleStartTask(taskId)}
+                    onCompleteTask={(taskId, note) => void handleCompleteTask(taskId, note)}
+                    onReopenTask={(taskId) => void handleReopenTask(taskId)}
+                    onAddNote={(taskId, kind, text) => void handleAddTaskNote(taskId, kind, text)}
+                    onRequestGuidance={(taskId) => void handleRequestGuidance(taskId)}
+                    onOpenLearning={() => setActiveTab("learning")}
+                    onOpenTroubleshooting={(taskId) => {
+                      if (taskId) setSelectedTaskId(taskId);
+                      setActiveTab("troubleshooting");
+                    }}
+                    guidanceBusyTaskId={guidanceBusyTaskId}
+                    guidanceError={guidanceError}
+                  />
+                  <AdaptiveControls
+                    key={[
+                      project.id,
+                      project.budget ?? "none",
+                      project.objective,
+                      project.desiredOutcome,
+                      project.availableTools.join("|"),
+                      project.availableMaterials.join("|"),
+                    ].join("::")}
+                    project={project}
+                    disabled={pendingChange != null}
+                    error={pendingChangeError}
+                    onPropose={handleRequestProjectChange}
+                  />
+                </div>
+              ) : (
+                <BuildPlanEmptyState
+                  generating={generatingBuildPlan}
+                  error={buildPlanError}
+                  onGenerate={() => void handleGenerateBuildPlan()}
+                />
+              )
+            ) : null}
+
+            {/* ------------------------------- Learning ----------------------------- */}
+            {activeTab === "learning" ? (
+              buildBlueprint ? (
+                <LearningPathwayPanel
+                  blueprint={buildBlueprint}
+                  experienceLevel={project.experienceLevel}
+                  onOpenTask={handleOpenTask}
+                />
+              ) : (
+                <Card>
+                  <CardContent className="pt-4 sm:pt-5">
+                    {buildPlanError ? (
+                      <Alert tone="danger" className="mb-4" title="Build plan generation failed">
+                        {buildPlanError}
+                      </Alert>
+                    ) : null}
+                    <EmptyState
+                      icon={GraduationCap}
+                      title="Learning pathway needs a build plan"
+                      description="The learning pathway is generated from this project's actual build tasks, architecture, and challenges. Generate the adaptive build plan first, then return here to study the concepts tied to each task."
+                      action={
+                        <Button
+                          onClick={() => void handleGenerateBuildPlan()}
+                          loading={generatingBuildPlan}
+                        >
+                          {generatingBuildPlan ? "Building your plan…" : "Generate build plan"}
+                        </Button>
+                      }
+                    />
+                  </CardContent>
+                </Card>
+              )
+            ) : null}
+
             {/* ---------------------------- Requirements ---------------------------- */}
             {activeTab === "requirements" ? (
               <Card>
@@ -1025,6 +1618,24 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                     dependencies={blueprint.dependencyDetails ?? []}
                     components={blueprint.components}
                   />
+                  <div className="border-t border-line pt-4">
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <SectionLabel>Component relationship map</SectionLabel>
+                      <Badge tone="info" dot>
+                        Deterministic
+                      </Badge>
+                    </div>
+                    <p className="mb-3 text-xs leading-relaxed text-ink-muted">
+                      How selected components connect across subsystem boundaries for power,
+                      control, communication, charging, drive, and mounting. Only evaluated or
+                      required relationships are drawn.
+                    </p>
+                    <RelationshipMap
+                      components={blueprint.components}
+                      subsystems={blueprint.subsystems}
+                      report={project.compatibility ?? null}
+                    />
+                  </div>
                   {softwareNeeded.length > 0 ? (
                     <div className="rounded-md border border-line bg-surface-subtle p-3.5">
                       <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
@@ -1079,17 +1690,130 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                       <Badge tone="neutral">{blueprint.components.length} items</Badge>
                     </div>
                     <CardDescription>
-                      Preliminary parts proposed by AI and linked to subsystems. Specifications,
-                      availability, compatibility, and prices are not verified. Estimate cost only
-                      where a basis exists; research the rest before buying.
+                      AI-proposed parts start unverified. Link each part to the structured catalog,
+                      inspect specifications and sources, assign subsystems, and add or replace
+                      parts. Catalog records are read-only; only this project changes.
                     </CardDescription>
                   </div>
-                  <AiProvenanceBadge />
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <AiProvenanceBadge />
+                    <EngineProvenanceBadge />
+                  </div>
                 </CardHeader>
-                <ComponentList
-                  components={blueprint.components}
-                  subsystems={blueprint.subsystems}
-                />
+                <CardContent>
+                  <ComponentManager
+                    projectId={project.id}
+                    components={blueprint.components}
+                    subsystems={blueprint.subsystems}
+                    compatibility={project.compatibility ?? null}
+                    history={project.componentHistory ?? []}
+                    busyKey={componentBusyKey}
+                    getDependents={(componentId) => getComponentDependents(project, componentId)}
+                    onAddCatalog={(catalogId, subsystemId) =>
+                      void handleComponentOperation(
+                        "add",
+                        {
+                          kind: "add-component",
+                          catalogComponentId: catalogId,
+                          subsystemId: subsystemId ?? null,
+                        },
+                        () =>
+                          addCatalogComponentToProject(project, catalogId, {
+                            subsystemId,
+                            now: nowIso(),
+                          }),
+                        "FORGE could not add that catalog component.",
+                      )
+                    }
+                    onRemove={(componentId, force) =>
+                      void handleComponentOperation(
+                        `component-${componentId}`,
+                        { kind: "remove-component", componentId },
+                        () =>
+                          removeProjectComponent(project, componentId, {
+                            force,
+                            now: nowIso(),
+                          }),
+                        "FORGE could not remove that component.",
+                      )
+                    }
+                    onAssign={(componentId, subsystemId) =>
+                      void handleComponentOperation(
+                        `component-${componentId}`,
+                        { kind: "assign-subsystem", componentId, subsystemId },
+                        () => assignComponentToSubsystem(project, componentId, subsystemId, nowIso()),
+                        "FORGE could not update that subsystem assignment.",
+                      )
+                    }
+                    onLinkCatalog={(componentId, catalogId) =>
+                      void handleComponentOperation(
+                        `component-${componentId}`,
+                        { kind: "replace-component", componentId, catalogComponentId: catalogId },
+                        () =>
+                          selectCatalogComponentForProject(
+                            project,
+                            componentId,
+                            catalogId,
+                            nowIso(),
+                          ),
+                        "FORGE could not link that catalog part.",
+                      )
+                    }
+                    onRestoreHistory={(historyId) =>
+                      void handleComponentOperation(
+                        `restore-${historyId}`,
+                        { kind: "restore-component-history", historyId },
+                        () => restoreComponentHistory(project, historyId, nowIso()),
+                        "FORGE could not restore that configuration.",
+                      )
+                    }
+                    onRerun={() => void handleRerunCompatibility()}
+                    rerunning={rerunningCompatibility}
+                  />
+                </CardContent>
+              </Card>
+            ) : null}
+
+            {/* ---------------------------- Compatibility --------------------------- */}
+            {activeTab === "compatibility" ? (
+              <Card>
+                <CardHeader>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle>Component compatibility</CardTitle>
+                      <EngineProvenanceBadge />
+                    </div>
+                    <CardDescription>
+                      Deterministic validation of the selected components against structured catalog
+                      specifications: electrical, power, mechanical, communication, and resource
+                      checks. Unknown data is never treated as compatible.
+                    </CardDescription>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={rerunningCompatibility}
+                    onClick={() => void handleRerunCompatibility()}
+                  >
+                    {rerunningCompatibility ? null : (
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                    )}
+                    {rerunningCompatibility ? "Re-running checks…" : "Re-run checks"}
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  <CompatibilityPanel
+                    report={project.compatibility ?? null}
+                    components={blueprint.components}
+                    subsystems={blueprint.subsystems}
+                    onApplyAlternative={(alternativeId) =>
+                      void handleApplyCompatibilityAlternative(alternativeId)
+                    }
+                    applyingAlternativeId={applyingCompatibilityAlternative}
+                    onRerun={() => void handleRerunCompatibility()}
+                    rerunning={rerunningCompatibility}
+                  />
+                </CardContent>
               </Card>
             ) : null}
 
@@ -1170,6 +1894,22 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
               </Card>
             ) : null}
 
+            {/* ---------------------------- Troubleshooting ------------------------- */}
+            {activeTab === "troubleshooting" ? (
+              <TroubleshootingPanel
+                project={project}
+                records={project.troubleshootingHistory ?? []}
+                activeRecordId={troubleshootingActiveRecordId}
+                aiBusyRecordId={troubleshootingAiBusyRecordId}
+                error={troubleshootingError}
+                onCreateRecord={(problem) => void handleCreateTroubleshooting(problem)}
+                onSelectRecord={(recordId) => setTroubleshootingActiveRecordId(recordId)}
+                onSuggestWithAi={(recordId) => void handleSuggestTroubleshooting(recordId)}
+                onResolve={(recordId, notes) => void handleResolveTroubleshooting(recordId, notes)}
+                onOpenTask={handleOpenTask}
+              />
+            ) : null}
+
             {/* ------------------------------- Roadmap ------------------------------ */}
             {activeTab === "roadmap" ? (
               <Card>
@@ -1208,81 +1948,89 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 
         {/* Aside */}
         <aside className="min-w-0 space-y-5 lg:col-span-4">
-          <Card className="border-accent/35">
-            <div className="p-4 sm:p-5">
-              <div className="flex items-center gap-2">
-                <Gauge className="h-4 w-4 text-accent" aria-hidden />
-                <SectionLabel className="text-accent">What to do next</SectionLabel>
-              </div>
-              <h2 className="mt-2 text-base font-semibold tracking-tight text-ink">
-                {nextAction.title}
-              </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-                {nextAction.description}
-              </p>
-              <div className="mt-3 space-y-2">
-                <div className="flex items-center justify-between text-xs text-ink-muted">
-                  <span>
-                    {progress.completedStages} of {progress.totalStages} stages complete
-                  </span>
-                  <span className="font-mono text-ink-faint">{progress.percent}%</span>
+          {buildBlueprint ? (
+            <NextStepsCard
+              blueprint={buildBlueprint}
+              onOpenTask={handleOpenTask}
+              onOpenBuildPlan={() => setActiveTab("build-plan")}
+            />
+          ) : (
+            <Card className="border-accent/35">
+              <div className="p-4 sm:p-5">
+                <div className="flex items-center gap-2">
+                  <Gauge className="h-4 w-4 text-accent" aria-hidden />
+                  <SectionLabel className="text-accent">What to do next</SectionLabel>
                 </div>
-                <Progress value={progress.percent} label="Project progress" />
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {nextAction.kind === "start-stage" && nextAction.stageId ? (
-                  <Button
-                    size="sm"
-                    loading={busyStageId === nextAction.stageId}
-                    onClick={() => void handleStageStatus(nextAction.stageId!, "in-progress")}
-                  >
-                    <Play className="h-3.5 w-3.5" aria-hidden />
-                    Start stage
-                  </Button>
-                ) : null}
-                {nextAction.kind === "continue-stage" && nextAction.stageId ? (
-                  <Button
-                    size="sm"
-                    loading={busyStageId === nextAction.stageId}
-                    onClick={() => void handleStageStatus(nextAction.stageId!, "completed")}
-                  >
-                    <Check className="h-3.5 w-3.5" aria-hidden />
-                    Mark stage complete
-                  </Button>
-                ) : null}
-                {nextAction.stageId ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setActiveTab("roadmap")}
-                  >
-                    View stage
-                  </Button>
-                ) : null}
-                {nextAction.kind === "complete" ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setActiveTab("feasibility")}
-                  >
-                    Review results
-                  </Button>
-                ) : null}
-              </div>
-              {suggestAlternatives && selectedAlternative == null ? (
-                <div className="mt-4 border-t border-line pt-3">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setActiveTab("alternatives")}
-                    className="w-full"
-                  >
-                    View suggested alternatives
-                  </Button>
+                <h2 className="mt-2 text-base font-semibold tracking-tight text-ink">
+                  {nextAction.title}
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                  {nextAction.description}
+                </p>
+                <div className="mt-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs text-ink-muted">
+                    <span>
+                      {progress.completedStages} of {progress.totalStages} stages complete
+                    </span>
+                    <span className="font-mono text-ink-faint">{progress.percent}%</span>
+                  </div>
+                  <Progress value={progress.percent} label="Project progress" />
                 </div>
-              ) : null}
-            </div>
-          </Card>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {nextAction.kind === "start-stage" && nextAction.stageId ? (
+                    <Button
+                      size="sm"
+                      loading={busyStageId === nextAction.stageId}
+                      onClick={() => void handleStageStatus(nextAction.stageId!, "in-progress")}
+                    >
+                      <Play className="h-3.5 w-3.5" aria-hidden />
+                      Start stage
+                    </Button>
+                  ) : null}
+                  {nextAction.kind === "continue-stage" && nextAction.stageId ? (
+                    <Button
+                      size="sm"
+                      loading={busyStageId === nextAction.stageId}
+                      onClick={() => void handleStageStatus(nextAction.stageId!, "completed")}
+                    >
+                      <Check className="h-3.5 w-3.5" aria-hidden />
+                      Mark stage complete
+                    </Button>
+                  ) : null}
+                  {nextAction.stageId ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setActiveTab("roadmap")}
+                    >
+                      View stage
+                    </Button>
+                  ) : null}
+                  {nextAction.kind === "complete" ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setActiveTab("feasibility")}
+                    >
+                      Review results
+                    </Button>
+                  ) : null}
+                </div>
+                {suggestAlternatives && selectedAlternative == null ? (
+                  <div className="mt-4 border-t border-line pt-3">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setActiveTab("alternatives")}
+                      className="w-full"
+                    >
+                      View suggested alternatives
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </Card>
+          )}
 
           <Card>
             <CardHeader className="pb-3 sm:pb-3">
@@ -1293,7 +2041,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                 </div>
                 <CardDescription>
                   Answers use this project&apos;s idea, analysis, architecture, constraints,
-                  alternatives, and deterministic feasibility report.
+                  alternatives, deterministic feasibility report, and compatibility results.
                 </CardDescription>
               </div>
               <Link

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Compass,
+  Cpu,
   FolderKanban,
   LayoutDashboard,
   MessageSquare,
@@ -50,6 +51,13 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: "Explore",
     icon: Compass,
     isActive: (pathname) => pathname.startsWith("/explore"),
+  },
+  {
+    href: "/components",
+    label: "Components",
+    shortLabel: "Parts",
+    icon: Cpu,
+    isActive: (pathname) => pathname.startsWith("/components"),
   },
   {
     href: "/assistant",

@@ -19,6 +19,20 @@ system map, a richer preliminary component list, an upgraded deterministic feasi
 project alternatives that can be selected and restored, a tabbed project workspace, and an
 assistant grounded in all of the project's structured data.
 
+Phase 3 adds **Component Intelligence & Compatibility Engine**: a structured component
+catalog with sources and verification status, a deterministic compatibility engine with
+explicit rules, the Component Explorer and detail pages, side-by-side comparison, project
+compatibility workspace with supported alternatives, relationship visualization, and
+conservative assistant context. Application code validates every compatibility decision;
+AI may explain and suggest, but it never overrides deterministic results.
+
+Phase 4 adds **Adaptive Engineering Blueprints & Build Planning**: deterministic build plans
+from a project's actual architecture, components, compatibility, resources, and constraints;
+a dependency-aware task graph with explicit student confirmation; project-specific learning
+pathways; a responsive build timeline and focused task workspace; approval-gated adaptive
+changes with change-impact reports, version history, and completed-work integrity; and
+project-aware troubleshooting with optional AI hypotheses that are never treated as confirmed.
+
 Supported disciplines (extensible): Robotics & Electronics, Aerospace, Mechanical, Environmental.
 
 ## Stack
@@ -29,7 +43,7 @@ Supported disciplines (extensible): Robotics & Electronics, Aerospace, Mechanica
 - Google Gen AI SDK (`@google/genai`, server-only) for Gemini
 - Zod for runtime validation of input and AI output
 - Vitest and React Testing Library
-- Planned persistence: Supabase (PostgreSQL). Phase 1 uses browser `localStorage`.
+- Planned persistence: Supabase (PostgreSQL). Current phases use browser `localStorage` for projects, results, and history; the component catalog is static local data.
 
 ## Run locally
 
@@ -105,8 +119,9 @@ JSON that failed validation. No error message includes the key.
    clarifications. The server normalizes IDs, resolves references, breaks dependency cycles,
    validates integrity, and rejects broken output.
 6. The browser computes feasibility deterministically with the shared engine before saving. The
-   workspace opens on the Overview tab with eight tabs: Overview, Engineering Requirements,
-   System Architecture, Subsystems, Components, Feasibility, Alternatives, Development Roadmap.
+   workspace opens on the Overview tab with twelve tabs: Overview, Build Plan, Learning,
+   Engineering Requirements, System Architecture, Subsystems, Components, Compatibility,
+   Feasibility, Alternatives, Troubleshooting, Development Roadmap.
 7. **Alternatives** calls `POST /api/ai/generate-alternatives`. Each alternative returns a
    complete normalized blueprint plus its own deterministic feasibility, computed server-side
    against the same constraints. Selecting an alternative updates the workspace design, keeps
@@ -125,10 +140,192 @@ constraints**, **Insufficient information**. Skills and software are checked det
 beginners get a learning sequence instead of a refusal. Known costs are never invented, and
 unpriced components are excluded from totals and reported separately.
 
-Not in Phase 2 (reserved for later phases): full component marketplace or catalog, live pricing
-or inventory, advanced component compatibility checking, physics simulation, 3D modeling, full
-build-progress tracking, and a testing/optimization lab. Component compatibility strings and
-verification status exist so later phases can plug in.
+Phase 2 scope limits: the component list was AI-generated and compatibility checks were not yet
+implemented. Phase 3 adds a local typed component catalog and deterministic compatibility
+engine. Still excluded: full component marketplace, live pricing or inventory, supplier
+purchasing, physics simulation, 3D modeling, full build-progress tracking, and a
+testing/optimization lab.
+
+## Phase 3: Component Intelligence & Compatibility Engine
+
+### Component catalog
+
+A local, typed catalog lives in `lib/catalog/records/*` and is combined in
+`lib/catalog/data.ts`. Records carry explicit units, verification statuses (`Verified`,
+`Partially verified`, `Estimated`, `Unverified`), and retained source references. Values are
+never invented: missing fields stay absent, the only price is source-backed, and generic
+unverified records have no structured specifications and are never used as verified data.
+The catalog is static application data. It contains no supplier inventory, purchasing, or
+marketplace features.
+
+### Component Explorer and comparison
+
+- `/components` browses the catalog with search, discipline/category/protocol/verification
+  filters, sorting, and compare checkboxes. There is no cart or purchase flow.
+- `/components/[componentId]` shows a student-friendly explanation, essential and advanced
+  specifications with per-value verification and source, reference price when sourced,
+  verification notes, documentation sources, and category notes.
+- `/components/compare` compares 2–4 parts with the same purpose side by side. Missing values
+  show **Unavailable**. An optional saved project runs a deterministic simulation and labels
+the strongest result for that project, with an explicit note that there is no universal winner
+and the project is not changed.
+
+### Compatibility engine
+
+The compatibility engine (`lib/engineering/compatibility/*`) is pure, deterministic, and
+independent of AI. It evaluates dimensions such as supply voltage, regulator dropout,
+current/load, logic levels, interfaces/protocols, power roles, mechanical interfaces,
+resource availability (tools, software, skills), software/support needs, and missing catalog
+data. Every result contains the components compared, dimension, relevant specs, rule ID,
+status, plain-language explanation, and next steps.
+
+Statuses are `compatible`, `compatible-with-conditions`, `incompatible`, and `unknown`. Missing
+specifications or unlinked components produce `unknown`, never `compatible` and never proof of
+incompatibility. Passing results that rely on non-verified evidence are downgraded to
+`compatible-with-conditions`. The engine also integrates with feasibility: an incompatible
+compatibility report prevents an overall `feasible` result, and conditions or unknowns add
+caveats and unresolved items. Projects saved before Phase 3 still load; components without a
+`catalogComponentId` remain unlinked until the student links them.
+
+### Workspace compatibility
+
+Projects have a ninth **Compatibility** tab with a status dashboard, check results, filters,
+missing specifications, supporting components, missing relationships, and a relationship map.
+The **Components** tab lets students add catalog parts, link AI-proposed parts (suggestions are
+conservative and applied only on click), assign subsystems, remove components with a warning
+when others depend on them, re-run checks, inspect specifications, and review component change
+history. Removing or replacing a depended-on component requires explicit confirmation.
+
+Supported changes include replacing a component, modifying the power system (for example adding
+a regulated supply), changing the design, and information-needed items. Each alternative shows
+what changes, what stays unchanged, added components, cost implication, new concerns,
+tradeoffs, and any information still needed. Simulation rejects alternatives that add new
+incompatible results, and nothing is applied until the student clicks **Apply this change**.
+Every applied change or restore appends a history record (capped at 50) so prior
+configurations can be restored.
+
+### Persistence and AI
+
+Catalog records are static code data, separate from project selections, computed compatibility
+results, and component history, which are stored with the project in browser `localStorage`
+(key `forge.projects.v1`). There is no cloud sync. The assistant prompt can receive a
+validated compatibility snapshot, and the assistant contract states that deterministic results
+are authoritative. Assistant tests mock the Gemini SDK; no live key is needed for tests.
+
+### Phase 3 scope limits
+
+Not included: supplier inventory, purchasing, marketplace, scraping, CAD, physics simulation,
+advanced optimization, or safety certification. Catalog entries marked unverified or partially
+verified are clearly labeled and should be checked against datasheets before building.
+
+## Phase 4: Adaptive Engineering Blueprints & Build Planning
+
+### Deterministic build plan
+
+The **Build Plan** tab generates a `BuildBlueprint` from the project's real data: subsystems,
+selected and linked components, deterministic compatibility results, resources, budget,
+timeframe, experience level, and engineering analysis. Generation is deterministic TypeScript
+and does not call AI. The plan includes a project overview, system architecture, required
+resources, ordered build stages, testing requirements, and final integration details.
+
+Tasks carry a unique ID, title, description, subsystem, required resources and skills, duration
+estimate, prerequisites, procedure, expected result, completion criteria, verification,
+common problems, safety considerations, documentation basis, missing information, and one of
+five statuses: `not-started`, `ready`, `in-progress`, `blocked`, or `completed`. A task never
+completes automatically: the student starts it, then confirms completion with an explicit
+checkbox (and optional note). Reopening a task preserves notes and history.
+
+Task instructions never invent pin assignments, wiring diagrams, operating limits, or
+manufacturer procedures. When a component is not linked to catalog documentation or a value is
+missing, the task says so. Instructions derived from catalog records are labelled `catalog`;
+instructions built from project data are labelled `project-plan` and marked as not datasheet
+verified.
+
+### Dependencies, Next Steps, and progress
+
+The dependency engine (`lib/blueprint/dependencies.ts`) validates and traverses the actual
+task graph, rejects cycles and unknown references, detects ready and blocked tasks, lists
+missing or invalidated prerequisites, and updates readiness whenever a task changes.
+**Next steps** shows ready tasks, blocked tasks, missing prerequisites, and a recommended
+action with its reason. Recommendations prioritize work that unblocks downstream tasks. The
+full staged plan is shown separately in the build timeline with collapsible stages, stage
+order, prerequisites, rough duration estimates, and progress calculated from real task
+statuses. There is no fabricated calendar schedule.
+
+### Learning pathway and task workspace
+
+Each build plan includes a project-specific learning pathway generated by deterministic code
+(`lib/blueprint/learning.ts`). Concepts are tied to the project's components, tasks,
+compatibility findings, and experience level, with a prerequisite concept and a suggested
+activity rather than a generic course catalog. Selecting a task opens a focused workspace with
+its purpose, procedure, required resources, prerequisites, expected result, verification,
+common problems, safety considerations, notes/issues, and dependency inspection. On small
+screens the timeline and focused workspace replace the whole-plan-at-once view.
+
+### Adaptive changes and change-impact reports
+
+Students can propose component replacements/additions/removals/reassignments, subsystem
+assignments, compatibility alternatives, engineering alternatives, budget, tools, materials,
+and requirement changes. FORGE first computes a deterministic change-impact report
+(`lib/blueprint/impact.ts`) that lists affected subsystems, components, resources, learning
+concepts, tasks, compatibility changes, and feasibility changes, plus the impact on completed
+work. Nothing is applied until the student clicks **Approve and apply change**. Cancelling
+leaves the project untouched.
+
+After approval, a new blueprint revision is created. Unaffected tasks keep their status,
+notes, and history; affected completed tasks are never deleted and are classified as
+`still-valid`, `requires-verification`, `must-be-repeated`, or `no-longer-relevant`, with a
+recorded reason. Removing a completed task retains it with `no-longer-relevant` and no
+prerequisites. Blueprint versions (current and previous, capped), change records with approval
+metadata, task history, and completed-work invalidation reasons are stored on the project.
+
+Adaptive approval applies when a build plan exists. Projects saved by earlier phases load
+unchanged; generate the build plan first to enable impact review for component and
+compatibility changes.
+
+### Project-aware troubleshooting
+
+Describe a symptom in the **Troubleshooting** tab. The deterministic pass
+(`lib/blueprint/troubleshooting.ts`) identifies the affected subsystem, related components,
+compatibility results, and build tasks; suggests targeted questions and safe diagnostic steps
+with an explanation of what each tests; separates evidence into **confirmed** (deterministic
+findings only), **plausible**, and **unverified**; flags conflicting evidence such as completed
+work that coexists with a confirmed incompatibility; and recommends qualified supervision
+when the symptom or project is safety-sensitive. It never claims a root cause without
+evidence and filters dangerous instructions.
+
+Optional AI suggestions go through `POST /api/ai/troubleshooting`. The server validates the
+structured response, downgrades every AI hypothesis to `plausible` or `unverified`, removes
+unsafe diagnostic steps with a visible fallback note, and keeps deterministic causes,
+evidence, and history intact. AI is never allowed to confirm a cause.
+
+### AI guidance and deterministic boundaries
+
+`POST /api/ai/blueprint-guidance` lets Gemini explain a task, why it matters, learning context,
+and safe tips using the real project and task payload. Guidance is additive only: status,
+prerequisites, deterministic instructions, completion criteria, resources, and compatibility
+results cannot be changed by AI. AI responses are schema-validated; missing tasks, duplicate or
+unknown task IDs, empty procedures, unsafe instructions, and contradictory claims (such as
+skipping verification or marking a task complete) are rejected.
+
+Deterministic code owns task status transitions, readiness, dependency cycles, resources,
+component references, compatibility, impact analysis, progress, versioning, completed-task
+integrity, feasibility, and task completion confirmation. AI only explains, suggests, and
+proposes; the student decides. All AI tests mock `generateStructured`; no live key is needed.
+
+### Persistence and scope limits
+
+Phase 4 data is stored on each project in browser `localStorage` (key `forge.projects.v1`):
+`buildBlueprint`, `blueprintVersions`, `projectChanges`, `taskHistory`, and
+`troubleshootingHistory`. There is no cloud sync, account, or collaboration. Build plans for
+projects saved by earlier phases can be generated from the Build Plan tab without losing
+existing data.
+
+Not included in Phase 4: physics simulation lab, 3D CAD, advanced structural analysis,
+real-time telemetry, automated physical testing, computer-vision verification, automatic task
+completion, live supplier integrations, or advanced collaboration. Build instructions are
+planning guidance based on project data and catalog records; verify pin-level wiring and
+operating limits against manufacturer documentation.
 
 ## Scripts
 
@@ -152,6 +349,9 @@ app/
   projects/new/page.tsx        Idea Studio (5-step guided project creation)
   projects/[projectId]/page.tsx Tabbed project workspace
   explore/page.tsx             Starter engineering ideas
+  components/page.tsx          Component Explorer
+  components/[componentId]/page.tsx  Component detail page
+  components/compare/page.tsx  Side-by-side comparison and project fit
   assistant/page.tsx           Full-page contextual assistant
   api/ai/
     clarify-idea/route.ts          POST -> ClarifyingQuestionsResult (max 4 questions)
@@ -159,13 +359,19 @@ app/
     analyze-idea/route.ts          POST -> normalized EngineeringAnalysis
     generate-blueprint/route.ts    POST -> normalized EngineeringBlueprint (accepts analysis + clarifications)
     generate-alternatives/route.ts POST -> ProjectAlternative[] with deterministic feasibility
+    blueprint-guidance/route.ts    POST -> validated additive task guidance
+    troubleshooting/route.ts       POST -> validated, sanitized troubleshooting suggestions
     engineering-assistant/route.ts POST -> validated AssistantResponse (with feasibility tool)
   api/engineering/feasibility/route.ts POST -> deterministic FeasibilityReport (no AI)
 components/
-  layout/ dashboard/ projects/ forms/ engineering/ assistant/ ui/
+  layout/ dashboard/ projects/ forms/ engineering/ assistant/ catalog/ blueprint/ ui/
 lib/
   ai/            Server-only Gemini client, model config, prompts, schemas, operations
+  blueprint/     Deterministic build generation, dependencies, progress, learning, impact,
+                 troubleshooting, and adaptive workflow
   engineering/   Deterministic engine: calculations, components, feasibility, validation, types
+    compatibility/ Deterministic compatibility engine, operations, alternatives
+  catalog/       Typed catalog records, categories, search, formatting, project linking
   projects/      Project workflow, status, next-step logic, starter ideas
   storage/       ProjectRepository interface + localStorage adapter (Supabase-ready boundary)
   validation/    Zod schemas for user input and assistant context
@@ -215,11 +421,20 @@ Separation of concerns:
 
 ## Test the AI integration and complete Phase 2 workflow
 
-Automated tests mock all AI calls, so `npm test` needs no API key. The current suite covers the
-Idea Studio flow, structured AI schemas, engineering analysis normalization, deterministic
-feasibility (budget, resources, software, skills, time phases, insufficient information), adaptive
-alternatives (selection, restoration, recalculation), the interactive architecture map, workspace
-tabs and persistence, API routes, and assistant context.
+Automated tests mock all AI calls, so `npm test` needs no API key. The suite covers the Idea
+Studio flow, structured AI schemas, engineering analysis normalization, deterministic
+feasibility (budget, resources, software, skills, time phases, insufficient information),
+adaptive alternatives (selection, restoration, recalculation), the interactive architecture
+map, workspace tabs and persistence, API routes, assistant context, and Phase 3: catalog
+validation, compatibility rules across electrical, power, mechanical, communication and
+resource dimensions, project integration and alternatives, component history, assistant
+compatibility context, Component Explorer, detail page, comparison, and workspace workflow UI.
+Phase 4 test files cover the dependency engine (`tests/blueprint-dependencies.test.ts`),
+blueprint generation (`tests/blueprint-generation.test.ts`), adaptive changes and completed
+work preservation (`tests/blueprint-adaptive.test.ts`), troubleshooting
+(`tests/troubleshooting.test.ts`), AI validation and routes (`tests/phase4-ai.test.ts`), and
+the build-plan, adaptive, learning, and troubleshooting workspace UI
+(`tests/build-blueprint-ui.test.tsx`).
 
 To verify the live integration end to end:
 
@@ -242,10 +457,25 @@ To verify the live integration end to end:
    saved.
 7. Refresh the page: the project, selected alternative, and stage progress should persist in this
    browser.
-8. Ask the assistant, for example, "Why does this project need a motor driver?", "What should I
+8. Phase 3 checks: open **Components** at `/components`, search and filter parts, open a part
+   detail page, select two microcontrollers and compare them, then choose your saved project to
+   see its simulated fit. In the workspace **Components** tab, add a catalog part or link an
+   AI-proposed part, then open **Compatibility** to inspect results, missing data, and suggested
+   changes. Apply a supported change, confirm the component list and history update, then click
+   **Restore this configuration**. Refresh the page to confirm results and history persist.
+9. Ask the assistant, for example, "Why does this project need a motor driver?", "What should I
    learn before building the navigation system?", or "What if my budget was lower?". Answers must
    quote this project's data; what-if questions call the deterministic tool.
-9. Optional API check:
+10. Phase 4 checks: open the **Build Plan** tab and click **Generate build plan**. Open the
+    recommended task, start it, mark it complete (confirm the checkbox first), add a note, and
+    reopen it. Check the **Learning** tab and open a related task. In **Build Plan**, propose a
+    budget or tools change: confirm the change-impact report appears while the saved project
+    stays unchanged, cancel once, then propose and approve to see a new revision and history.
+    Remove a component from **Components** and confirm it also waits for approval. In
+    **Troubleshooting**, describe a symptom, review confirmed/plausible/unverified causes and
+    safety notes, optionally request AI hypotheses, and resolve the record. Refresh the page to
+    confirm the build plan, revisions, history, and troubleshooting records persist.
+11. Optional API check:
 
 ```bash
 curl -s -X POST http://localhost:3000/api/ai/interpret-idea \
@@ -269,23 +499,38 @@ schema, but stalled on schema-constrained structured output, which is why it is 
 
 ## Data and privacy notes
 
-- Phase 1 stores all projects in this browser only (`localStorage`). It is **not** a multi-user
-  database and does not sync across devices or browsers.
+- All project data, compatibility results, component history, build plans, blueprint versions,
+  project changes, task history, and troubleshooting records stay in this browser only
+  (`localStorage`, key `forge.projects.v1`). This is **not** a multi-user database and does not
+  sync across devices or browsers. The catalog is static local data in the application.
 - The browser sends project data to FORGE's own API routes; those routes send the needed context
   to Gemini from the server. The API key stays on the server.
 - `supabase/schema.sql` is a planned schema only. It is not executed or connected in Phase 1.
 
-## Known Phase 1 limitations
+## Known limitations
 
 - Local-only persistence; clearing browser data removes projects.
 - No authentication or collaboration.
-- No 3D, physics, or component compatibility simulation yet (only the simulation interface in
-  `lib/engineering/simulation/registry.ts` and compatibility requirement strings on components).
+- Compatibility checks only cover catalog-linked components and the documented deterministic
+  rules. Unlinked components, missing specs, mechanical/electrical details not in the catalog,
+  and conditions outside those rules remain `unknown`. This is not a safety certification.
+- No 3D modeling/CAD, physics simulation, structural analysis, real-time telemetry, automated
+  physical testing, computer-vision verification, live supplier integrations, or advanced
+  collaboration. Task progress is student-confirmed and is never detected automatically.
+- Build-plan task content is deterministic planning guidance from project data and catalog
+  records. It is not a datasheet or safety certification; unlinked components and missing
+  specifications stay flagged, and pin-level wiring or operating limits must be confirmed from
+  manufacturer documentation.
+- Adaptive change approval requires a build plan. Projects saved by earlier phases load without
+  one and keep their legacy component-change behavior until a build plan is generated.
+- Troubleshooting suggestions are possibilities to test, not diagnoses. Deterministic confirmed
+  causes only come from existing compatibility checks; AI hypotheses are always plausible or
+  unverified and may be incomplete.
 - Tool, material, and software checks match by name only; condition, licenses, and consumable
-  quantities are not checked. Component compatibility and specifications are not verified.
-- Phase 2 uses a small preliminary component list from AI, not a component catalog. There is no
-  live pricing, inventory, or supplier integration; all costs are unverified AI estimates unless
-  a component is explicitly marked verified.
+  quantities are not checked. AI-proposed components are unverified until linked to catalog
+  records.
+- There is no live pricing, inventory, or supplier integration; catalog prices exist only when a
+  source is recorded, and unlinked component costs remain unverified AI estimates.
 - Alternatives are generated on demand with AI (2–3 compact blueprints) and can take longer than
   other operations. Each alternative's feasibility is deterministic, but its component data is
   still AI preliminary.

@@ -5,6 +5,8 @@
  * the persistence layer, and the UI. They must not import from any other layer.
  */
 
+import type { CompatibilityAssessment, ProjectCompatibilityReport } from "./compatibility";
+
 export const ENGINEERING_DISCIPLINES = [
   "robotics-electronics",
   "aerospace",
@@ -183,6 +185,8 @@ export interface ProjectComponent {
   /** Other parts or accessories needed to use this component. */
   supportingComponents?: string[];
   verificationStatus: VerificationStatus;
+  /** Phase 3: linked global catalog record, when the student selected one. */
+  catalogComponentId?: string | null;
 }
 
 export interface TechnicalRisk {
@@ -419,6 +423,8 @@ export interface FeasibilityReport {
   resourceAnalysis?: ResourceAnalysis;
   skillAssessment?: SkillAssessment;
   timeAnalysis?: TimeAnalysis;
+  /** Phase 3: deterministic component compatibility summary (when run). */
+  compatibilityAssessment?: CompatibilityAssessment;
   identifiedRisks: string[];
   recommendations: string[];
   unresolvedQuestions: string[];
@@ -460,6 +466,8 @@ export interface FeasibilityInput {
   possessedSkills?: string[];
   experienceLevel?: ExperienceLevel;
   stages?: FeasibilityStageInput[];
+  /** Phase 3 optional input: deterministic compatibility results to include. */
+  compatibilityReport?: ProjectCompatibilityReport | null;
   /** Injectable timestamp for deterministic tests. */
   generatedAt?: string;
 }

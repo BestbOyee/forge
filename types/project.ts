@@ -14,6 +14,17 @@ import type {
   ClarificationAnswer,
   IdeaInterpretation,
 } from "./ai";
+import type {
+  ComponentChangeRecord,
+  ProjectCompatibilityReport,
+} from "./compatibility";
+import type {
+  BlueprintVersion,
+  BuildBlueprint,
+  ProjectChange,
+  TaskHistoryEntry,
+  TroubleshootingRecord,
+} from "./blueprint";
 
 export const PROJECT_STATUSES = [
   "interpreted",
@@ -95,4 +106,20 @@ export interface EngineeringProject {
   originalBlueprint?: EngineeringBlueprint | null;
   /** Records which alternative is active and why it was selected. */
   selectedAlternative?: AlternativeSelection | null;
+  /* Phase 3 extensions (optional for projects saved before Phase 3). */
+  /** Latest deterministic component compatibility report. */
+  compatibility?: ProjectCompatibilityReport | null;
+  /** Replacement and component-change history, newest last. */
+  componentHistory?: ComponentChangeRecord[];
+  /* Phase 4 extensions (optional for projects saved before Phase 4). */
+  /** Current adaptive engineering build blueprint (tasks, stages, learning). */
+  buildBlueprint?: BuildBlueprint | null;
+  /** Previous build blueprint revisions, oldest first (includes the current one). */
+  blueprintVersions?: BlueprintVersion[];
+  /** Approved project changes that caused blueprint revisions, oldest first. */
+  projectChanges?: ProjectChange[];
+  /** Task status and invalidation history, oldest first. */
+  taskHistory?: TaskHistoryEntry[];
+  /** Project-aware troubleshooting records, oldest first. */
+  troubleshootingHistory?: TroubleshootingRecord[];
 }

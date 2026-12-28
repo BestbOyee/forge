@@ -1,0 +1,307 @@
+import type { CatalogComponent } from "@/types/catalog";
+import { range, spec, src } from "../data-helpers";
+
+export const ENVIRONMENTAL_SENSOR_RECORDS: CatalogComponent[] = [
+  {
+    id: "bme280",
+    name: "Bosch Sensortec BME280 temperature, humidity and pressure sensor",
+    manufacturer: "Bosch Sensortec",
+    model: "BME280",
+    category: "pressure-sensor",
+    disciplines: ["environmental", "aerospace", "electronics"],
+    description:
+      "A small 8-pin LGA sensor measuring temperature, relative humidity, and barometric pressure. It communicates over I2C or SPI and runs from a 1.71–3.6 V supply. The bare IC is not 5 V tolerant.",
+    primaryFunction: "Measure temperature, humidity, and atmospheric pressure for weather or altitude estimation.",
+    typicalApplications: [
+      "Weather stations and environmental monitoring",
+      "Indoor air quality prototypes",
+      "Relative altitude estimation for small projects",
+    ],
+    specs: {
+      electrical: {
+        supplyVoltage: range(1.71, 3.6, "V", { note: "VDD supply. VDDIO is 1.2–3.6 V." }),
+        logicVoltage: range(1.2, 3.6, "V", { note: "VDDIO I/O voltage range; not 5 V tolerant." }),
+        logicTolerant5V: false,
+        currentDrawTypical: spec(3.6, "µA", { note: "Typical current at 1 Hz in forced mode per datasheet." }),
+      },
+      communication: {
+        protocols: ["I2C", "SPI"],
+        i2cAddresses: ["0x76", "0x77"],
+        addressSelectable: true,
+        notes: [
+          "I2C up to 3.4 MHz; SPI up to 10 MHz per datasheet.",
+          "SDO pin selects I2C address 0x76 or 0x77.",
+          "8-pin LGA package: 2.5 × 2.5 × 0.93 mm.",
+        ],
+      },
+      environmental: {
+        temperatureRange: range(-40, 85, "°C"),
+        humidityRange: range(0, 100, "%RH"),
+        pressureRange: range(300, 1100, "hPa"),
+      },
+      mechanical: {
+        lengthMm: spec(2.5, "mm"),
+        widthMm: spec(2.5, "mm"),
+        heightMm: spec(0.93, "mm"),
+      },
+    },
+    operatingRequirements: [
+      "VDD 1.71–3.6 V and VDDIO 1.2–3.6 V.",
+      "I2C or SPI wiring with decoupling capacitors as shown in the datasheet.",
+      "Bare sensor is a tiny LGA package; use a breakout board for normal prototyping.",
+    ],
+    compatibilityConstraints: [
+      "Not 5 V tolerant: I/O maximum is VDDIO (up to 3.6 V). Use a 3.3 V controller or level shifting.",
+      "On one I2C bus, only one device can use 0x76 and one can use 0x77 at a time.",
+      "Powering a bare BME280 from 5 V can destroy it; check the breakout board for an onboard regulator.",
+    ],
+    requiredSupportingComponents: ["Breakout board or LGA soldering capability", "Decoupling capacitors", "I2C pull-up resistors", "Jumper wires"],
+    resourceRequirements: {},
+    estimatedCostUsd: null,
+    costNote: null,
+    currency: "USD",
+    dataSource: "Bosch Sensortec BME280 datasheet (BST-BME280-DS002).",
+    sources: [
+      src(
+        "bme280-datasheet",
+        "BME280 humidity, pressure and temperature sensor datasheet",
+        "Bosch Sensortec",
+        "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf",
+        "manufacturer-datasheet",
+      ),
+    ],
+    verificationStatus: "verified",
+    verificationNotes: [
+      "Supply range, VDDIO, current, I2C/SPI details, addresses, measurement ranges, package dimensions, and operating temperature are from the Bosch BME280 datasheet.",
+      "Maximum current, accuracy curves, and breakout-board differences are not entered.",
+    ],
+    lastVerifiedDate: "2026-12-28",
+    aliases: ["bme280", "bosch bme280", "humidity pressure sensor"],
+    tags: ["3.3v", "i2c", "spi", "temperature", "humidity", "pressure"],
+  },
+  {
+    id: "bmp280",
+    name: "Bosch Sensortec BMP280 barometric pressure sensor",
+    manufacturer: "Bosch Sensortec",
+    model: "BMP280",
+    category: "pressure-sensor",
+    disciplines: ["aerospace", "environmental", "electronics"],
+    description:
+      "A small 8-pin LGA barometric pressure and temperature sensor. It is a reduced version of the BME280 without humidity measurement, communicating over I2C or SPI from a 1.71–3.6 V supply.",
+    primaryFunction: "Measure atmospheric pressure and temperature for weather or relative altitude estimation.",
+    typicalApplications: [
+      "Barometric altitude estimation for model rockets and drones",
+      "Weather logging",
+      "Low-cost pressure sensing experiments",
+    ],
+    specs: {
+      electrical: {
+        supplyVoltage: range(1.71, 3.6, "V", { note: "VDD supply. VDDIO is 1.2–3.6 V." }),
+        logicVoltage: range(1.2, 3.6, "V", { note: "VDDIO I/O voltage range; not 5 V tolerant." }),
+        logicTolerant5V: false,
+        currentDrawTypical: spec(2.7, "µA", { note: "Typical current at 1 Hz in forced mode per datasheet." }),
+      },
+      communication: {
+        protocols: ["I2C", "SPI"],
+        i2cAddresses: ["0x76", "0x77"],
+        addressSelectable: true,
+        notes: ["I2C and SPI supported; SDO selects I2C address 0x76 or 0x77.", "8-pin LGA package: 2.0 × 2.5 × 0.95 mm."],
+      },
+      environmental: {
+        temperatureRange: range(-40, 85, "°C"),
+        pressureRange: range(300, 1100, "hPa", { note: "Relative pressure accuracy about 0.12 hPa per datasheet." }),
+      },
+      mechanical: {
+        lengthMm: spec(2.0, "mm"),
+        widthMm: spec(2.5, "mm"),
+        heightMm: spec(0.95, "mm"),
+      },
+    },
+    operatingRequirements: [
+      "VDD 1.71–3.6 V and VDDIO 1.2–3.6 V.",
+      "I2C or SPI wiring with decoupling capacitors as shown in the datasheet.",
+      "Bare sensor is a tiny LGA package; use a breakout board for normal prototyping.",
+    ],
+    compatibilityConstraints: [
+      "Not 5 V tolerant: I/O maximum is VDDIO (up to 3.6 V). Use a 3.3 V controller or level shifting.",
+      "Measures pressure and temperature only; it does not measure humidity.",
+      "On one I2C bus, only one device can use 0x76 and one can use 0x77 at a time.",
+    ],
+    requiredSupportingComponents: ["Breakout board or LGA soldering capability", "Decoupling capacitors", "I2C pull-up resistors", "Jumper wires"],
+    resourceRequirements: {},
+    estimatedCostUsd: null,
+    costNote: null,
+    currency: "USD",
+    dataSource: "Bosch Sensortec BMP280 datasheet (BST-BMP280-DS001).",
+    sources: [
+      src(
+        "bmp280-datasheet",
+        "BMP280 barometric pressure and temperature sensor datasheet",
+        "Bosch Sensortec",
+        "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf",
+        "manufacturer-datasheet",
+      ),
+    ],
+    verificationStatus: "verified",
+    verificationNotes: [
+      "Supply range, VDDIO, current, I2C/SPI details, addresses, pressure/temperature ranges, and package dimensions are from the Bosch BMP280 datasheet.",
+      "Maximum current, accuracy curves, and breakout-board differences are not entered.",
+    ],
+    lastVerifiedDate: "2026-12-28",
+    aliases: ["bmp280", "bosch bmp280", "barometric sensor"],
+    tags: ["3.3v", "i2c", "spi", "pressure"],
+  },
+  {
+    id: "sht31-dis-b",
+    name: "Sensirion SHT31-DIS-B humidity and temperature sensor",
+    manufacturer: "Sensirion",
+    model: "SHT31-DIS-B",
+    category: "humidity-sensor",
+    disciplines: ["environmental", "electronics"],
+    description:
+      "A digital humidity and temperature sensor in a 2.5 × 2.5 × 0.9 mm DFN package. It works from 2.15–5.5 V, communicates over I2C, and has selectable addresses 0x44 and 0x45.",
+    primaryFunction: "Measure relative humidity and temperature accurately with an I2C digital output.",
+    typicalApplications: [
+      "Environmental monitoring stations",
+      "Weather stations with 3.3 V or 5 V controllers",
+      "Indoor humidity logging",
+    ],
+    specs: {
+      electrical: {
+        supplyVoltage: range(2.15, 5.5, "V", { note: "Datasheet supply range; Sensirion product page lists 2.4–5.5 V." }),
+        logicVoltage: range(2.15, 5.5, "V", { note: "I/O levels track VDD; works with 3.3 V or 5 V logic when powered accordingly." }),
+        logicTolerant5V: true,
+        currentDrawTypical: spec(1.7, "µA", { note: "Average current at one measurement per second." }),
+        currentDrawMax: spec(1.5, "mA", { note: "Maximum supply current during measurement per datasheet." }),
+      },
+      communication: {
+        protocols: ["I2C"],
+        i2cAddresses: ["0x44", "0x45"],
+        addressSelectable: true,
+        notes: ["I2C up to 1 MHz.", "ADDR pin selects 0x44 or 0x45."],
+      },
+      environmental: {
+        temperatureRange: range(-40, 125, "°C", { note: "Typical accuracy ±0.2 °C." }),
+        humidityRange: range(0, 100, "%RH", { note: "Typical accuracy ±2 %RH." }),
+      },
+      mechanical: {
+        lengthMm: spec(2.5, "mm"),
+        widthMm: spec(2.5, "mm"),
+        heightMm: spec(0.9, "mm"),
+      },
+    },
+    operatingRequirements: [
+      "Supply 2.15–5.5 V (product page lists 2.4–5.5 V).",
+      "I2C pull-up resistors and a decoupling capacitor as shown in the datasheet.",
+      "Bare DFN package; use a breakout board for normal prototyping.",
+    ],
+    compatibilityConstraints: [
+      "Works with 3.3 V and 5 V controllers, but I/O must never exceed VDD + 0.3 V. If powered from 5 V, it drives 5 V I2C levels; power it from 3.3 V when using a 3.3 V-only controller, or use level shifting.",
+      "Only one SHT31 can use each address on a bus; ADDR selects 0x44 or 0x45.",
+      "Bare DFN package requires a breakout board or careful reflow soldering.",
+    ],
+    requiredSupportingComponents: ["Breakout board or soldering capability", "I2C pull-up resistors", "Decoupling capacitor", "Jumper wires"],
+    resourceRequirements: {},
+    estimatedCostUsd: null,
+    costNote: null,
+    currency: "USD",
+    dataSource: "Sensirion SHT31-DIS-B product page and SHT3x-DIS datasheet.",
+    sources: [
+      src(
+        "sht31-product",
+        "SHT31-DIS-B product page",
+        "Sensirion",
+        "https://sensirion.com/products/catalog/SHT31-DIS-B",
+        "manufacturer-product-page",
+      ),
+      src(
+        "sht3x-datasheet",
+        "SHT3x-DIS humidity and temperature sensor datasheet",
+        "Sensirion",
+        "https://sensirion.com/media/documents/213E6A3B/6B29480F/Sensirion_Datasheet_SHT3x-DIS_EN.pdf",
+        "manufacturer-datasheet",
+      ),
+    ],
+    verificationStatus: "verified",
+    verificationNotes: [
+      "Supply range, current, I2C addresses, accuracy, temperature/humidity range, and package dimensions are from Sensirion documentation.",
+      "The datasheet supply minimum (2.15 V) differs slightly from the product page (2.4 V); the datasheet range is used.",
+    ],
+    lastVerifiedDate: "2026-12-28",
+    aliases: ["sht31", "sht31-dis-b", "sht3x", "sensirion humidity"],
+    tags: ["i2c", "humidity", "temperature", "3.3v", "5v"],
+  },
+  {
+    id: "dht22-am2302",
+    name: "Aosong AM2302 / DHT22 temperature and humidity sensor",
+    manufacturer: "Aosong",
+    model: "AM2302 (DHT22)",
+    category: "temperature-sensor",
+    disciplines: ["environmental", "electronics"],
+    description:
+      "A low-cost digital temperature and humidity sensor with a single-wire proprietary interface. It requires about 2 seconds between readings and works from 3.3–5.5 V (module variants differ).",
+    primaryFunction: "Measure ambient temperature and relative humidity and send digital readings to a controller.",
+    typicalApplications: [
+      "Simple weather stations and room monitors",
+      "Greenhouse or plant monitoring prototypes",
+      "Learning digital sensor protocols",
+    ],
+    specs: {
+      electrical: {
+        supplyVoltage: range(3.3, 5.5, "V", { note: "Common datasheet/module range. Some revisions list 3.3–6 V; verify your part." }),
+        logicVoltage: range(3.3, 5.5, "V", { note: "Data line is pulled up to the supply rail; it is not 5 V-tolerant at 3.3 V supply across all modules." }),
+        logicTolerant5V: false,
+        currentDrawMax: spec(1.5, "mA", {
+          note: "Measuring current per Aosong datasheet; some module documentation lists up to 2.5 mA.",
+          verification: "partially-verified",
+        }),
+      },
+      communication: {
+        protocols: ["Digital"],
+        digitalSignals: 1,
+        notes: [
+          "Single-wire proprietary digital protocol; not I2C, SPI, or UART.",
+          "Minimum sampling interval about 2 seconds (0.5 Hz maximum).",
+        ],
+      },
+      environmental: {
+        temperatureRange: range(-40, 80, "°C", { note: "Accuracy typically ±0.5 °C." }),
+        humidityRange: range(0, 100, "%RH", { note: "Accuracy typically ±2 %RH." }),
+      },
+    },
+    operatingRequirements: [
+      "Supply 3.3–5.5 V DC on most modules.",
+      "Data line needs a pull-up resistor (often included on 3-pin modules).",
+      "Wait at least 2 seconds between readings.",
+    ],
+    compatibilityConstraints: [
+      "Single-wire protocol needs precise timing and one free GPIO pin; it is not an I2C/SPI device.",
+      "When powered at 5 V, the data output is 5 V and can damage a 3.3 V-only controller input unless powered at 3.3 V or level-shifted.",
+      "Readings are slow (about 0.5 Hz maximum), so it is not suitable for fast control loops.",
+    ],
+    requiredSupportingComponents: ["Pull-up resistor (if not on the module)", "Jumper wires"],
+    resourceRequirements: {},
+    estimatedCostUsd: null,
+    costNote: null,
+    currency: "USD",
+    dataSource: "Aosong AM2302/DHT22 datasheet (module variants differ).",
+    sources: [
+      src(
+        "dht22-datasheet",
+        "AM2302 / DHT22 digital temperature and humidity sensor datasheet",
+        "Aosong",
+        "https://www.aosong.com/uploadfiles/2025/04/20250417105409216.pdf",
+        "manufacturer-datasheet",
+      ),
+    ],
+    verificationStatus: "partially-verified",
+    verificationNotes: [
+      "Supply range, measurement ranges, accuracy, single-wire protocol, and 2-second sampling interval are from Aosong documentation.",
+      "Current draw, dimensions, and exact breakout-board wiring vary between modules and revisions; verify your specific part.",
+      "5 V data output levels and 3.3 V compatibility depend on the pull-up supply; treat 5 V tolerance as not guaranteed.",
+    ],
+    lastVerifiedDate: "2026-12-28",
+    aliases: ["dht22", "am2302", "dht-22", "dht 22"],
+    tags: ["temperature", "humidity", "single-wire", "digital"],
+  },
+];
