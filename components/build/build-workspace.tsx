@@ -51,11 +51,23 @@ const BUILD_SECTIONS: {
 export interface BuildWorkspaceProps {
   project: EngineeringProject;
   onProjectChange: (next: EngineeringProject) => void;
+  /** Initial section when embedded in a roadmap stage. */
+  initialSection?: BuildSectionId;
+  /** Initial task when opened from a next action. */
+  initialTaskId?: string | null;
+  /** Compact mode when embedded in a roadmap stage workspace. */
+  embedded?: boolean;
 }
 
-export function BuildWorkspace({ project, onProjectChange }: BuildWorkspaceProps) {
-  const [activeSection, setActiveSection] = useState<BuildSectionId>("overview");
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+export function BuildWorkspace({
+  project,
+  onProjectChange,
+  initialSection = "overview",
+  initialTaskId = null,
+  embedded = false,
+}: BuildWorkspaceProps) {
+  const [activeSection, setActiveSection] = useState<BuildSectionId>(initialSection);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(initialTaskId);
   const [notice, setNotice] = useState<string | null>(null);
 
   const workspace = ensureBuildWorkspace(project);
@@ -92,16 +104,18 @@ export function BuildWorkspace({ project, onProjectChange }: BuildWorkspaceProps
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">Phase 6 · Build Workspace</p>
-          <h2 className="mt-1 text-xl font-semibold tracking-tight text-ink">Build Workspace</h2>
-          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-muted">
-            Move from simulated design to physical construction: follow project stages, record measurements and build logs,
-            compare reality with predictions, run tests, troubleshoot, and improve the design with approval.
-          </p>
+      {embedded ? null : (
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">Phase 6 · Build Workspace</p>
+            <h2 className="mt-1 text-xl font-semibold tracking-tight text-ink">Build Workspace</h2>
+            <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-muted">
+              Move from simulated design to physical construction: follow project stages, record measurements and build logs,
+              compare reality with predictions, run tests, troubleshoot, and improve the design with approval.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="-mx-1 overflow-x-auto px-1 pb-1">
         <div role="tablist" aria-label="Build Workspace sections" className="inline-flex min-w-full gap-0.5 border-b border-line">

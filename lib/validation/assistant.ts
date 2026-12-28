@@ -332,6 +332,121 @@ export const assistantProjectContextSchema = z.object({
     .optional(),
   compatibility: compatibilityContextSchema.nullable().optional(),
   buildPlan: assistantBuildPlanContextSchema,
+  workflow: z
+    .object({
+      activeTasks: z
+        .array(
+          z.object({
+            id: shortString(140),
+            title: shortString(200),
+            status: shortString(30),
+            purpose: shortString(500),
+            missingInformation: shortList(8, 300),
+          }),
+        )
+        .max(30),
+      recentMeasurements: z
+        .array(
+          z.object({
+            name: shortString(200),
+            value: z.number().finite(),
+            unit: shortString(40),
+            valueKind: shortString(40),
+            mode: shortString(40),
+            conditions: shortString(500),
+            recordedAt: shortString(40),
+          }),
+        )
+        .max(12),
+      recentTests: z
+        .array(
+          z.object({
+            name: shortString(200),
+            objective: shortString(600),
+            status: shortString(30),
+            resultStatus: shortString(30).nullable(),
+            actualResults: shortString(1000).nullable(),
+            conclusions: shortString(1000).nullable(),
+            nextSteps: shortString(1000).nullable(),
+          }),
+        )
+        .max(12),
+      recentExperiments: z
+        .array(
+          z.object({
+            name: shortString(200),
+            simulationName: shortString(160),
+            modelVersion: shortString(60),
+            outputs: z
+              .array(
+                z.object({
+                  label: shortString(160),
+                  value: z.union([z.number().finite(), z.string().max(200)]).nullable(),
+                  unit: shortString(40),
+                }),
+              )
+              .max(15),
+            assumptions: shortList(10, 300),
+            limitations: shortList(10, 300),
+            createdAt: shortString(40),
+          }),
+        )
+        .max(8),
+      openIssues: z
+        .array(
+          z.object({
+            title: shortString(200),
+            description: shortString(1000),
+            severity: shortString(30),
+            status: shortString(30),
+            evidence: shortString(1000),
+          }),
+        )
+        .max(12),
+      recentBuildLogs: z
+        .array(
+          z.object({
+            workPerformed: shortString(1000),
+            changesMade: shortString(1000),
+            observations: shortString(1000),
+            unexpectedProblems: shortString(1000),
+            occurredAt: shortString(40),
+          }),
+        )
+        .max(8),
+      recentRevisions: z
+        .array(
+          z.object({
+            title: shortString(200),
+            summary: shortString(1000),
+            kind: shortString(40),
+            createdAt: shortString(40),
+          }),
+        )
+        .max(8),
+      openTroubleshooting: z
+        .array(
+          z.object({
+            problem: shortString(600),
+            status: shortString(30),
+            subsystemName: shortString(120).nullable(),
+          }),
+        )
+        .max(8),
+    })
+    .nullable()
+    .optional(),
+  workflowFocus: z
+    .object({
+      stageId: shortString(60),
+      stageTitle: shortString(120),
+      stageObjective: shortString(600),
+      nextActionTitle: shortString(200).nullable(),
+      nextActionDescription: shortString(700).nullable(),
+      blockers: shortList(8, 400),
+    })
+    .nullable()
+    .optional(),
 });
 
 export const assistantHistoryItemSchema = z.object({

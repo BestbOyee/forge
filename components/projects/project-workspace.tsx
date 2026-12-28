@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -25,7 +25,6 @@ import {
   Plus,
   RefreshCw,
   Route,
-  ShieldExclamationPoint,
   Sparkles,
   Target,
   Wrench,
@@ -36,6 +35,7 @@ import type {
   TroubleshootingSuggestionResponse,
 } from "@/types/ai";
 import type { ProposedChange, TaskNoteKind } from "@/types/blueprint";
+import type { BuildSectionId } from "@/types/build";
 import type {
   EngineeringAnalysis,
   EngineeringBlueprint,
@@ -43,6 +43,13 @@ import type {
   StageStatus,
 } from "@/types/engineering";
 import type { EngineeringProject, ProjectConstraints } from "@/types/project";
+import type {
+  WorkflowAction,
+  WorkflowActivityItem,
+  WorkflowAttentionItem,
+  WorkflowStageId,
+  WorkflowToolId,
+} from "@/types/workflow";
 import {
   addCatalogComponentToProject,
   applyBlueprintToProject,
@@ -61,8 +68,9 @@ import {
   shouldSuggestAlternatives,
   updateStageStatus,
 } from "@/lib/projects/workflow";
-import { DISCIPLINE_INFO, EXPERIENCE_LEVEL_INFO } from "@/lib/engineering/disciplines";
+import { EXPERIENCE_LEVEL_INFO } from "@/lib/engineering/disciplines";
 import { getProjectRepository, ProjectStorageError } from "@/lib/storage/project-repository";
+import { buildProjectRoadmap } from "@/lib/workflow/roadmap";
 import { buildBlueprintGuidanceContext } from "@/lib/blueprint/ai-payload";
 import { getBlueprintProgress } from "@/lib/blueprint/progress";
 import {
@@ -86,7 +94,7 @@ import {
 import type { ProjectChangePreview } from "@/lib/blueprint/workflow";
 import { postJson } from "@/lib/utils/client-api";
 import { nowIso } from "@/lib/utils/id";
-import { cn, formatDate, formatHours, formatUsd } from "@/lib/utils/format";
+import { cn, formatDate } from "@/lib/utils/format";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -102,14 +110,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
 import {
   AiProvenanceBadge,
-  BudgetStatusBadge,
   ComplexityBadge,
   DisciplineBadge,
   EngineProvenanceBadge,
-  OverallStatusBadge,
   ProjectStatusBadge,
-  ResourceStatusBadge,
-  TimeStatusBadge,
 } from "@/components/engineering/badges";
 import { AlternativesPanel } from "@/components/engineering/alternatives-panel";
 import { ArchitectureMap } from "@/components/engineering/architecture-map";
@@ -131,29 +135,36 @@ import { TroubleshootingPanel } from "@/components/blueprint/troubleshooting-pan
 import { WorkspaceSkeleton } from "@/components/projects/workspace-skeleton";
 import { SimulationLab } from "@/components/simulation/simulation-lab";
 import { BuildWorkspace } from "@/components/build/build-workspace";
+import { ProposalList } from "@/components/build/proposals-panel";
+import { ActivityPanel } from "@/components/workflow/activity-panel";
+import { OverviewPanel } from "@/components/workflow/overview-panel";
+import { ProjectSettings } from "@/components/workflow/project-settings";
+import type { ProjectSettingsPatch } from "@/components/workflow/project-settings";
+import { RoadmapView } from "@/components/workflow/roadmap-view";
+import { StageWorkspace } from "@/components/workflow/stage-workspace";
+import type { StageToolRenderOptions } from "@/components/workflow/stage-workspace";
 
-type TabId =
-  | "overview"
-  | "build-plan"
-  | "build-workspace"
-  | "learning"
-  | "requirements"
-  | "architecture"
-  | "subsystems"
-  | "components"
-  | "compatibility"
-  | "feasibility"
-  | "alternatives"
-  | "troubleshooting"
-  | "roadmap"
-  | "simulation";
+type PrimaryTabId = "overview" | "roadmap" | "current-stage" | "activity" | "settings";
+type LegacyTabId = Exclude<WorkflowToolId, "report">;
+type TabId = PrimaryTabId | LegacyTabId;
 
-const TABS: {
-  id: TabId;
+const PRIMARY_TABS: {
+  id: PrimaryTabId;
   label: string;
   icon: typeof LayoutDashboard;
 }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "roadmap", label: "Roadmap", icon: Route },
+  { id: "current-stage", label: "Current Stage", icon: Target },
+  { id: "activity", label: "Activity", icon: ListTree },
+  { id: "settings", label: "Project Settings", icon: Wrench },
+];
+
+const ADVANCED_TABS: {
+  id: LegacyTabId;
+  label: string;
+  icon: typeof LayoutDashboard;
+}[] = [
   { id: "build-plan", label: "Build Plan", icon: Hammer },
   { id: "build-workspace", label: "Build Workspace", icon: Wrench },
   { id: "learning", label: "Learning", icon: GraduationCap },
@@ -166,30 +177,8 @@ const TABS: {
   { id: "alternatives", label: "Alternatives", icon: GitBranch },
   { id: "troubleshooting", label: "Troubleshooting", icon: LifeBuoy },
   { id: "simulation", label: "Simulation Lab", icon: FlaskConical },
-  { id: "roadmap", label: "Development Roadmap", icon: Route },
+  { id: "development-roadmap", label: "Development Roadmap", icon: Route },
 ];
-
-function MetaItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">{label}</dt>
-      <dd className="mt-1 text-sm font-medium text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function BulletItems({ items }: { items: string[] }) {
-  return (
-    <ul className="space-y-1.5">
-      {items.map((item) => (
-        <li key={item} className="flex gap-2 text-sm leading-relaxed text-ink-muted">
-          <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-ink-faint" aria-hidden />
-          <span>{item}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** Snapshot of the student's constraints used for AI and analysis requests. */
 function constraintsFromProject(project: EngineeringProject, titleOverride?: string): ProjectConstraints {
@@ -213,6 +202,13 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<EngineeringProject | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  // Phase 7: the selected roadmap stage and optional tool/section focus inside it.
+  const [selectedStageId, setSelectedStageId] = useState<WorkflowStageId | null>(null);
+  const [stageToolFocus, setStageToolFocus] = useState<WorkflowToolId | null>(null);
+  const [stageBuildSection, setStageBuildSection] = useState<BuildSectionId | null>(null);
+  const [stageTaskId, setStageTaskId] = useState<string | null>(null);
+  const [stageNonce, setStageNonce] = useState(0);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
@@ -290,6 +286,23 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
       );
       return false;
     }
+  }
+
+  async function handleSaveSettings(patch: ProjectSettingsPatch): Promise<boolean> {
+    const base = projectRef.current ?? project;
+    if (!base) return false;
+    const updated: EngineeringProject = {
+      ...base,
+      title: patch.title,
+      objective: patch.objective,
+      desiredOutcome: patch.desiredOutcome,
+      budget: patch.budget,
+      availableTools: patch.availableTools,
+      availableMaterials: patch.availableMaterials,
+      updatedAt: nowIso(),
+    };
+    const next = updated.blueprint ? rerunProjectCompatibility(updated, nowIso()) : updated;
+    return persist(next);
   }
 
   async function handleStageStatus(stageId: string, nextStatus: StageStatus) {
@@ -554,11 +567,18 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   /* Phase 4: adaptive blueprint handlers                                   */
   /* ---------------------------------------------------------------------- */
 
-  async function handleGenerateBuildPlan() {
+  async function handleGenerateBuildPlan(stayInStage = false) {
     const base = projectRef.current ?? project;
     if (!base?.blueprint) return;
     if (base.buildBlueprint) {
-      setActiveTab("build-plan");
+      if (stayInStage) {
+        setStageToolFocus("build-plan");
+        setStageBuildSection(null);
+        setStageTaskId(null);
+        setStageNonce((value) => value + 1);
+      } else {
+        openLegacyTool("build-plan");
+      }
       return;
     }
     setGeneratingBuildPlan(true);
@@ -572,7 +592,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         );
       }
       const saved = await persist(next);
-      if (saved) setActiveTab("build-plan");
+      if (saved && !stayInStage) openLegacyTool("build-plan");
     } catch (caught) {
       setBuildPlanError(
         caught instanceof Error && caught.message
@@ -591,7 +611,14 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 
   function handleOpenTask(taskId: string) {
     handleSelectTask(taskId);
-    setActiveTab("build-plan");
+    if (activeTab === "current-stage") {
+      setStageToolFocus("build-plan");
+      setStageBuildSection(null);
+      setStageTaskId(taskId);
+      setStageNonce((value) => value + 1);
+    } else {
+      openLegacyTool("build-plan");
+    }
   }
 
   async function handleStartTask(taskId: string) {
@@ -845,17 +872,73 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     await persist(next);
   }
 
+  function openPrimaryTab(tab: PrimaryTabId) {
+    setAdvancedOpen(false);
+    if (tab === "current-stage") {
+      setSelectedStageId(null);
+      setStageToolFocus(null);
+      setStageBuildSection(null);
+      setStageTaskId(null);
+      setStageNonce((value) => value + 1);
+    }
+    setActiveTab(tab);
+  }
+
+  function openLegacyTool(tool: LegacyTabId) {
+    setActiveTab(tool);
+    setAdvancedOpen(true);
+  }
+
   function handleTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
     if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     let nextIndex = index;
-    if (event.key === "ArrowRight") nextIndex = (index + 1) % TABS.length;
-    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + TABS.length) % TABS.length;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % PRIMARY_TABS.length;
+    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + PRIMARY_TABS.length) % PRIMARY_TABS.length;
     else if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = TABS.length - 1;
-    const nextTab = TABS[nextIndex];
-    setActiveTab(nextTab.id);
+    else if (event.key === "End") nextIndex = PRIMARY_TABS.length - 1;
+    const nextTab = PRIMARY_TABS[nextIndex];
+    openPrimaryTab(nextTab.id);
     document.getElementById(`workspace-tab-${nextTab.id}`)?.focus();
+  }
+
+  function openStageFocus(
+    stageId: WorkflowStageId,
+    tool: WorkflowToolId | null,
+    buildSection: BuildSectionId | null = null,
+    taskId: string | null = null,
+  ) {
+    setSelectedStageId(stageId);
+    setStageToolFocus(tool);
+    setStageBuildSection(buildSection);
+    setStageTaskId(taskId);
+    setStageNonce((value) => value + 1);
+    setAdvancedOpen(false);
+    setActiveTab("current-stage");
+  }
+
+  function handleWorkflowAction(action: WorkflowAction) {
+    if (action.kind === "define" && action.id === "define-requirements" && !project?.engineeringAnalysis && project?.interpretation) {
+      void handleAnalyzeIdea();
+    }
+    if (action.kind === "compatibility" && action.id === "design-run-compatibility" && project?.blueprint) {
+      void handleRerunCompatibility();
+    }
+    if (action.kind === "feasibility" && action.id === "validate-run-feasibility" && project?.blueprint) {
+      void handleRecheck();
+    }
+    if (action.kind === "plan" && !project?.buildBlueprint) {
+      void handleGenerateBuildPlan(true);
+    }
+    openStageFocus(action.targetStageId, action.tool, action.buildSection, action.taskId);
+  }
+
+  function handleAttentionItem(item: WorkflowAttentionItem) {
+    openStageFocus(item.targetStageId, item.tool, item.buildSection, item.taskId);
+  }
+
+  function handleActivityItem(item: WorkflowActivityItem) {
+    openStageFocus(item.targetStageId, item.tool, item.buildSection, null);
   }
 
   if (loadState === "loading") return <WorkspaceSkeleton />;
@@ -1060,6 +1143,466 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     (record) => record.status === "open",
   ).length;
 
+  /* ---------------------------------------------------------------------- */
+  /* Phase 7: unified roadmap and phase-embedded tools                      */
+  /* ---------------------------------------------------------------------- */
+  const roadmap = buildProjectRoadmap(project);
+  const stageForWorkspace =
+    (selectedStageId ? roadmap.stages.find((stage) => stage.id === selectedStageId) : null) ??
+    roadmap.currentStage ??
+    roadmap.stages[0];
+  const stageWorkspaceKey = [
+    stageForWorkspace.id,
+    stageToolFocus ?? "auto",
+    stageBuildSection ?? "",
+    stageTaskId ?? "",
+    stageNonce,
+  ].join(":");
+
+  function openLearningTool() {
+    if (activeTab === "current-stage") {
+      setStageToolFocus("learning");
+      setStageBuildSection(null);
+      setStageNonce((value) => value + 1);
+    } else {
+      openLegacyTool("learning");
+    }
+  }
+
+  function openTroubleshootingTool(taskId?: string | null) {
+    if (activeTab === "current-stage") {
+      setStageToolFocus("troubleshooting");
+      if (taskId) setStageTaskId(taskId);
+      setStageBuildSection(null);
+      setStageNonce((value) => value + 1);
+    } else {
+      if (taskId) handleSelectTask(taskId);
+      openLegacyTool("troubleshooting");
+    }
+  }
+
+  const renderComponentManager = () => {
+    return (
+      <ComponentManager
+        projectId={project.id}
+        components={blueprint.components}
+        subsystems={blueprint.subsystems}
+        compatibility={project.compatibility ?? null}
+        history={project.componentHistory ?? []}
+        busyKey={componentBusyKey}
+        getDependents={(componentId) => getComponentDependents(project, componentId)}
+        onAddCatalog={(catalogId, subsystemId) =>
+          void handleComponentOperation(
+            "add",
+            {
+              kind: "add-component",
+              catalogComponentId: catalogId,
+              subsystemId: subsystemId ?? null,
+            },
+            () =>
+              addCatalogComponentToProject(project, catalogId, {
+                subsystemId,
+                now: nowIso(),
+              }),
+            "FORGE could not add that catalog component.",
+          )
+        }
+        onRemove={(componentId, force) =>
+          void handleComponentOperation(
+            `component-${componentId}`,
+            { kind: "remove-component", componentId },
+            () =>
+              removeProjectComponent(project, componentId, {
+                force,
+                now: nowIso(),
+              }),
+            "FORGE could not remove that component.",
+          )
+        }
+        onAssign={(componentId, subsystemId) =>
+          void handleComponentOperation(
+            `component-${componentId}`,
+            { kind: "assign-subsystem", componentId, subsystemId },
+            () => assignComponentToSubsystem(project, componentId, subsystemId, nowIso()),
+            "FORGE could not update that subsystem assignment.",
+          )
+        }
+        onLinkCatalog={(componentId, catalogId) =>
+          void handleComponentOperation(
+            `component-${componentId}`,
+            { kind: "replace-component", componentId, catalogComponentId: catalogId },
+            () => selectCatalogComponentForProject(project, componentId, catalogId, nowIso()),
+            "FORGE could not link that catalog part.",
+          )
+        }
+        onRestoreHistory={(historyId) =>
+          void handleComponentOperation(
+            `restore-${historyId}`,
+            { kind: "restore-component-history", historyId },
+            () => restoreComponentHistory(project, historyId, nowIso()),
+            "FORGE could not restore that configuration.",
+          )
+        }
+        onRerun={() => void handleRerunCompatibility()}
+        rerunning={rerunningCompatibility}
+      />
+    );
+  }
+
+  const renderCompatibilityPanel = () => {
+    return (
+      <CompatibilityPanel
+        report={project.compatibility ?? null}
+        components={blueprint.components}
+        subsystems={blueprint.subsystems}
+        onApplyAlternative={(alternativeId) =>
+          void handleApplyCompatibilityAlternative(alternativeId)
+        }
+        applyingAlternativeId={applyingCompatibilityAlternative}
+        onRerun={() => void handleRerunCompatibility()}
+        rerunning={rerunningCompatibility}
+      />
+    );
+  }
+
+  const renderBuildPlanPanel = (selectedOverride?: string | null) => {
+    if (!buildBlueprint) {
+      return (
+        <BuildPlanEmptyState
+          generating={generatingBuildPlan}
+          error={buildPlanError}
+          onGenerate={() => void handleGenerateBuildPlan(activeTab === "current-stage")}
+        />
+      );
+    }
+    return (
+      <div className="space-y-5">
+        <BuildPlanPanel
+          project={project}
+          blueprint={buildBlueprint}
+          selectedTaskId={selectedOverride ?? selectedTaskId}
+          onSelectTask={handleSelectTask}
+          onStartTask={(taskId) => void handleStartTask(taskId)}
+          onCompleteTask={(taskId, note) => void handleCompleteTask(taskId, note)}
+          onReopenTask={(taskId) => void handleReopenTask(taskId)}
+          onAddNote={(taskId, kind, text) => void handleAddTaskNote(taskId, kind, text)}
+          onRequestGuidance={(taskId) => void handleRequestGuidance(taskId)}
+          onOpenLearning={openLearningTool}
+          onOpenTroubleshooting={(taskId) => openTroubleshootingTool(taskId)}
+          guidanceBusyTaskId={guidanceBusyTaskId}
+          guidanceError={guidanceError}
+        />
+        <AdaptiveControls
+          key={[
+            project.id,
+            project.budget ?? "none",
+            project.objective,
+            project.desiredOutcome,
+            project.availableTools.join("|"),
+            project.availableMaterials.join("|"),
+          ].join("::")}
+          project={project}
+          disabled={pendingChange != null}
+          error={pendingChangeError}
+          onPropose={handleRequestProjectChange}
+        />
+      </div>
+    );
+  }
+
+  const renderStageTool = (
+    tool: WorkflowToolId,
+    options: StageToolRenderOptions,
+    stageId: WorkflowStageId,
+  ): ReactNode => {
+    switch (tool) {
+      case "requirements":
+        return (
+          <div className="space-y-3">
+            {analysisError ? (
+              <Alert tone="danger" role="alert" title="Analysis failed">
+                {analysisError}
+              </Alert>
+            ) : null}
+            {interpretation?.safetyAssessment.status === "restricted" && !analysis ? (
+              <Alert tone="danger" title="Analysis is blocked">
+                {interpretation.safetyAssessment.guidance}
+              </Alert>
+            ) : null}
+            {!analysis &&
+            interpretation &&
+            interpretation.safetyAssessment.status !== "restricted" ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={analyzing}
+                onClick={() => void handleAnalyzeIdea()}
+              >
+                {analyzing ? null : <Sparkles className="h-3.5 w-3.5" aria-hidden />}
+                {analyzing ? "Analyzing idea…" : "Analyze idea"}
+              </Button>
+            ) : null}
+            {analyzing ? (
+              <p className="text-xs text-ink-muted" role="status">
+                FORGE is defining the engineering problem, disciplines, and challenges. The current
+                blueprint stays unchanged.
+              </p>
+            ) : null}
+            <RequirementsPanel analysis={analysis} interpretation={interpretation} />
+          </div>
+        );
+      case "architecture":
+        return (
+          <div className="space-y-4">
+            {selectedAlternative ? (
+              <Alert tone="info" title={`Showing: ${selectedAlternative.alternativeName}`}>
+                This architecture comes from the selected alternative. Your original blueprint is
+                saved in the Alternatives tool.
+              </Alert>
+            ) : null}
+            <ArchitectureMap
+              key={selectedAlternative?.alternativeId ?? "original"}
+              title={project.title}
+              subsystems={blueprint.subsystems}
+              dependencies={blueprint.dependencyDetails ?? []}
+              components={blueprint.components}
+            />
+            <div className="border-t border-line pt-4">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <SectionLabel>Component relationship map</SectionLabel>
+                <Badge tone="info" dot>
+                  Deterministic
+                </Badge>
+              </div>
+              <p className="mb-3 text-xs leading-relaxed text-ink-muted">
+                How selected components connect across subsystem boundaries for power, control,
+                communication, charging, drive, and mounting. Only evaluated or required
+                relationships are drawn.
+              </p>
+              <RelationshipMap
+                components={blueprint.components}
+                subsystems={blueprint.subsystems}
+                report={project.compatibility ?? null}
+              />
+            </div>
+            {softwareNeeded.length > 0 ? (
+              <div className="rounded-md border border-line bg-surface-subtle p-3.5">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                  Software and environments needed
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {softwareNeeded.map((item) => (
+                    <Badge key={item} tone="neutral" className="normal-case tracking-normal">
+                      {item}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        );
+      case "subsystems":
+        return (
+          <SubsystemList
+            subsystems={blueprint.subsystems}
+            components={blueprint.components}
+            dependencies={blueprint.dependencyDetails ?? []}
+          />
+        );
+      case "components":
+        return renderComponentManager();
+      case "compatibility":
+        return (
+          <div className="space-y-3">
+            <div className="flex justify-end">
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={rerunningCompatibility}
+                onClick={() => void handleRerunCompatibility()}
+              >
+                {rerunningCompatibility ? null : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+                {rerunningCompatibility ? "Re-running checks…" : "Re-run checks"}
+              </Button>
+            </div>
+            {renderCompatibilityPanel()}
+          </div>
+        );
+      case "feasibility":
+        return (
+          <div className="space-y-3">
+            <div className="flex justify-end">
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={rechecking}
+                onClick={() => void handleRecheck()}
+              >
+                {rechecking ? null : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+                Re-check
+              </Button>
+            </div>
+            {project.feasibility ? (
+              <FeasibilitySummary
+                report={project.feasibility}
+                components={blueprint.components}
+              />
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm text-ink-muted">
+                  No feasibility report is stored for this project yet. Run the deterministic check
+                  to create one.
+                </p>
+                <Button onClick={() => void handleRecheck()} loading={rechecking}>
+                  Run feasibility check
+                </Button>
+              </div>
+            )}
+          </div>
+        );
+      case "alternatives":
+        return (
+          <AlternativesPanel
+            alternatives={alternatives}
+            selectedAlternative={selectedAlternative}
+            originalBlueprintAvailable={Boolean(project.originalBlueprint)}
+            shouldSuggest={suggestAlternatives}
+            generating={generatingAlternatives}
+            applying={applyingAlternative}
+            error={alternativesError}
+            onGenerate={() => void handleGenerateAlternatives()}
+            onSelect={(alternativeId, reason) => void handleSelectAlternative(alternativeId, reason)}
+            onRestore={() => void handleRestoreOriginal()}
+          />
+        );
+      case "simulation":
+        return (
+          <SimulationLab
+            projects={[project]}
+            lockedProject
+            onSaveProject={(next) => {
+              void persist(next);
+            }}
+          />
+        );
+      case "build-plan":
+        return renderBuildPlanPanel(options.taskId);
+      case "build-workspace": {
+        const defaultSection: BuildSectionId =
+          options.buildSection ??
+          (stageId === "test" ? "measurements" : stageId === "improve" ? "issues" : "instructions");
+        return (
+          <BuildWorkspace
+            key={`${stageId}:${defaultSection}:${options.taskId ?? ""}`}
+            project={project}
+            onProjectChange={(next) => {
+              void persist(next);
+            }}
+            initialSection={defaultSection}
+            initialTaskId={options.taskId}
+            embedded
+          />
+        );
+      }
+      case "troubleshooting":
+        return (
+          <TroubleshootingPanel
+            project={project}
+            records={project.troubleshootingHistory ?? []}
+            activeRecordId={troubleshootingActiveRecordId}
+            aiBusyRecordId={troubleshootingAiBusyRecordId}
+            error={troubleshootingError}
+            onCreateRecord={(problem) => void handleCreateTroubleshooting(problem)}
+            onSelectRecord={(recordId) => setTroubleshootingActiveRecordId(recordId)}
+            onSuggestWithAi={(recordId) => void handleSuggestTroubleshooting(recordId)}
+            onResolve={(recordId, notes) => void handleResolveTroubleshooting(recordId, notes)}
+            onOpenTask={handleOpenTask}
+          />
+        );
+      case "learning":
+        return buildBlueprint ? (
+          <LearningPathwayPanel
+            blueprint={buildBlueprint}
+            experienceLevel={project.experienceLevel}
+            onOpenTask={handleOpenTask}
+          />
+        ) : (
+          <div className="space-y-3">
+            {buildPlanError ? (
+              <Alert tone="danger" title="Build plan generation failed">
+                {buildPlanError}
+              </Alert>
+            ) : null}
+            <EmptyState
+              icon={GraduationCap}
+              title="Learning pathway needs a build plan"
+              description="The learning pathway is generated from this project's actual build tasks, architecture, and challenges. Generate the adaptive build plan first, then return here to study the concepts tied to each task."
+              action={
+                <Button
+                  onClick={() => void handleGenerateBuildPlan(activeTab === "current-stage")}
+                  loading={generatingBuildPlan}
+                >
+                  {generatingBuildPlan ? "Building your plan…" : "Generate build plan"}
+                </Button>
+              }
+            />
+          </div>
+        );
+      case "development-roadmap":
+        return (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs leading-relaxed text-ink-muted">
+                Work in order. Mark stages as you go to update progress. Progress is saved in this
+                browser.
+              </p>
+              <span className="shrink-0 font-mono text-[11px] text-ink-faint">
+                {progress.completedStages}/{progress.totalStages} · {progress.percent}%
+              </span>
+            </div>
+            <Progress value={progress.percent} label="Build stage progress" />
+            <StageList
+              stages={blueprint.stages}
+              components={blueprint.components}
+              onStatusChange={(stageId, nextStatus) =>
+                void handleStageStatus(stageId, nextStatus)
+              }
+              busyStageId={busyStageId}
+            />
+          </div>
+        );
+      case "proposals":
+        return (
+          <ProposalList
+            project={project}
+            proposals={project.buildWorkspace?.proposals ?? []}
+            onProjectChange={(next) => {
+              void persist(next);
+            }}
+            emptyText="No design-improvement proposals yet. Record a measurement, test, or issue and FORGE can connect the evidence to an improvement decision."
+          />
+        );
+      case "report":
+        return (
+          <div className="space-y-3">
+            <p className="text-sm leading-relaxed text-ink-muted">
+              The printable project report is generated from your saved records. It separates
+              predictions, measurements, tests, estimates, and unresolved issues.
+            </p>
+            <Link
+              href={`/projects/${project.id}/report`}
+              className={buttonClasses({ variant: "primary", size: "sm" })}
+            >
+              Open printable report
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
   const suggestions: string[] = ["What should I do first?"];
   const firstComponent = blueprint.components[0];
   if (firstComponent) suggestions.push(`Why does this project need a ${firstComponent.name.toLowerCase()}?`);
@@ -1091,14 +1634,21 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         project.compatibility.summary.unknown;
       return attention > 0 ? String(attention) : null;
     }
-    if (id === "roadmap") return `${progress.completedStages}/${progress.totalStages}`;
+    if (id === "development-roadmap") return `${progress.completedStages}/${progress.totalStages}`;
     if (id === "subsystems") return String(blueprint.subsystems.length);
     return null;
   };
+  const isPrimaryTab =
+    activeTab === "overview" ||
+    activeTab === "roadmap" ||
+    activeTab === "current-stage" ||
+    activeTab === "activity" ||
+    activeTab === "settings";
 
   return (
-    <div className="space-y-5">
-      <div>
+    <div className="space-y-4">
+      {/* Phase 7: concise unified project header */}
+      <div className="rounded-lg border border-line bg-surface-subtle/60 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/projects"
@@ -1119,6 +1669,13 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
           <Badge tone="outline">
             Experience: {EXPERIENCE_LEVEL_INFO[project.experienceLevel].label}
           </Badge>
+          {roadmap.currentStage ? (
+            <Badge tone={roadmap.currentStage.status === "blocked" ? "danger" : "accent"}>
+              Stage {roadmap.currentStage.number}: {roadmap.currentStage.title}
+            </Badge>
+          ) : (
+            <Badge tone="ok">Roadmap complete</Badge>
+          )}
           <Badge tone="outline">
             {project.projectMode === "team" ? "Team project" : "Individual project"}
           </Badge>
@@ -1126,68 +1683,176 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">
           {project.title}
         </h1>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-muted">
-          {project.description}
+        <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-ink-muted">
+          {project.objective || project.description}
         </p>
+        <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1 space-y-1.5 sm:max-w-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+              <span>
+                {roadmap.completedStages} of {roadmap.totalStages} stages complete ·{" "}
+                {roadmap.statusLabel}
+              </span>
+              <span className="font-mono text-ink-faint">{roadmap.overallProgressPercent}%</span>
+            </div>
+            <Progress value={roadmap.overallProgressPercent} label="Overall project progress" />
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Button size="sm" variant="secondary" onClick={() => openPrimaryTab("settings")}>
+              Project settings
+            </Button>
+            <Link
+              href={`/projects/${project.id}/report`}
+              className={buttonClasses({ variant: "ghost", size: "sm" })}
+            >
+              Report
+            </Link>
+          </div>
+        </div>
       </div>
 
-      {/* Workspace tabs */}
-      <div className="-mx-1 overflow-x-auto px-1 pb-1">
-        <div
-          role="tablist"
-          aria-label="Workspace sections"
-          className="inline-flex min-w-full gap-0.5 border-b border-line"
-        >
-          {TABS.map((tab, index) => {
-            const isActive = activeTab === tab.id;
-            const Icon = tab.icon;
-            const count = tabCounts(tab.id);
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                id={`workspace-tab-${tab.id}`}
-                aria-selected={isActive}
-                aria-controls={`workspace-panel-${tab.id}`}
-                tabIndex={isActive ? 0 : -1}
-                onClick={() => setActiveTab(tab.id)}
-                onKeyDown={(event) => handleTabKeyDown(event, index)}
-                className={cn(
-                  "-mb-px inline-flex items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-                  isActive
-                    ? "border-accent bg-surface-subtle/60 text-ink"
-                    : "border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink",
-                )}
-              >
-                <Icon
-                  className={cn("h-3.5 w-3.5", isActive ? "text-accent" : "text-ink-faint")}
-                  aria-hidden
-                />
-                {tab.label}
-                {count ? (
-                  <span className="font-mono text-[10px] font-normal text-ink-faint">{count}</span>
-                ) : null}
-                {tab.id === "alternatives" && selectedAlternative ? (
-                  <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
-                ) : null}
-                {tab.id === "alternatives" && suggestAlternatives && !selectedAlternative ? (
-                  <span
-                    className="ml-0.5 h-1.5 w-1.5 rounded-full bg-warn"
-                    aria-label="Constraint conflict"
+      {/* Phase 7: consolidated project navigation + optional advanced tools */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-line">
+          <div
+            role="tablist"
+            aria-label="Project sections"
+            className="-mx-1 inline-flex max-w-full gap-0.5 overflow-x-auto px-1 pb-0"
+          >
+            {PRIMARY_TABS.map((tab, index) => {
+              const isActive = activeTab === tab.id;
+              const Icon = tab.icon;
+              const count =
+                tab.id === "current-stage" && roadmap.currentStage
+                  ? String(roadmap.currentStage.remainingActions)
+                  : tab.id === "activity" && roadmap.activity.length > 0
+                    ? String(roadmap.activity.length)
+                    : null;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`workspace-tab-${tab.id}`}
+                  aria-selected={isActive}
+                  aria-controls={`workspace-panel-${tab.id}`}
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => openPrimaryTab(tab.id)}
+                  onKeyDown={(event) => handleTabKeyDown(event, index)}
+                  className={cn(
+                    "-mb-px inline-flex items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                    isActive
+                      ? "border-accent bg-surface-subtle/60 text-ink"
+                      : "border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink",
+                  )}
+                >
+                  <Icon
+                    className={cn("h-3.5 w-3.5", isActive ? "text-accent" : "text-ink-faint")}
+                    aria-hidden
                   />
-                ) : null}
-                {tab.id === "compatibility" &&
-                (project.compatibility?.summary.incompatible ?? 0) > 0 ? (
-                  <span
-                    className="ml-0.5 h-1.5 w-1.5 rounded-full bg-danger"
-                    aria-label="Known incompatibility"
-                  />
-                ) : null}
-              </button>
-            );
-          })}
+                  {tab.label}
+                  {count && count !== "0" ? (
+                    <span className="font-mono text-[10px] font-normal text-ink-faint">{count}</span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            aria-expanded={advancedOpen}
+            aria-controls="advanced-tools-panel"
+            onClick={() => {
+              if (advancedOpen && ADVANCED_TABS.some((tab) => tab.id === activeTab)) {
+                setActiveTab("overview");
+              }
+              setAdvancedOpen((value) => !value);
+            }}
+            className="mb-1 inline-flex items-center gap-1.5 rounded-md border border-line bg-surface-subtle px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-accent/40 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <ListTree className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
+            Advanced tools
+            <span className="font-mono text-[10px] font-normal text-ink-faint">
+              {advancedOpen ? "Hide" : ADVANCED_TABS.length}
+            </span>
+          </button>
         </div>
+
+        {advancedOpen ? (
+          <div
+            id="advanced-tools-panel"
+            className="rounded-md border border-line bg-surface-subtle/50 p-2.5"
+          >
+            <p className="mb-2 text-[11px] leading-relaxed text-ink-faint">
+              Direct access to the full engineering tools. Phases stay available through the five
+              project sections and use the same saved project record.
+            </p>
+            <div
+              role="tablist"
+              aria-label="Advanced project tools"
+              className="flex flex-wrap gap-1"
+            >
+              {ADVANCED_TABS.map((tab) => {
+                const isActive = activeTab === tab.id;
+                const Icon = tab.icon;
+                const count = tabCounts(tab.id);
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    id={`workspace-tab-${tab.id}`}
+                    aria-selected={isActive}
+                    aria-controls={`workspace-panel-${tab.id}`}
+                    tabIndex={isActive ? 0 : -1}
+                    onClick={() => openLegacyTool(tab.id)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                      isActive
+                        ? "border-accent/50 bg-accent/10 text-ink"
+                        : "border-line bg-surface text-ink-muted hover:border-accent/35 hover:text-ink",
+                    )}
+                  >
+                    <Icon
+                      className={cn("h-3.5 w-3.5", isActive ? "text-accent" : "text-ink-faint")}
+                      aria-hidden
+                    />
+                    {tab.label}
+                    {count ? (
+                      <span className="font-mono text-[10px] font-normal text-ink-faint">
+                        {count}
+                      </span>
+                    ) : null}
+                    {tab.id === "alternatives" && selectedAlternative ? (
+                      <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
+                    ) : null}
+                    {tab.id === "alternatives" && suggestAlternatives && !selectedAlternative ? (
+                      <span
+                        className="ml-0.5 h-1.5 w-1.5 rounded-full bg-warn"
+                        aria-label="Constraint conflict"
+                      />
+                    ) : null}
+                    {tab.id === "compatibility" &&
+                    (project.compatibility?.summary.incompatible ?? 0) > 0 ? (
+                      <span
+                        className="ml-0.5 h-1.5 w-1.5 rounded-full bg-danger"
+                        aria-label="Known incompatibility"
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+              <Link
+                href={`/projects/${project.id}/report`}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-accent/35 hover:text-ink"
+              >
+                <ExternalLink className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
+                Project report
+              </Link>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {storageError ? (
@@ -1222,264 +1887,75 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         />
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-8">
-          <div
-            role="tabpanel"
-            id={`workspace-panel-${activeTab}`}
-            aria-labelledby={`workspace-tab-${activeTab}`}
-            tabIndex={0}
-            className="space-y-5 focus-visible:outline-none"
-          >
-            {/* ------------------------------ Overview ------------------------------ */}
-            {activeTab === "overview" ? (
-              <Card>
-                <CardHeader>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CardTitle>Project overview</CardTitle>
-                      <AiProvenanceBadge />
-                    </div>
-                    <CardDescription>
-                      What you are building, what FORGE found, and the current constraint picture.
-                    </CardDescription>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {selectedAlternative ? (
-                    <div className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-accent/40 bg-accent/[0.06] p-3.5">
-                      <div className="min-w-0">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-accent">
-                          Active alternative design
-                        </p>
-                        <p className="mt-1 text-sm font-semibold text-ink">
-                          {selectedAlternative.alternativeName}
-                        </p>
-                        <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                          {selectedAlternative.reason}
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setActiveTab("alternatives")}
-                        className="shrink-0"
-                      >
-                        View alternatives
-                      </Button>
-                    </div>
-                  ) : null}
+      {isPrimaryTab ? (
+        <div
+          role="tabpanel"
+          id={`workspace-panel-${activeTab}`}
+          aria-labelledby={`workspace-tab-${activeTab}`}
+          tabIndex={0}
+          className="space-y-5 focus-visible:outline-none"
+        >
+          {activeTab === "overview" ? (
+            <OverviewPanel
+              roadmap={roadmap}
+              onAction={handleWorkflowAction}
+              onAttention={handleAttentionItem}
+              onOpenStage={(stageId) => openStageFocus(stageId, null)}
+              onOpenRoadmap={() => openPrimaryTab("roadmap")}
+              onOpenActivity={() => openPrimaryTab("activity")}
+              onOpenReport={() => openStageFocus("improve", "report")}
+            />
+          ) : null}
 
-                  <div className="rounded-md border border-accent/30 bg-accent/5 p-4">
-                    <div className="flex items-center gap-2">
-                      <Target className="h-4 w-4 text-accent" aria-hidden />
-                      <SectionLabel className="text-accent">Engineering objective</SectionLabel>
-                    </div>
-                    <p className="mt-2 text-[15px] font-medium leading-relaxed text-ink">
-                      {project.objective}
-                    </p>
-                  </div>
+          {activeTab === "roadmap" ? (
+            <RoadmapView
+              project={project}
+              roadmap={roadmap}
+              selectedStageId={selectedStageId ?? roadmap.currentStageId}
+              onSelectStage={(stageId) => openStageFocus(stageId, null)}
+              onOpenCurrentStage={() => openPrimaryTab("current-stage")}
+            />
+          ) : null}
 
-                  {project.feasibility ? (
-                    <div className="rounded-md border border-line bg-surface-subtle p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <OverallStatusBadge status={project.feasibility.overallAssessment.status} />
-                          <BudgetStatusBadge status={project.feasibility.budgetAssessment.status} />
-                          <ResourceStatusBadge
-                            status={project.feasibility.resourceAssessment.status}
-                          />
-                          <TimeStatusBadge status={project.feasibility.timeAssessment.status} />
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setActiveTab("feasibility")}
-                        >
-                          Open feasibility
-                        </Button>
-                      </div>
-                      <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                        {project.feasibility.overallAssessment.summary}
-                      </p>
-                      {project.feasibility.compatibilityAssessment &&
-                      project.feasibility.compatibilityAssessment.summary.total > 0 ? (
-                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-surface px-3 py-2">
-                          <p className="text-xs leading-relaxed text-ink-muted">
-                            <span className="font-medium text-ink">Component compatibility:</span>{" "}
-                            {project.feasibility.compatibilityAssessment.summaryText}
-                          </p>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setActiveTab("compatibility")}
-                          >
-                            Open compatibility
-                          </Button>
-                        </div>
-                      ) : null}
-                      {suggestAlternatives && !selectedAlternative ? (
-                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-warn/30 bg-warn-soft/50 px-3 py-2">
-                          <p className="text-xs leading-relaxed text-warn">
-                            Your plan has constraint conflicts. FORGE can propose realistic
-                            alternatives that keep your objective.
-                          </p>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setActiveTab("alternatives")}
-                          >
-                            View alternatives
-                          </Button>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
+          {activeTab === "current-stage" ? (
+            <StageWorkspace
+              key={stageWorkspaceKey}
+              project={project}
+              roadmap={roadmap}
+              stage={stageForWorkspace}
+              initialTool={stageToolFocus}
+              initialBuildSection={stageBuildSection}
+              initialTaskId={stageTaskId}
+              onAction={handleWorkflowAction}
+              onOpenStage={(stageId) => openStageFocus(stageId, null)}
+              onOpenCurrentStage={() => openPrimaryTab("current-stage")}
+              onMessagesChange={handleMessages}
+              renderTool={(tool, options) => renderStageTool(tool, options, stageForWorkspace.id)}
+            />
+          ) : null}
 
-                  <div>
-                    <SectionLabel>System overview</SectionLabel>
-                    <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-                      {blueprint.systemOverview}
-                    </p>
-                  </div>
+          {activeTab === "activity" ? (
+            <ActivityPanel
+              project={project}
+              roadmap={roadmap}
+              onOpenItem={handleActivityItem}
+            />
+          ) : null}
 
-                  {analysis ? (
-                    <div className="rounded-md border border-line bg-surface-subtle p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <SectionLabel>Engineering problem definition</SectionLabel>
-                          <p className="mt-1.5 text-sm leading-relaxed text-ink">
-                            {analysis.requirements.problemStatement}
-                          </p>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setActiveTab("requirements")}
-                          className="shrink-0"
-                        >
-                          Open requirements
-                        </Button>
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
-                        {analysis.disciplines.map((entry) => (
-                          <Badge key={entry.discipline} tone="neutral">
-                            {DISCIPLINE_INFO[entry.discipline].label}
-                          </Badge>
-                        ))}
-                        <Badge tone="outline">
-                          {analysis.challenges.length} technical challenges
-                        </Badge>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  <dl className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <MetaItem
-                      label="Budget"
-                      value={project.budget != null ? formatUsd(project.budget) : "Not provided"}
-                    />
-                    <MetaItem
-                      label="Time available"
-                      value={
-                        project.availableTime.totalHours != null
-                          ? formatHours(project.availableTime.totalHours)
-                          : "Not provided"
-                      }
-                    />
-                    <MetaItem
-                      label="Build estimate"
-                      value={
-                        blueprint.estimatedTotalHours != null
-                          ? formatHours(blueprint.estimatedTotalHours)
-                          : "Not estimated"
-                      }
-                    />
-                    <MetaItem
-                      label="Experience level"
-                      value={EXPERIENCE_LEVEL_INFO[project.experienceLevel].label}
-                    />
-                  </dl>
-
-                  {project.availableSoftware && project.availableSoftware.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
-                        Software available:
-                      </span>
-                      {project.availableSoftware.map((item) => (
-                        <Badge key={item} tone="neutral" className="normal-case tracking-normal">
-                          {item}
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : null}
-
-                  {blueprint.testingObjectives.length > 0 || blueprint.safetyNotes.length > 0 ? (
-                    <div className="grid gap-4 border-t border-line pt-4 md:grid-cols-2">
-                      {blueprint.testingObjectives.length > 0 ? (
-                        <div>
-                          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                            <ListChecks className="h-4 w-4 text-info" aria-hidden />
-                            Testing objectives
-                          </h3>
-                          <div className="mt-2">
-                            <BulletItems items={blueprint.testingObjectives} />
-                          </div>
-                        </div>
-                      ) : null}
-                      {blueprint.safetyNotes.length > 0 ? (
-                        <div>
-                          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                            <ShieldExclamationPoint className="h-4 w-4 text-warn" aria-hidden />
-                            Safety notes
-                          </h3>
-                          <div className="mt-2">
-                            <BulletItems items={blueprint.safetyNotes} />
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  <details className="rounded-md border border-line bg-surface-subtle px-3.5 py-3">
-                    <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">
-                      Original idea, assumptions, and unverified items
-                    </summary>
-                    <div className="mt-3 space-y-3">
-                      <div>
-                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
-                          Your original idea
-                        </p>
-                        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-muted">
-                          {project.originalIdea}
-                        </p>
-                      </div>
-                      {blueprint.assumptions.length > 0 ? (
-                        <div>
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
-                            Blueprint assumptions
-                          </p>
-                          <div className="mt-1">
-                            <BulletItems items={blueprint.assumptions} />
-                          </div>
-                        </div>
-                      ) : null}
-                      {blueprint.unverifiedItems.length > 0 ? (
-                        <div>
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
-                            Unverified items
-                          </p>
-                          <div className="mt-1">
-                            <BulletItems items={blueprint.unverifiedItems} />
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  </details>
-                </CardContent>
-              </Card>
-            ) : null}
-
+          {activeTab === "settings" ? (
+            <ProjectSettings key={project.id} project={project} onSave={handleSaveSettings} />
+          ) : null}
+        </div>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-12">
+          <div className="min-w-0 lg:col-span-8">
+            <div
+              role="tabpanel"
+              id={`workspace-panel-${activeTab}`}
+              aria-labelledby={`workspace-tab-${activeTab}`}
+              tabIndex={0}
+              className="space-y-5 focus-visible:outline-none"
+            >
             {/* ------------------------------ Build Plan ---------------------------- */}
             {activeTab === "build-plan" ? (
               buildBlueprint ? (
@@ -1950,8 +2426,8 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
               />
             ) : null}
 
-            {/* ------------------------------- Roadmap ------------------------------ */}
-            {activeTab === "roadmap" ? (
+            {/* ------------------------ Legacy Development Roadmap ----------------- */}
+            {activeTab === "development-roadmap" ? (
               <Card>
                 <CardHeader>
                   <div>
@@ -1983,16 +2459,16 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                 </div>
               </Card>
             ) : null}
+            </div>
           </div>
-        </div>
 
-        {/* Aside */}
+          {/* Aside */}
         <aside className="min-w-0 space-y-5 lg:col-span-4">
           {buildBlueprint ? (
             <NextStepsCard
               blueprint={buildBlueprint}
               onOpenTask={handleOpenTask}
-              onOpenBuildPlan={() => setActiveTab("build-plan")}
+              onOpenBuildPlan={() => openLegacyTool("build-plan")}
             />
           ) : (
             <Card className="border-accent/35">
@@ -2041,7 +2517,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() => setActiveTab("roadmap")}
+                      onClick={() => openPrimaryTab("roadmap")}
                     >
                       View stage
                     </Button>
@@ -2050,7 +2526,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() => setActiveTab("feasibility")}
+                      onClick={() => openLegacyTool("feasibility")}
                     >
                       Review results
                     </Button>
@@ -2061,7 +2537,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setActiveTab("alternatives")}
+                      onClick={() => openLegacyTool("alternatives")}
                       className="w-full"
                     >
                       View suggested alternatives
@@ -2114,8 +2590,9 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
               </p>
             </div>
           </Card>
-        </aside>
-      </div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

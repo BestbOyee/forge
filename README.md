@@ -523,6 +523,66 @@ integration, CAD, public sharing, marketplace features, or AI-generated claims o
 validation. Physical tests, images, and measurements are student-entered and stored locally in
 the browser.
 
+## Phase 7: Workflow Integration, Blueprint Simplification & Unified Project Experience
+
+Phase 7 makes the individual project the center of FORGE. It does not add a new engineering
+subsystem; it connects the existing Phase 1–6 features through one deterministic project workflow.
+
+### Unified project workspace and navigation
+
+- The global header now keeps four primary destinations: **Dashboard**, **My Projects**,
+  **Explore**, and **Engineering Assistant**. `/components`, `/simulations`, `/projects/new`, and
+  the report pages remain reachable from their pages and project context.
+- Each project opens in one workspace with a concise header (title, discipline, objective,
+  status, stage, overall progress, settings, report), a **Project Settings** shortcut, and five
+  project sections: **Overview**, **Roadmap**, **Current Stage**, **Activity**, and
+  **Project Settings**.
+- The old engineering tabs are preserved under the optional **Advanced tools** toggle. They use
+  the same components, handlers, and saved project record as the embedded stage tools.
+
+### Visual roadmap and next-action engine
+
+- `types/workflow.ts` and `lib/workflow/roadmap.ts` derive a deterministic seven-stage roadmap:
+  **Define → Design → Validate → Simulate → Build → Test → Improve**.
+- Each stage has a status (`completed`, `current`, `upcoming`, or `blocked`), progress percent,
+  objective, completion criteria with met/unmet state, remaining actions, relevant subsystems,
+  components, tools, materials, visual summary, and related tools. Stages are derived from
+  actual project records; nothing is stored as a second source of truth.
+- The next-action engine connects requirements, compatibility, feasibility, the build plan and
+  task dependencies, Build Workspace resources/tasks, simulation experiments, measurements,
+  physical tests, comparisons, issues, troubleshooting, and improvement proposals. It blocks
+  Design progression while compatibility checks are missing or conflicting and advances stages
+  only when their real criteria pass. Actions guide the current stage first and surface blockers,
+  with deterministic stage order and priority.
+- Stage-embedded tools render the existing components directly: Design embeds architecture,
+  components, compatibility, feasibility, and alternatives; Simulate embeds Simulation Lab;
+  Build embeds Build Plan, Build Workspace, and learning; Test embeds measurements, tests, and
+  comparisons; Improve embeds issues, troubleshooting, proposals, and the report.
+
+### Progressive disclosure and AI context
+
+- **Level 1**: overview and stage workspace show objective, next actions, requirements, status,
+  and completion criteria.
+- **Level 2**: expandable task details and stage-specific guidance/diagrams.
+- **Level 3**: `Advanced engineering details & tools` and global `Advanced tools` expose full
+  calculations, component management, simulation parameters, construction instructions, and
+  detailed records. Stage tools start collapsed unless a next action opens one.
+- The existing `AssistantPanel` is reused in the stage workspace with stage, next-action, blocker,
+  and recent project record context (`workflowFocus` and `workflow` in the engineering assistant
+  context). AI explains actions and evidence but never marks a stage complete or overrides
+  compatibility, feasibility, tests, or progress.
+
+### Phase 7 tests and persistence
+
+- `tests/workflow-roadmap.test.ts` covers the deterministic roadmap, next-action ordering,
+  dependencies, stage progression, compatibility/feasibility integration, measurements, failed
+  tests linking to Improve, assistant context/validation, and repository persistence.
+- `tests/project-workflow-ui.test.tsx` covers the unified header, five-section navigation,
+  Advanced tools, overview priorities, next-action execution, roadmap stage selection, embedded
+  Simulation Lab, progressive disclosure, activity navigation, settings validation/save/reload.
+- All workflow state is derived from the existing `EngineeringProject` record in browser
+  `localStorage`. No duplicate status store is introduced.
+
 ## Scripts
 
 | Command             | Purpose |
@@ -648,7 +708,9 @@ mocked Gemini simulation analysis (`tests/phase5-ai.test.ts`), and lab UI workfl
 measurement validation and trends, physical test iteration, comparisons, issues, adaptive
 approval, history, and report), mocked Gemini build-assistant validation/conflicts/errors and API
 route (`tests/build-assistant.test.ts`), and workspace/report UI workflows
-(`tests/build-workspace-ui.test.tsx`).
+(`tests/build-workspace-ui.test.tsx`). Phase 7 tests cover the unified roadmap/next-action engine
+(`tests/workflow-roadmap.test.ts`) and the unified project workspace, navigation, embedded tools,
+activity, settings, and assistant context UI (`tests/project-workflow-ui.test.tsx`).
 
 To verify the live integration end to end:
 

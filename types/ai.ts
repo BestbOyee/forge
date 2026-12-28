@@ -281,6 +281,83 @@ export interface AssistantProjectContext {
   compatibility?: AssistantCompatibilityContext | null;
   /* Phase 4 context: deterministic build plan summary for this project. */
   buildPlan?: AssistantBuildPlanContext | null;
+  /* Phase 7 context: recent workflow records used by the stage workspace. */
+  workflow?: AssistantWorkflowContext | null;
+  /* Phase 7 focus: the stage and next action the student is currently viewing. */
+  workflowFocus?: AssistantWorkflowFocus | null;
+}
+
+/** Recent build, test, and improvement records attached to assistant context. */
+export interface AssistantWorkflowContext {
+  activeTasks: {
+    id: string;
+    title: string;
+    status: string;
+    purpose: string;
+    missingInformation: string[];
+  }[];
+  recentMeasurements: {
+    name: string;
+    value: number;
+    unit: string;
+    valueKind: string;
+    mode: string;
+    conditions: string;
+    recordedAt: string;
+  }[];
+  recentTests: {
+    name: string;
+    objective: string;
+    status: string;
+    resultStatus: string | null;
+    actualResults: string | null;
+    conclusions: string | null;
+    nextSteps: string | null;
+  }[];
+  recentExperiments: {
+    name: string;
+    simulationName: string;
+    modelVersion: string;
+    outputs: { label: string; value: number | string | null; unit: string }[];
+    assumptions: string[];
+    limitations: string[];
+    createdAt: string;
+  }[];
+  openIssues: {
+    title: string;
+    description: string;
+    severity: string;
+    status: string;
+    evidence: string;
+  }[];
+  recentBuildLogs: {
+    workPerformed: string;
+    changesMade: string;
+    observations: string;
+    unexpectedProblems: string;
+    occurredAt: string;
+  }[];
+  recentRevisions: {
+    title: string;
+    summary: string;
+    kind: string;
+    createdAt: string;
+  }[];
+  openTroubleshooting: {
+    problem: string;
+    status: string;
+    subsystemName: string | null;
+  }[];
+}
+
+/** The stage, task, and blockers currently in view in the project workspace. */
+export interface AssistantWorkflowFocus {
+  stageId: string;
+  stageTitle: string;
+  stageObjective: string;
+  nextActionTitle: string | null;
+  nextActionDescription: string | null;
+  blockers: string[];
 }
 
 /** Compact deterministic build-plan context sent to the assistant. */

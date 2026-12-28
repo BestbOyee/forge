@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProjectWorkspace } from "@/components/projects/project-workspace";
+import { openAdvancedTool } from "./ui-helpers";
 import { ProjectReportView } from "@/components/build/project-report-view";
 import { getProjectRepository } from "@/lib/storage/project-repository";
 import { generateProjectBuildBlueprint } from "@/lib/blueprint/workflow";
@@ -69,7 +70,7 @@ describe("Phase 6 Build Workspace UI", () => {
       await screen.findByRole("heading", { level: 1, name: "Obstacle-aware distance sensing module" }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: /^Build Workspace/ }));
+    await openAdvancedTool(user, /^Build Workspace/);
     expect(await screen.findByRole("heading", { name: "Build Workspace" })).toBeInTheDocument();
     expect(screen.getAllByText("Recommended next action").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /Continue Building/ })).toBeInTheDocument();
@@ -100,7 +101,7 @@ describe("Phase 6 Build Workspace UI", () => {
     });
 
     // Record a measurement with unit-aware validation.
-    await user.click(screen.getByRole("tab", { name: /^Measurements/ }));
+    await openAdvancedTool(user, /^Measurements/);
     await user.type(screen.getByLabelText("Measurement name"), "Battery voltage");
     await user.type(screen.getByLabelText("Value"), "5.9");
     await user.click(screen.getByRole("button", { name: "Save measurement" }));
@@ -113,7 +114,7 @@ describe("Phase 6 Build Workspace UI", () => {
     expect(await screen.findByText(/Recorded Battery voltage/)).toBeInTheDocument();
 
     // Create a physical test.
-    await user.click(screen.getByRole("tab", { name: /^Experiments & Tests/ }));
+    await openAdvancedTool(user, /^Experiments & Tests/);
     await user.type(screen.getByLabelText("Test name"), "Motor speed check");
     await user.type(screen.getByLabelText("Test objective"), "Measure steady-state speed at 6 V.");
     await user.type(screen.getByLabelText("Test procedure"), "Connect the supply\nRun the motor\nMeasure shaft speed");
@@ -125,7 +126,7 @@ describe("Phase 6 Build Workspace UI", () => {
     expect((await savedProject()).buildWorkspace!.tests).toHaveLength(1);
 
     // Stages view lists project-derived stages and opens a task's instructions.
-    await user.click(screen.getByRole("tab", { name: /^Construction Stages/ }));
+    await openAdvancedTool(user, /^Construction Stages/);
     expect(screen.getByText("Construction stages")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Instructions/ }).length).toBeGreaterThan(0);
   });
@@ -164,8 +165,8 @@ describe("Phase 6 Build Workspace UI", () => {
     const user = userEvent.setup();
     render(<ProjectWorkspace projectId="proj-1" />);
     await screen.findByRole("heading", { level: 1, name: "Obstacle-aware distance sensing module" });
-    await user.click(screen.getByRole("tab", { name: /^Build Workspace/ }));
-    await user.click(screen.getByRole("tab", { name: /^Build Instructions/ }));
+    await openAdvancedTool(user, /^Build Workspace/);
+    await openAdvancedTool(user, /^Build Instructions/);
     await user.click(screen.getByRole("button", { name: "Explain this task" }));
     expect(
       await screen.findByText("Read the objective and constraints, then confirm the sensor distance threshold."),
@@ -197,8 +198,8 @@ describe("Phase 6 Build Workspace UI", () => {
     const user = userEvent.setup();
     render(<ProjectWorkspace projectId="proj-1" />);
     await screen.findByRole("heading", { level: 1, name: "Obstacle-aware distance sensing module" });
-    await user.click(screen.getByRole("tab", { name: /^Build Workspace/ }));
-    await user.click(screen.getByRole("tab", { name: /^Build Instructions/ }));
+    await openAdvancedTool(user, /^Build Workspace/);
+    await openAdvancedTool(user, /^Build Instructions/);
     await user.click(screen.getByRole("button", { name: "Explain this task" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/unexpected response/i);
   });

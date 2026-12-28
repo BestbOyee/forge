@@ -1,5 +1,6 @@
 import type {
   AssistantProjectContext,
+  AssistantWorkflowContext,
   IdeaInterpretation,
 } from "@/types/ai";
 import type { CatalogComponent } from "@/types/catalog";
@@ -39,6 +40,7 @@ import {
 import { evaluateFeasibility } from "@/lib/engineering/feasibility/evaluate";
 import { buildFeasibilityInputFromBlueprint } from "@/lib/engineering/feasibility/inputs";
 import { buildBuildPlanAssistantContext } from "@/lib/blueprint/assistant-context";
+import { ensureBuildWorkspace } from "@/lib/build/workspace";
 
 /* -------------------------------------------------------------------------- */
 /* Project creation and updates                                               */
@@ -875,6 +877,105 @@ export function getNextRecommendedAction(project: EngineeringProject): NextRecom
  * The feasibility inputs travel with it so the assistant route can run
  * deterministic what-if checks without database access.
  */
+function clip(value: string | null | undefined, max: number): string {
+  return (value ?? "").slice(0, max);
+}
+
+/** Recent Phase 5/6 records used by the stage workspace chat. */
+export function buildAssistantWorkflowContext(project: EngineeringProject): AssistantWorkflowContext {
+  const workspace = ensureBuildWorkspace(project);
+  const tasks = [...(project.buildBlueprint?.tasks ?? [])]
+    .filter((task) => task.status !== "completed")
+    .slice(0, 20);
+  const descending = <T,>(items: T[], getDate: (item: T) => string | null | undefined): T[] =>
+    [...items].sort((a, b) => Date.parse(getDate(b) ?? "") - Date.parse(getDate(a) ?? ""));
+
+  return {
+    activeTasks: tasks.map((task) => ({
+      id: clip(task.id, 140),
+      title: clip(task.title, 200),
+      status: clip(task.status, 30),
+      purpose: clip(task.purpose, 500),
+      missingInformation: (task.missingInformation ?? []).slice(0, 8).map((item) => clip(item, 300)),
+    })),
+    recentMeasurements: descending(workspace.measurements, (item) => item.timestamp)
+      .slice(0, 8)
+      .map((item) => ({
+        name: clip(item.name, 200),
+        value: item.value,
+        unit: clip(item.unit, 40),
+        valueKind: clip(item.valueKind, 40),
+        mode: clip(item.mode, 40),
+        conditions: clip(item.conditions, 500),
+        recordedAt: clip(item.timestamp, 40),
+      })),
+    recentTests: descending(workspace.tests, (item) => item.updatedAt)
+      .slice(0, 8)
+      .map((item) => ({
+        name: clip(item.name, 200),
+        objective: clip(item.objective, 600),
+        status: clip(item.status, 30),
+        resultStatus: item.result ? clip(item.result.status, 30) : null,
+        actualResults: item.result ? clip(item.result.actualResults, 900) : null,
+        conclusions: item.result ? clip(item.result.conclusions, 900) : null,
+        nextSteps: item.result ? clip(item.result.nextSteps, 900) : null,
+      })),
+    recentExperiments: descending(project.experiments ?? [], (item) => item.updatedAt)
+      .slice(0, 5)
+      .map((item) => ({
+        name: clip(item.name, 200),
+        simulationName: clip(item.simulationName, 160),
+        modelVersion: clip(item.modelVersion, 60),
+        outputs: (item.result?.outputs ?? []).slice(0, 12).map((output) => ({
+          label: clip(output.label, 160),
+          value:
+            typeof output.value === "string" ? clip(output.value, 200) : output.value,
+          unit: clip(output.unit, 40),
+        })),
+        assumptions: (item.assumptions ?? []).slice(0, 8).map((entry) => clip(entry, 300)),
+        limitations: (item.limitations ?? []).slice(0, 8).map((entry) => clip(entry, 300)),
+        createdAt: clip(item.createdAt, 40),
+      })),
+    openIssues: descending(
+      workspace.issues.filter((issue) => issue.status === "open" || issue.status === "investigating"),
+      (item) => item.updatedAt,
+    )
+      .slice(0, 8)
+      .map((item) => ({
+        title: clip(item.title, 200),
+        description: clip(item.description, 900),
+        severity: clip(item.severity, 30),
+        status: clip(item.status, 30),
+        evidence: clip(item.evidence, 900),
+      })),
+    recentBuildLogs: descending(workspace.buildLog, (item) => item.occurredAt)
+      .slice(0, 5)
+      .map((item) => ({
+        workPerformed: clip(item.workPerformed, 900),
+        changesMade: clip(item.changesMade, 900),
+        observations: clip(item.observations, 900),
+        unexpectedProblems: clip(item.unexpectedProblems, 900),
+        occurredAt: clip(item.occurredAt, 40),
+      })),
+    recentRevisions: descending(workspace.revisions, (item) => item.createdAt)
+      .slice(0, 5)
+      .map((item) => ({
+        title: clip(item.title, 200),
+        summary: clip(item.summary, 900),
+        kind: clip(item.kind, 40),
+        createdAt: clip(item.createdAt, 40),
+      })),
+    openTroubleshooting: (project.troubleshootingHistory ?? [])
+      .filter((record) => record.status === "open")
+      .slice(0, 5)
+      .map((record) => ({
+        problem: clip(record.problem, 600),
+        status: clip(record.status, 30),
+        subsystemName: record.subsystemName ? clip(record.subsystemName, 120) : null,
+      })),
+  };
+}
+
 export function buildAssistantContext(project: EngineeringProject): AssistantProjectContext {
   const blueprint = project.blueprint;
   const componentNames = new Map(
@@ -1033,6 +1134,7 @@ export function buildAssistantContext(project: EngineeringProject): AssistantPro
       : null,
     compatibility,
     buildPlan: buildBuildPlanAssistantContext(project),
+    workflow: buildAssistantWorkflowContext(project),
   };
 }
 

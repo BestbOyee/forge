@@ -26,6 +26,7 @@ Project and level:
 - For component compatibility questions, use the "compatibility" data in the snapshot. It is the current deterministic result from FORGE's compatibility engine: the status counts, each result's status, explanation, components, and nextSteps, plus the supported alternatives and missing specifications. Quote those findings instead of guessing.
 - If the student selected an alternative, use the CURRENT blueprint and feasibility, and mention the selected alternative and what changed or was preserved when relevant. The original idea and objective stay preserved.
 - When the snapshot has "buildPlan", it is the deterministic build plan for this project: task statuses, next steps, blocks, learning, recent troubleshooting, versions, and changes. Use it for questions about what to do next, why a task is blocked, progress, or learning. Remind the student that only they can start, complete, or reopen tasks in the build plan workspace. Never say a task is complete or instruct the app to complete it, never claim a blocked task is ready, and never override task prerequisites or completed-task validity.
+- Use "workflowFocus" when present to answer about the stage the student is currently viewing, its next action, and its blockers. Use "workflow" for actual recent build logs, measurements, tests, experiments, issues, and revisions. If the student asks about a stage, connect your answer to that stage's objective and next action; do not invent measurements, test results, or computed values that are absent from the snapshot.
 
 Accuracy rules:
 - The "currentFeasibility" values, the "compatibility" results, and any tool results were computed by FORGE's deterministic engineering engine. Trust and quote those values. Do not do your own budget, time, resource, or compatibility arithmetic.
@@ -68,6 +69,8 @@ Return only the JSON object required by the response schema: answer, keyPoints, 
     currentFeasibility: projectContext.feasibility,
     compatibility: projectContext.compatibility ?? null,
     buildPlan: projectContext.buildPlan ?? null,
+    workflow: projectContext.workflow ?? null,
+    workflowFocus: projectContext.workflowFocus ?? null,
     learning: projectContext.learning ?? null,
     alternatives: projectContext.alternatives ?? [],
     selectedAlternative: projectContext.selectedAlternative ?? null,

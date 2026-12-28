@@ -5,6 +5,7 @@ import { ComponentExplorer } from "@/components/catalog/component-explorer";
 import { ComponentDetail } from "@/components/catalog/component-detail";
 import { ComponentComparison } from "@/components/catalog/component-comparison";
 import { ProjectWorkspace } from "@/components/projects/project-workspace";
+import { openAdvancedTool } from "./ui-helpers";
 import { CATALOG_COMPONENTS } from "@/lib/catalog/data";
 import { createProjectComponentFromCatalog } from "@/lib/catalog/project-link";
 import {
@@ -273,9 +274,9 @@ describe("Workspace compatibility workflow", () => {
     render(<ProjectWorkspace projectId="ui-phase3-project" />);
 
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
-    expect(screen.getByRole("tab", { name: /^Compatibility/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Advanced tools/i })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: /^Compatibility/ }));
+    await openAdvancedTool(user, /^Compatibility/);
     expect(screen.getByText("Component compatibility")).toBeInTheDocument();
     expect(screen.getByText("Compatibility summary")).toBeInTheDocument();
     expect(screen.getAllByText("Power supply for Arduino Uno Rev3").length).toBeGreaterThan(0);
@@ -300,7 +301,7 @@ describe("Workspace compatibility workflow", () => {
     expect(saved?.componentHistory?.[0].kind).toBe("apply-alternative");
 
     // The components tab shows history and restores the earlier configuration.
-    await user.click(screen.getByRole("tab", { name: /^Components/ }));
+    await openAdvancedTool(user, /^Components/);
     expect(screen.getByText("Component change history (1)")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Restore this configuration/i }));
     await waitFor(async () => {
@@ -319,7 +320,7 @@ describe("Workspace compatibility workflow", () => {
     const user = userEvent.setup();
     render(<ProjectWorkspace projectId="ui-phase3-project" />);
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
-    await user.click(screen.getByRole("tab", { name: /^Components/ }));
+    await openAdvancedTool(user, /^Components/);
 
     await user.click(screen.getByRole("button", { name: /^Remove Lithium-ion polymer battery/i }));
     expect(screen.getByText(/Other parts depend on it/i)).toBeInTheDocument();
@@ -345,7 +346,7 @@ describe("Workspace compatibility workflow", () => {
     const user = userEvent.setup();
     render(<ProjectWorkspace projectId="ui-phase3-project" />);
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
-    await user.click(screen.getByRole("tab", { name: /^System Architecture/ }));
+    await openAdvancedTool(user, /^System Architecture/);
     expect(screen.getByRole("img", { name: /Component relationship map/i })).toBeInTheDocument();
     expect(screen.getByText("Component relationship map")).toBeInTheDocument();
     expect(screen.getAllByText(/Cross-subsystem|Power supply for|Battery/i).length).toBeGreaterThan(0);

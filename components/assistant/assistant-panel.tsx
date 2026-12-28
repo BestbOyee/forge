@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Bot, LoaderCircle, Send } from "lucide-react";
-import type { AssistantMessage, AssistantResponse } from "@/types/ai";
+import type { AssistantMessage, AssistantResponse, AssistantWorkflowFocus } from "@/types/ai";
 import type { EngineeringProject } from "@/types/project";
 import { buildAssistantContext } from "@/lib/projects/workflow";
 import { postJson } from "@/lib/utils/client-api";
@@ -17,6 +17,8 @@ export interface AssistantPanelProps {
   messages: AssistantMessage[];
   onMessagesChange: (messages: AssistantMessage[]) => void | Promise<void>;
   suggestions?: string[];
+  /** Stage, next action, and blockers currently in view; sent with the real project context. */
+  workflowFocus?: AssistantWorkflowFocus | null;
   className?: string;
 }
 
@@ -36,6 +38,7 @@ export function AssistantPanel({
   messages,
   onMessagesChange,
   suggestions = [],
+  workflowFocus = null,
   className,
 }: AssistantPanelProps) {
   const [input, setInput] = useState("");
@@ -68,7 +71,10 @@ export function AssistantPanel({
       const data = await postJson<{ reply: AssistantResponse }>("/api/ai/engineering-assistant", {
         message: content,
         history,
-        projectContext: buildAssistantContext(project),
+        projectContext: {
+          ...buildAssistantContext(project),
+          ...(workflowFocus ? { workflowFocus } : {}),
+        },
       });
 
       const assistantMessage: AssistantMessage = {

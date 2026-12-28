@@ -4,12 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Compass,
-  Cpu,
-  FlaskConical,
   FolderKanban,
   LayoutDashboard,
   MessageSquare,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils/format";
@@ -31,13 +28,6 @@ const NAV_ITEMS: NavItem[] = [
     isActive: (pathname) => pathname === "/dashboard",
   },
   {
-    href: "/projects/new",
-    label: "Idea Studio",
-    shortLabel: "Idea Studio",
-    icon: Sparkles,
-    isActive: (pathname) => pathname === "/projects/new",
-  },
-  {
     href: "/projects",
     label: "My Projects",
     shortLabel: "Projects",
@@ -52,20 +42,6 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: "Explore",
     icon: Compass,
     isActive: (pathname) => pathname.startsWith("/explore"),
-  },
-  {
-    href: "/simulations",
-    label: "Simulation Lab",
-    shortLabel: "Sim Lab",
-    icon: FlaskConical,
-    isActive: (pathname) => pathname.startsWith("/simulations"),
-  },
-  {
-    href: "/components",
-    label: "Components",
-    shortLabel: "Parts",
-    icon: Cpu,
-    isActive: (pathname) => pathname.startsWith("/components"),
   },
   {
     href: "/assistant",

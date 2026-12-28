@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProjectWorkspace } from "@/components/projects/project-workspace";
+import { openAdvancedTool } from "./ui-helpers";
 import { getProjectRepository } from "@/lib/storage/project-repository";
 import { normalizeBlueprintDraft } from "@/lib/engineering/components/normalize";
 import { normalizeAlternativesDraft } from "@/lib/engineering/alternatives/normalize";
@@ -40,11 +41,28 @@ describe("ProjectWorkspace", () => {
       await screen.findByRole("heading", { level: 1, name: validInterpretation.title }),
     ).toBeInTheDocument();
 
-    // Workspace sections are tabs; only the active section is shown.
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(14);
+    // Phase 7: five consolidated project sections are the primary navigation.
+    expect(screen.getAllByRole("tab")).toHaveLength(5);
+    for (const label of [/^Overview/, /^Roadmap/, /^Current Stage/, /^Activity/, /^Project Settings/]) {
+      expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
+    }
+    expect(screen.getByRole("tab", { name: /^Overview/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByText("Continue your project")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Engineering roadmap" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Attention required" })).toBeInTheDocument();
+    expect(screen.getAllByText("Recent activity").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Feasibility report")).not.toBeInTheDocument();
+
+    // Detailed engineering tools remain available through Advanced tools.
+    const advancedToggle = screen.getByRole("button", { name: /Advanced tools/i });
+    expect(advancedToggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(advancedToggle);
+    expect(advancedToggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getAllByRole("tab")).toHaveLength(18);
     for (const label of [
-      /^Overview/,
       /^Build Plan/,
       /^Build Workspace/,
       /^Learning/,
@@ -61,16 +79,9 @@ describe("ProjectWorkspace", () => {
     ]) {
       expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
     }
-    expect(screen.getByRole("tab", { name: /^Overview/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByText("Project overview")).toBeInTheDocument();
-    expect(screen.queryByText("Feasibility report")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Start stage/i })).toBeInTheDocument();
 
     // Engineering requirements tab shows the stored analysis.
-    await user.click(screen.getByRole("tab", { name: /Engineering Requirements/i }));
+    await openAdvancedTool(user, /Engineering Requirements/i);
     expect(
       screen.getByRole("heading", { name: "Engineering disciplines involved" }),
     ).toBeInTheDocument();
@@ -82,7 +93,7 @@ describe("ProjectWorkspace", () => {
     ).toBeInTheDocument();
 
     // System architecture tab shows the interactive map with real dependencies.
-    await user.click(screen.getByRole("tab", { name: /System Architecture/i }));
+    await openAdvancedTool(user, /System Architecture/i);
     expect(
       screen.getByRole("img", { name: `System architecture diagram for ${validInterpretation.title}` }),
     ).toBeInTheDocument();
@@ -92,25 +103,25 @@ describe("ProjectWorkspace", () => {
     ).toBeGreaterThan(0);
 
     // Subsystems tab shows the detailed subsystem cards.
-    await user.click(screen.getByRole("tab", { name: /Subsystems/i }));
+    await openAdvancedTool(user, /Subsystems/i);
     expect(screen.getByRole("listitem", { name: "Feedback subsystem" })).toBeInTheDocument();
     expect(screen.getAllByText("Required functions").length).toBeGreaterThan(0);
 
     // Components tab shows the component list.
-    await user.click(screen.getByRole("tab", { name: /Components/i }));
+    await openAdvancedTool(user, /Components/i);
     expect(screen.getByText("Preliminary component list")).toBeInTheDocument();
     expect(screen.getAllByText("Ultrasonic distance sensor").length).toBeGreaterThan(0);
     expect(screen.getByText("Known estimated total")).toBeInTheDocument();
 
     // Feasibility tab shows the deterministic report.
-    await user.click(screen.getByRole("tab", { name: /Feasibility/i }));
+    await openAdvancedTool(user, /Feasibility/i);
     expect(screen.getByText("Feasibility report")).toBeInTheDocument();
     expect(screen.getAllByText("Budget").length).toBeGreaterThan(0);
     expect(screen.getByText("Skills and learning path")).toBeInTheDocument();
     expect(screen.getByText("Missing resources: what blocks progress")).toBeInTheDocument();
 
     // Development Roadmap tab shows stages and saves progress.
-    await user.click(screen.getByRole("tab", { name: /Development Roadmap/i }));
+    await openAdvancedTool(user, /Development Roadmap/i);
     expect(screen.getByText("Development roadmap")).toBeInTheDocument();
     expect(screen.getAllByText("0 of 2 stages complete").length).toBeGreaterThan(0);
 
@@ -159,7 +170,7 @@ describe("ProjectWorkspace", () => {
     render(<ProjectWorkspace projectId="proj-1" />);
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
 
-    await user.click(screen.getByRole("tab", { name: /Engineering Requirements/i }));
+    await openAdvancedTool(user, /Engineering Requirements/i);
     expect(screen.getByText(/No engineering analysis is stored for this project yet/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Analyze idea/i }));
 
@@ -219,7 +230,7 @@ describe("ProjectWorkspace", () => {
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
 
     // The fixture conflicts with constraints, so alternatives are suggested.
-    await user.click(screen.getByRole("tab", { name: /Alternatives/i }));
+    await openAdvancedTool(user, /Alternatives/i);
     expect(
       screen.getByText("Your current plan conflicts with your constraints"),
     ).toBeInTheDocument();
@@ -282,7 +293,7 @@ describe("ProjectWorkspace", () => {
     expect(screen.getByText("Cheaper and easier to wire.")).toBeInTheDocument();
 
     // Architecture tab reflects the alternative and lets the student inspect nodes.
-    await user.click(screen.getByRole("tab", { name: /System Architecture/i }));
+    await openAdvancedTool(user, /System Architecture/i);
     expect(
       screen.getByRole("button", { name: /Alert subsystem, expanded/i }),
     ).toBeInTheDocument();
@@ -297,12 +308,12 @@ describe("ProjectWorkspace", () => {
     ).toBeInTheDocument();
 
     // Components tab reflects the alternative and its recalculated known total.
-    await user.click(screen.getByRole("tab", { name: /Components/i }));
+    await openAdvancedTool(user, /Components/i);
     expect(screen.getAllByText("Piezo buzzer").length).toBeGreaterThan(0);
     expect(screen.getAllByText("$21").length).toBeGreaterThan(0);
 
     // Restore the preserved original design.
-    await user.click(screen.getByRole("tab", { name: /Alternatives/i }));
+    await openAdvancedTool(user, /Alternatives/i);
     await user.click(screen.getByRole("button", { name: /Restore original design/i }));
     await waitFor(async () => {
       saved = await getProjectRepository().get("proj-1");

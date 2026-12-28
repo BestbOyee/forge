@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProjectWorkspace } from "@/components/projects/project-workspace";
+import { openAdvancedTool } from "./ui-helpers";
 import { getProjectRepository } from "@/lib/storage/project-repository";
 import { normalizeAlternativesDraft } from "@/lib/engineering/alternatives/normalize";
 import {
@@ -47,7 +48,7 @@ describe("Phase 4 build plan UI", () => {
     ).toBeInTheDocument();
 
     // Build Plan starts with a deterministic generation action.
-    await user.click(screen.getByRole("tab", { name: /^Build Plan/ }));
+    await openAdvancedTool(user, /^Build Plan/);
     expect(screen.getByText("No adaptive build plan yet")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Generate build plan" }));
 
@@ -192,7 +193,7 @@ describe("Phase 4 build plan UI", () => {
     expect(reopened.taskHistory!.some((entry) => entry.type === "reopened")).toBe(true);
 
     // Learning tab links back to related tasks.
-    await user.click(screen.getByRole("tab", { name: /^Learning/ }));
+    await openAdvancedTool(user, /^Learning/);
     expect(await screen.findByRole("heading", { name: "Learning pathway" })).toBeInTheDocument();
     const learningTaskButtons = await screen.findAllByRole("button", {
       name: /Open task from learning:/,
@@ -214,7 +215,7 @@ describe("Phase 4 build plan UI", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Obstacle-aware distance sensing module" }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /^Build Plan/ }));
+    await openAdvancedTool(user, /^Build Plan/);
     expect(await screen.findByRole("heading", { name: "Adaptive build plan" })).toBeInTheDocument();
     expect(screen.getAllByText(/Revision 1/).length).toBeGreaterThan(0);
     const persisted = await savedProject();
@@ -260,7 +261,7 @@ describe("Phase 4 build plan UI", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Obstacle-aware distance sensing module" }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /^Build Plan/ }));
+    await openAdvancedTool(user, /^Build Plan/);
     expect(await screen.findByRole("heading", { name: "Adaptive build plan" })).toBeInTheDocument();
     expect(screen.getByText(/1 of \d+ tasks completed/)).toBeInTheDocument();
 
@@ -324,7 +325,7 @@ describe("Phase 4 build plan UI", () => {
     expect(screen.getByLabelText("Project budget (USD)")).toHaveValue(5);
 
     // Component removal is gated by the same approval report.
-    await user.click(screen.getByRole("tab", { name: /^Components/ }));
+    await openAdvancedTool(user, /^Components/);
     expect(await screen.findByText("Preliminary component list")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove Jumper wires" }));
     const removeAnyway = screen.queryByRole("button", { name: "Remove anyway" });
@@ -352,7 +353,7 @@ describe("Phase 4 build plan UI", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Obstacle-aware distance sensing module" }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /^Build Plan/ }));
+    await openAdvancedTool(user, /^Build Plan/);
     expect(await screen.findByRole("heading", { name: "Adaptive build plan" })).toBeInTheDocument();
     expect(screen.getAllByText("Revision 2").length).toBeGreaterThan(0);
     expect(screen.getByLabelText("Project budget (USD)")).toHaveValue(5);
@@ -396,7 +397,7 @@ describe("Phase 4 build plan UI", () => {
       await screen.findByRole("heading", { level: 1, name: "Obstacle-aware distance sensing module" }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: /^Troubleshooting/ }));
+    await openAdvancedTool(user, /^Troubleshooting/);
     await user.type(
       screen.getByLabelText("Describe the problem"),
       "The distance sensor gives wrong readings",
