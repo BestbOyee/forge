@@ -10,6 +10,7 @@ import {
   CircleCheck,
   Cpu,
   ExternalLink,
+  FlaskConical,
   FolderKanban,
   Gauge,
   GitBranch,
@@ -127,6 +128,7 @@ import { LearningPathwayPanel } from "@/components/blueprint/learning-pathway-pa
 import { NextStepsCard } from "@/components/blueprint/next-steps-card";
 import { TroubleshootingPanel } from "@/components/blueprint/troubleshooting-panel";
 import { WorkspaceSkeleton } from "@/components/projects/workspace-skeleton";
+import { SimulationLab } from "@/components/simulation/simulation-lab";
 
 type TabId =
   | "overview"
@@ -140,7 +142,8 @@ type TabId =
   | "feasibility"
   | "alternatives"
   | "troubleshooting"
-  | "roadmap";
+  | "roadmap"
+  | "simulation";
 
 const TABS: {
   id: TabId;
@@ -158,6 +161,7 @@ const TABS: {
   { id: "feasibility", label: "Feasibility", icon: Gauge },
   { id: "alternatives", label: "Alternatives", icon: GitBranch },
   { id: "troubleshooting", label: "Troubleshooting", icon: LifeBuoy },
+  { id: "simulation", label: "Simulation Lab", icon: FlaskConical },
   { id: "roadmap", label: "Development Roadmap", icon: Route },
 ];
 
@@ -211,6 +215,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [alternativesError, setAlternativesError] = useState<string | null>(null);
   const [busyStageId, setBusyStageId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [blueprintPhase, setBlueprintPhase] = useState<"analysis" | "blueprint" | null>(null);
   const [rechecking, setRechecking] = useState(false);
   const [rerunningCompatibility, setRerunningCompatibility] = useState(false);
   const [componentBusyKey, setComponentBusyKey] = useState<string | null>(null);
@@ -396,6 +401,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     try {
       let analysis: EngineeringAnalysis | null = project.engineeringAnalysis ?? null;
       if (!analysis) {
+        setBlueprintPhase("analysis");
         const analyzed = await postJson<{ analysis: EngineeringAnalysis }>("/api/ai/analyze-idea", {
           interpretation,
           constraints,
@@ -403,6 +409,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         });
         analysis = analyzed.analysis;
       }
+      setBlueprintPhase("blueprint");
       const data = await postJson<{ blueprint: EngineeringBlueprint }>(
         "/api/ai/generate-blueprint",
         {
@@ -425,6 +432,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
       );
     } finally {
       setGenerating(false);
+      setBlueprintPhase(null);
     }
   }
 
@@ -1013,8 +1021,9 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                 </div>
                 {generating ? (
                   <p className="text-xs text-ink-muted" role="status">
-                    The AI is analyzing the engineering problem and drafting the blueprint. This
-                    can take up to a minute.
+                    {blueprintPhase === "analysis"
+                      ? "Step 1 of 2: the AI is defining the engineering problem. This can take about a minute."
+                      : "Step 2 of 2: the AI is drafting the blueprint. FORGE then runs the compatibility and feasibility checks."}
                   </p>
                 ) : null}
               </>
@@ -1907,6 +1916,17 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                 onSuggestWithAi={(recordId) => void handleSuggestTroubleshooting(recordId)}
                 onResolve={(recordId, notes) => void handleResolveTroubleshooting(recordId, notes)}
                 onOpenTask={handleOpenTask}
+              />
+            ) : null}
+
+            {/* ----------------------------- Simulation Lab ------------------------- */}
+            {activeTab === "simulation" ? (
+              <SimulationLab
+                projects={[project]}
+                lockedProject
+                onSaveProject={(next) => {
+                  void persist(next);
+                }}
               />
             ) : null}
 

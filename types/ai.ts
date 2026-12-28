@@ -533,6 +533,97 @@ export interface AssistantCompatibilityContext {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Phase 5: simulation interpretation (never alters calculated values)        */
+/* -------------------------------------------------------------------------- */
+
+export interface SimulationAnalysisParameterDefinition {
+  id: string;
+  label: string;
+  unit: string;
+  min: number | null;
+  max: number | null;
+  description: string;
+  /** Allowed values for select parameters; null for numeric parameters. */
+  options?: string[] | null;
+}
+
+export interface SimulationAnalysisContext {
+  question: string | null;
+  projectTitle: string | null;
+  experienceLevel: ExperienceLevel;
+  availability: "illustrative-values" | "project-values";
+  simulation: {
+    id: string;
+    name: string;
+    modelVersion: string;
+    modelKind: string;
+    modelLabel: string;
+    summary: string;
+    purpose: string;
+    equations: { title: string; expression: string }[];
+    assumptions: string[];
+    limitations: string[];
+    parameters: SimulationAnalysisParameterDefinition[];
+    outputs: { id: string; label: string; unit: string; description: string }[];
+  };
+  inputs: {
+    id: string;
+    label: string;
+    value: number | string;
+    unit: string;
+    source: string;
+    sourceNote: string | null;
+  }[];
+  outputs: {
+    id: string;
+    label: string;
+    value: number | null;
+    unit: string;
+    note: string | null;
+  }[];
+  warnings: string[];
+  events: { time: number; label: string; detail: string }[];
+  seriesSummaries: {
+    label: string;
+    xLabel: string;
+    xUnit: string;
+    yLabel: string;
+    yUnit: string;
+    pointCount: number;
+    first: { x: number; y: number } | null;
+    last: { x: number; y: number } | null;
+    minY: number | null;
+    maxY: number | null;
+  }[];
+  comparison: {
+    experimentNames: string[];
+    changedParameters: { label: string; values: string[] }[];
+    changedOutputs: { label: string; values: string[] }[];
+    multipleVariablesChanged: boolean;
+  } | null;
+}
+
+export interface SimulationAnalysisResponse {
+  source: "ai-interpretation";
+  summary: string;
+  explanation: string;
+  parameterInsights: { parameter: string; explanation: string }[];
+  hypothesisSuggestion: string | null;
+  followUpExperiments: {
+    title: string;
+    reason: string;
+    suggestedChanges: { parameter: string; value: number | string; unit: string }[];
+  }[];
+  designConsiderations: {
+    title: string;
+    explanation: string;
+    tradeoffs: string[];
+    subsystems: string[];
+  }[];
+  safetyNotes: string[];
+}
+
+/* -------------------------------------------------------------------------- */
 /* API request / response contracts                                           */
 /* -------------------------------------------------------------------------- */
 

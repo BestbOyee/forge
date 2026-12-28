@@ -134,6 +134,7 @@ export function NewProjectWizard() {
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [draftSaved, setDraftSaved] = useState(false);
   const [pending, setPending] = useState<"interpret" | "blueprint" | null>(null);
+  const [blueprintPhase, setBlueprintPhase] = useState<"analysis" | "blueprint" | null>(null);
 
   // Clarifying questions state
   const [clarification, setClarification] = useState<ClarifyingQuestionsResult | null>(null);
@@ -589,6 +590,7 @@ export function NewProjectWizard() {
     setErrors({});
     setApiError(null);
     setPending("blueprint");
+    setBlueprintPhase("analysis");
 
     try {
       const analyzed = await postJson<{ analysis: EngineeringAnalysis }>("/api/ai/analyze-idea", {
@@ -596,6 +598,7 @@ export function NewProjectWizard() {
         constraints,
         clarifications,
       });
+      setBlueprintPhase("blueprint");
       const data = await postJson<{ blueprint: EngineeringBlueprint }>(
         "/api/ai/generate-blueprint",
         {
@@ -620,7 +623,6 @@ export function NewProjectWizard() {
             ? caught.message
             : "The blueprint was generated, but FORGE could not save it. Turn on browser storage and try again.",
         );
-        setPending(null);
       }
     } catch (caught) {
       setApiError(
@@ -628,7 +630,10 @@ export function NewProjectWizard() {
           ? caught.message
           : "FORGE could not generate the blueprint. Please try again.",
       );
+    } finally {
+      // Always clear the loading state: the student must never be left on a spinner.
       setPending(null);
+      setBlueprintPhase(null);
     }
   }
 
@@ -1648,8 +1653,9 @@ export function NewProjectWizard() {
                       role="status"
                     >
                       <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                      Defining the engineering problem and challenges, then building subsystems,
-                      components, and stages. FORGE then runs the deterministic feasibility check.
+                      {blueprintPhase === "analysis"
+                        ? "Step 1 of 2: defining the engineering problem and challenges. This can take about a minute."
+                        : "Step 2 of 2: building subsystems, components, and stages. FORGE then runs the deterministic feasibility check."}
                     </p>
                   ) : (
                     <p className="text-right text-xs leading-relaxed text-ink-faint">

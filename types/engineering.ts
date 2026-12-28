@@ -410,6 +410,28 @@ export interface UnresolvedRequirement {
   description: string;
 }
 
+export type BatteryRuntimeStatus = "within-estimate" | "short-runtime" | "unknown";
+
+/**
+ * Deterministic battery-runtime estimate derived from linked catalog components.
+ * Phase 5 informational estimate; it never replaces the overall feasibility status.
+ */
+export interface BatteryFeasibilityAssessment {
+  status: BatteryRuntimeStatus;
+  batteryName: string | null;
+  capacityMah: number | null;
+  nominalVoltage: number | null;
+  averageCurrentMa: number | null;
+  estimatedRuntimeHours: number | null;
+  usableCapacityFraction: number;
+  regulatorEfficiency: number;
+  knownLoadComponents: string[];
+  unknownCurrentComponents: string[];
+  summary: string;
+  assumptions: string[];
+  unknowns: string[];
+}
+
 export interface FeasibilityReport {
   source: "forge-deterministic-engine";
   generatedAt: string;
@@ -425,6 +447,8 @@ export interface FeasibilityReport {
   timeAnalysis?: TimeAnalysis;
   /** Phase 3: deterministic component compatibility summary (when run). */
   compatibilityAssessment?: CompatibilityAssessment;
+  /** Phase 5: rough battery runtime estimate from linked catalog data. */
+  batteryAssessment?: BatteryFeasibilityAssessment;
   identifiedRisks: string[];
   recommendations: string[];
   unresolvedQuestions: string[];

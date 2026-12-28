@@ -9,6 +9,8 @@ import type {
   ClarificationAnswer,
   ClarifyingQuestionsResult,
   IdeaInterpretation,
+  SimulationAnalysisContext,
+  SimulationAnalysisResponse,
   TroubleshootingAiContext,
   TroubleshootingDeterministicSummary,
   TroubleshootingSuggestionResponse,
@@ -44,6 +46,11 @@ import { buildAlternativesPrompt } from "@/lib/ai/prompts/alternatives";
 import { buildAssistantPrompt } from "@/lib/ai/prompts/engineering-assistant";
 import { buildBlueprintGuidancePrompt } from "@/lib/ai/prompts/blueprint-guidance";
 import { buildTroubleshootingPrompt } from "@/lib/ai/prompts/troubleshooting";
+import { buildSimulationAnalysisPrompt } from "@/lib/ai/prompts/simulation-analysis";
+import {
+  simulationAnalysisSchema,
+  type SimulationAnalysisSchemaOutput,
+} from "@/lib/ai/schemas/simulation-analysis-schema";
 import {
   AI_STEP_FALLBACK_NOTE,
   isUnsafeDiagnosticStep,
@@ -663,4 +670,200 @@ export async function suggestTroubleshooting(
     maxOutputTokens: 4096,
   });
   return normalizeTroubleshootingSuggestions(raw, input);
+}
+
+/* -------------------------------------------------------------------------- */
+/* I. Phase 5: simulation result explanation (never alters calculated data)   */
+/* -------------------------------------------------------------------------- */
+
+export interface SimulationAnalysisOperationInput {
+  context: SimulationAnalysisContext;
+}
+
+function simulationAnalysisError(message: string, detail: string): AiError {
+  const error = new AiError("AI_INVALID_RESPONSE", message, { cause: new Error(detail) });
+  logAiError(error, "simulation-analysis");
+  return error;
+}
+
+/** Detect affirmative claims that a simulation proves real-world safety. */
+export function containsSimulationSafetyOverclaim(text: string): boolean {
+  const sentences = text.split(/(?<=[.!?])\s+|\n+/).map((sentence) => sentence.trim());
+  for (const sentence of sentences) {
+    if (!sentence) continue;
+    const negated = /\b(not|never|cannot|can't|doesn't|isn't|no|without|nor)\b[^.]{0,25}\b(prove|proves|proven|guarantee|guarantees|confirm|confirms|show|shows)\b/i.test(
+      sentence,
+    );
+    if (negated) continue;
+    if (
+      /\b(prove|proves|proven|guarantee|guarantees|confirm|confirms)\b[^.]{0,70}\b(safety|safe|safe to build|will not fail|collision[- ]free|reliable)\b/i.test(
+        sentence,
+      )
+    ) {
+      return true;
+    }
+    if (
+      /\b(simulation|model|result|analysis)\b[^.]{0,30}\b(proves|shows|demonstrates|confirms)\b[^.]{0,40}\b(design|system|project|robot|robot|circuit|motor)\b[^.]{0,20}\b(is|will be|is going to be) safe\b/i.test(
+        sentence,
+      )
+    ) {
+      return true;
+    }
+    if (
+      /\b(proves|guarantees)\b[^.]{0,40}\b(will work|works perfectly|no failures|will not fail|safe to use|safe to build)\b/i.test(
+        sentence,
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function canonicalParameter(
+  context: SimulationAnalysisContext,
+  rawName: string,
+): SimulationAnalysisContext["simulation"]["parameters"][number] | null {
+  const needle = rawName.trim().toLowerCase();
+  if (!needle) return null;
+  return (
+    context.simulation.parameters.find((parameter) => parameter.id.toLowerCase() === needle) ??
+    context.simulation.parameters.find((parameter) => parameter.label.toLowerCase() === needle) ??
+    null
+  );
+}
+
+/**
+ * Validate and normalize an AI simulation explanation. Calculated outputs are
+ * never modified. Parameter references and suggested follow-up values are
+ * checked against the simulation's real parameter definitions; anything
+ * invalid is dropped or rejected, and safety overclaims are rejected.
+ */
+export function normalizeSimulationAnalysis(
+  raw: SimulationAnalysisSchemaOutput,
+  context: SimulationAnalysisContext,
+): SimulationAnalysisResponse {
+  const summary = raw.summary.trim().replace(/\s+/g, " ");
+  const explanation = raw.explanation.trim();
+  if (summary.length < 5 || explanation.length < 10) {
+    throw simulationAnalysisError(
+      "The AI returned an incomplete simulation explanation. Please try again.",
+      "Missing summary or explanation",
+    );
+  }
+  if (containsSimulationSafetyOverclaim(`${summary} ${explanation}`)) {
+    throw simulationAnalysisError(
+      "The AI response claimed the simulation proves real-world safety, which FORGE does not allow. Please try again.",
+      "Safety overclaim in simulation explanation",
+    );
+  }
+
+  const currentInputs = new Map(context.inputs.map((item) => [item.id, item.value]));
+  const parameterInsights: SimulationAnalysisResponse["parameterInsights"] = [];
+  const seenInsightParameters = new Set<string>();
+  for (const insight of raw.parameterInsights) {
+    const parameter = canonicalParameter(context, insight.parameter);
+    if (!parameter) continue;
+    const text = insight.explanation.trim();
+    if (text.length < 5) continue;
+    if (containsSimulationSafetyOverclaim(text)) continue;
+    if (seenInsightParameters.has(parameter.id)) continue;
+    seenInsightParameters.add(parameter.id);
+    parameterInsights.push({ parameter: parameter.label, explanation: text });
+    if (parameterInsights.length >= 6) break;
+  }
+
+  const followUpExperiments: SimulationAnalysisResponse["followUpExperiments"] = [];
+  for (const experiment of raw.followUpExperiments) {
+    const title = experiment.title.trim().replace(/\s+/g, " ");
+    const reason = experiment.reason.trim();
+    if (title.length < 4 || reason.length < 8) continue;
+    if (containsSimulationSafetyOverclaim(`${title} ${reason}`)) continue;
+    const suggestedChanges: SimulationAnalysisResponse["followUpExperiments"][number]["suggestedChanges"] = [];
+    for (const change of experiment.suggestedChanges) {
+      const parameter = canonicalParameter(context, change.parameter);
+      if (!parameter) continue;
+      if (parameter.options && parameter.options.length > 0) {
+        const rawValue = change.value;
+        if (typeof rawValue !== "string") continue;
+        const match = parameter.options.find(
+          (option) => option.toLowerCase() === rawValue.trim().toLowerCase(),
+        );
+        if (!match) continue;
+        if (currentInputs.get(parameter.id) === match) continue;
+        suggestedChanges.push({ parameter: parameter.id, value: match, unit: parameter.unit });
+      } else {
+        if (typeof change.value !== "number" || !Number.isFinite(change.value)) continue;
+        const min = parameter.min ?? Number.NEGATIVE_INFINITY;
+        const max = parameter.max ?? Number.POSITIVE_INFINITY;
+        if (change.value < min || change.value > max) continue;
+        if (currentInputs.get(parameter.id) === change.value) continue;
+        suggestedChanges.push({ parameter: parameter.id, value: change.value, unit: parameter.unit });
+      }
+      if (suggestedChanges.length >= 4) break;
+    }
+    followUpExperiments.push({ title, reason, suggestedChanges });
+    if (followUpExperiments.length >= 4) break;
+  }
+
+  const designConsiderations: SimulationAnalysisResponse["designConsiderations"] = [];
+  for (const item of raw.designConsiderations) {
+    const title = item.title.trim().replace(/\s+/g, " ");
+    const itemExplanation = item.explanation.trim();
+    if (title.length < 4 || itemExplanation.length < 10) continue;
+    if (containsSimulationSafetyOverclaim(`${title} ${itemExplanation}`)) continue;
+    const tradeoffs = dedupeStrings(item.tradeoffs).filter(
+      (tradeoff) => tradeoff.length >= 5 && !isUnsafeDiagnosticStep(tradeoff),
+    );
+    if (
+      isUnsafeDiagnosticStep(itemExplanation) ||
+      tradeoffs.length !== item.tradeoffs.length
+    ) {
+      continue;
+    }
+    const subsystems = dedupeStrings(item.subsystems).slice(0, 5);
+    designConsiderations.push({
+      title,
+      explanation: itemExplanation,
+      tradeoffs: tradeoffs.slice(0, 5),
+      subsystems,
+    });
+    if (designConsiderations.length >= 4) break;
+  }
+
+  const safetyNotes = dedupeStrings(raw.safetyNotes).slice(0, 5);
+  if (context.comparison?.multipleVariablesChanged) {
+    safetyNotes.unshift(
+      "Multiple parameters changed between the compared experiments. Treat this AI interpretation as a guide, not proof of a single cause.",
+    );
+  }
+  safetyNotes.push(
+    "This interpretation is AI-generated from the calculated outputs. It does not change the model results and is not a substitute for physical testing.",
+  );
+
+  return {
+    source: "ai-interpretation",
+    summary,
+    explanation,
+    parameterInsights,
+    hypothesisSuggestion: raw.hypothesisSuggestion?.trim() ? raw.hypothesisSuggestion.trim() : null,
+    followUpExperiments,
+    designConsiderations,
+    safetyNotes: dedupeStrings(safetyNotes).slice(0, 6),
+  };
+}
+
+export async function explainSimulation(
+  input: SimulationAnalysisOperationInput,
+): Promise<SimulationAnalysisResponse> {
+  const prompt = buildSimulationAnalysisPrompt({ context: input.context });
+  const raw = await generateStructured({
+    operation: "simulation-analysis",
+    systemInstruction: prompt.systemInstruction,
+    userPrompt: prompt.userPrompt,
+    schema: simulationAnalysisSchema,
+    temperature: 0.3,
+    maxOutputTokens: 4096,
+  });
+  return normalizeSimulationAnalysis(raw, input.context);
 }

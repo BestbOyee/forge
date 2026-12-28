@@ -25,6 +25,7 @@ import type {
   TaskHistoryEntry,
   TroubleshootingRecord,
 } from "./blueprint";
+import type { EngineeringExperiment } from "./simulation";
 
 export const PROJECT_STATUSES = [
   "interpreted",
@@ -122,4 +123,7 @@ export interface EngineeringProject {
   taskHistory?: TaskHistoryEntry[];
   /** Project-aware troubleshooting records, oldest first. */
   troubleshootingHistory?: TroubleshootingRecord[];
+  /* Phase 5 extensions (optional for projects saved before Phase 5). */
+  /** Saved deterministic simulation experiments, oldest first. */
+  experiments?: EngineeringExperiment[];
 }

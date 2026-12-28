@@ -42,7 +42,7 @@ describe("ProjectWorkspace", () => {
 
     // Workspace sections are tabs; only the active section is shown.
     const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(12);
+    expect(tabs).toHaveLength(13);
     for (const label of [
       /^Overview/,
       /^Build Plan/,
@@ -55,6 +55,7 @@ describe("ProjectWorkspace", () => {
       /^Feasibility/,
       /^Alternatives/,
       /^Troubleshooting/,
+      /^Simulation Lab/,
       /^Development Roadmap/,
     ]) {
       expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();

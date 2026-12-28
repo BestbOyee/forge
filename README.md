@@ -33,6 +33,15 @@ pathways; a responsive build timeline and focused task workspace; approval-gated
 changes with change-impact reports, version history, and completed-work integrity; and
 project-aware troubleshooting with optional AI hypotheses that are never treated as confirmed.
 
+Phase 5 adds the **Interactive Engineering Simulation Lab**: deterministic, documented models for DC
+motor behavior, series/parallel DC circuits, rover differential drive with sensors and obstacle
+avoidance, battery consumption integrated into feasibility, and projectile motion; project-aware
+parameter loading with explicit value sources; validated inputs with no silent clamping;
+interactive charts, diagrams, and playback; saved experiments with hypotheses, reloadable
+preserved evidence, and guarded comparisons; an AI interpretation layer that explains only the
+actual calculated results; and approval-gated, blueprint-updating design change proposals with
+change-impact reports and preserved experiment evidence.
+
 Supported disciplines (extensible): Robotics & Electronics, Aerospace, Mechanical, Environmental.
 
 ## Stack
@@ -327,6 +336,87 @@ completion, live supplier integrations, or advanced collaboration. Build instruc
 planning guidance based on project data and catalog records; verify pin-level wiring and
 operating limits against manufacturer documentation.
 
+## Phase 5: Interactive Engineering Simulation Lab
+
+Open the lab at `/simulations` or from the **Simulation Lab** tab inside a project workspace.
+The workflow is: choose a project and optional subsystem → load real component parameters →
+configure validated inputs → run a deterministic simulation → inspect charts, diagrams, events,
+and playback → change parameters → save an experiment with a hypothesis → compare saved runs →
+ask the AI layer to explain the actual result → preview a deterministic design change proposal
+and its change-impact report → approve it to update compatibility, feasibility, blueprint
+revision, and task plan while keeping the experiment as supporting evidence.
+
+### Deterministic simulation engine (`lib/simulation`)
+
+The engine is pure TypeScript with no AI calls. Definitions, validation, models, solvers,
+results, visualization, experiments, project context, design proposals, and AI context payloads
+are separate modules. Every run uses bounded loops and time caps, returns the model version,
+model label, equations, assumptions, limitations, warnings, and events, and receives a
+`computedAt` timestamp from the caller so tests are deterministic. Invalid values are rejected
+with a typed validation error, never clamped or silently adjusted.
+
+| Simulation | Model label / version | Model and key equations | Key assumptions and limitations |
+| --- | --- | --- | --- |
+| DC motor behavior | Simplified physical model, RK4 time integration · `dc-motor-v1` | `I = (V − Ke·ω)/R`; `J·dω/dt = Kt·I − τload − b·ω`; steady state `ωss = (Kt·V − R·τload)/(Kt·Ke + R·b)`; outputs include speed (rpm, rad/s), current (A), torque (N·m), power (W), efficiency (%), starting current, time constant | Armature inductance is neglected; constant load torque; linear viscous damping; no thermal, saturation, brush, or gearbox model. Stiff valid inputs can abort with an explicit numerical-instability error. |
+| DC circuit and power | Analytical circuit model · `dc-circuit-v1` | Series: `Req = ΣR`, `I = V/Req`. Parallel: `1/Req = Σ(1/Ri)`, branch currents from `V/Ri`. Per-resistor `P = I²R`; total `P = V·I` | Ideal wires and sources; resistors are constant; no temperature drift, tolerances, or source internal resistance. |
+| Autonomous rover movement | Kinematic differential-drive model · `rover-movement-v1` | `v = r(ωL + ωR)/2`; `ω = r(ωL − ωR)/L`; Euler integration with heading wrap; ray/distance checks against obstacle and arena boundaries | No wheel slip, inertia, or motor dynamics; point-style circular rover; sensors are ideal range checks; avoidance is a simple deterministic reactive rule, not a path planner or safety proof. |
+| Battery consumption and runtime | Analytical model (linear runtime estimate) · `battery-life-v1` | `Iload = Icontinuous + Iintermittent·(duty/100)`; battery-side current `Iload/η` when a regulator is used; `runtime = capacity · usable%/100 / Ibattery`; peak-discharge check against rating | Constant average loads and voltage; usable capacity (default 80%) and regulator efficiency (default 85%) are assumptions; no discharge curve, temperature, or self-discharge. |
+| Projectile and trajectory | Analytical (no drag) or numerical (RK4 quadratic drag) · `projectile-v1` | No drag: closed-form `x(t)`, `y(t)`, range, apex, flight time. Quadratic drag: `a = −k·|v|·v − (0, g)` integrated with RK4 (dt 0.005 s, max 300 s); `k = ρCdA/(2m)` | Point mass; flat ground at launch height; constant gravity and air density; no lift, spin, wind, or Magnus effects. Not a high-fidelity flight simulation. |
+
+Project-aware loading (`lib/simulation/project-context.ts`) reads catalog-linked components and
+project data. Every input carries a source (`catalog-derived`, `project-data`, `illustrative`,
+`definition-default`, `student`, or `experiment`) and an explanation. Derived motor constants
+from gearmotor catalog ratings are labeled approximations, missing values stay clearly marked
+illustrative, and unknown load currents are listed instead of guessed. The battery model is
+also assessed deterministically inside the feasibility report as an informational
+`batteryAssessment`; it never changes the existing overall feasibility status.
+
+### Experiments, comparison, and project integration
+
+Experiments are stored on `project.experiments` in browser `localStorage` (up to 50 per project).
+Each saved experiment keeps its name, optional hypothesis/notes, subsystem/task link, parameters,
+obstacles, parameter sources, model version, assumptions, limitations, warnings, outputs, series,
+and events. Opening a saved experiment restores the stored result and model version without
+recalculating, and reports when a version is historical. Comparisons use two to six saved
+experiments from the same simulation, show parameter/output differences and overlaid charts,
+and add a caution when more than one parameter differs.
+
+### AI interpretation layer and safety boundaries
+
+The `/api/ai/simulation-analysis` route sends only the actual context payload (inputs with
+sources, outputs, equations, assumptions, limitations, warnings, series summaries, and optional
+comparison data) to Gemini. The response is schema-validated and normalized server-side:
+parameter insights, follow-up experiment values, and design considerations that reference
+unknown parameters, out-of-range values, unchanged values, or unsafe advice are dropped; claims
+that a simulation proves real-world safety are rejected. AI text is visually separated from
+engine results, marked `ai-interpretation`, never alters calculated results, and is kept
+separate from deterministic design proposals. Applying an AI-suggested follow-up changes only
+validated model inputs after explicit student action.
+
+### Design change proposals and approval
+
+Deterministic proposals (`lib/simulation/design-changes.ts`) compare the actual result with the
+project's components and catalog data: motor replacement from catalog motors, linking or adding
+the catalog LiPo battery, adding an HC-SR04 sensor after rover collisions when none exists, and
+advisory parameter suggestions for stall, avoidance, power-dissipation, battery-load, and
+trajectory cases. Model-parameter suggestions only change the model after the student clicks
+**Try in model**. Component proposals require **Preview change impact** and explicit student
+approval; approval reuses the Phase 4 change-impact workflow, recalculates compatibility and
+feasibility, updates the build blueprint and task revisions, records project history, and links
+the saved experiment as supporting design evidence. Unapproved changes never mutate the project.
+
+### Persistence and scope limits
+
+Phase 5 data is stored in browser `localStorage` with the project (`experiments` on the project
+record; no new persistence technology). Projects saved before Phase 5 still load and can run
+standalone or project-loaded simulations.
+
+Not included in Phase 5: CAD, FEA, CFD, flight simulation, real-time telemetry, automated
+hardware control, full EDA/spice-level circuit analysis, ML optimization, safety certification,
+or physical testing. Simulation results are theoretical model predictions, not measurements or
+proof that a design is safe; verify components, wiring, and operating limits against
+manufacturer documentation.
+
 ## Scripts
 
 | Command             | Purpose |
@@ -348,6 +438,7 @@ app/
   projects/page.tsx            All projects saved in this browser
   projects/new/page.tsx        Idea Studio (5-step guided project creation)
   projects/[projectId]/page.tsx Tabbed project workspace
+  simulations/page.tsx         Interactive Engineering Simulation Lab
   explore/page.tsx             Starter engineering ideas
   components/page.tsx          Component Explorer
   components/[componentId]/page.tsx  Component detail page
@@ -362,15 +453,19 @@ app/
     blueprint-guidance/route.ts    POST -> validated additive task guidance
     troubleshooting/route.ts       POST -> validated, sanitized troubleshooting suggestions
     engineering-assistant/route.ts POST -> validated AssistantResponse (with feasibility tool)
+    simulation-analysis/route.ts   POST -> validated AI simulation interpretation (explains actual results only)
   api/engineering/feasibility/route.ts POST -> deterministic FeasibilityReport (no AI)
 components/
-  layout/ dashboard/ projects/ forms/ engineering/ assistant/ catalog/ blueprint/ ui/
+  layout/ dashboard/ projects/ forms/ engineering/ assistant/ catalog/ blueprint/ simulation/ ui/
 lib/
   ai/            Server-only Gemini client, model config, prompts, schemas, operations
   blueprint/     Deterministic build generation, dependencies, progress, learning, impact,
                  troubleshooting, and adaptive workflow
   engineering/   Deterministic engine: calculations, components, feasibility, validation, types
     compatibility/ Deterministic compatibility engine, operations, alternatives
+    feasibility/battery-project.ts  Deterministic battery-runtime assessment inside feasibility
+  simulation/    Deterministic simulation engine: definitions, validation, models, solvers,
+                 project context, experiments, design changes, AI payloads, visualization
   catalog/       Typed catalog records, categories, search, formatting, project linking
   projects/      Project workflow, status, next-step logic, starter ideas
   storage/       ProjectRepository interface + localStorage adapter (Supabase-ready boundary)
@@ -387,7 +482,9 @@ Separation of concerns:
   idea, interpret idea, analyze idea, generate blueprint, generate alternatives, engineering
   assistant) each request JSON with a Gemini response schema, then validate again with Zod and
   normalize the result. The alternatives schema embeds the blueprint schema; local `$ref`s are
-  inlined before sanitizing for Gemini. Errors are classified into user-safe messages (missing
+  inlined before sanitizing for Gemini. Simulation analysis is a separate operation with its own
+  schema, prompt, and normalization; it only explains supplied calculated results and never
+  changes them. Errors are classified into user-safe messages (missing
   key, auth, rate limit, timeout, network, invalid response, safety block). AI output is never
   trusted for budget, resource, skill, time, or feasibility arithmetic.
 - **Deterministic engine** (`lib/engineering`): pure TypeScript with no AI calls. Adds up known
@@ -434,7 +531,13 @@ blueprint generation (`tests/blueprint-generation.test.ts`), adaptive changes an
 work preservation (`tests/blueprint-adaptive.test.ts`), troubleshooting
 (`tests/troubleshooting.test.ts`), AI validation and routes (`tests/phase4-ai.test.ts`), and
 the build-plan, adaptive, learning, and troubleshooting workspace UI
-(`tests/build-blueprint-ui.test.tsx`).
+(`tests/build-blueprint-ui.test.tsx`). Phase 5 test files cover the deterministic simulation
+models, boundaries, invalid inputs, rover avoidance/collisions, battery and projectile behavior
+(`tests/simulation-engine.test.ts`), experiments and comparison
+(`tests/simulation-experiments.test.ts`), project parameter loading, battery feasibility
+integration, design proposals, and approved change workflow (`tests/simulation-project.test.ts`),
+mocked Gemini simulation analysis (`tests/phase5-ai.test.ts`), and lab UI workflows
+(`tests/simulation-ui.test.tsx`).
 
 To verify the live integration end to end:
 
@@ -475,7 +578,15 @@ To verify the live integration end to end:
     **Troubleshooting**, describe a symptom, review confirmed/plausible/unverified causes and
     safety notes, optionally request AI hypotheses, and resolve the record. Refresh the page to
     confirm the build plan, revisions, history, and troubleshooting records persist.
-11. Optional API check:
+11. Phase 5 checks: open **Simulation Lab** in a project with catalog-linked components. Load
+    values for each simulation, edit a valid parameter and confirm calculated outputs and charts
+    update, enter an invalid value and confirm it is rejected without clamping, then save two
+    experiments with a hypothesis and compare them. Ask the AI layer to explain the result and
+    confirm the deterministic outputs stay unchanged. In a project using the 63:1 motor, preview
+    the suggested motor replacement, cancel once, then approve and confirm compatibility,
+    feasibility, blueprint revision, and the linked experiment evidence update after refresh.
+    Also test the standalone `/simulations` page.
+12. Optional API check:
 
 ```bash
 curl -s -X POST http://localhost:3000/api/ai/interpret-idea \
@@ -500,8 +611,8 @@ schema, but stalled on schema-constrained structured output, which is why it is 
 ## Data and privacy notes
 
 - All project data, compatibility results, component history, build plans, blueprint versions,
-  project changes, task history, and troubleshooting records stay in this browser only
-  (`localStorage`, key `forge.projects.v1`). This is **not** a multi-user database and does not
+  project changes, task history, troubleshooting records, and simulation experiments stay in
+  this browser only (`localStorage`, key `forge.projects.v1`). This is **not** a multi-user database and does not
   sync across devices or browsers. The catalog is static local data in the application.
 - The browser sends project data to FORGE's own API routes; those routes send the needed context
   to Gemini from the server. The API key stays on the server.
@@ -514,9 +625,18 @@ schema, but stalled on schema-constrained structured output, which is why it is 
 - Compatibility checks only cover catalog-linked components and the documented deterministic
   rules. Unlinked components, missing specs, mechanical/electrical details not in the catalog,
   and conditions outside those rules remain `unknown`. This is not a safety certification.
-- No 3D modeling/CAD, physics simulation, structural analysis, real-time telemetry, automated
-  physical testing, computer-vision verification, live supplier integrations, or advanced
-  collaboration. Task progress is student-confirmed and is never detected automatically.
+- No 3D modeling/CAD, FEA/CFD, flight simulation, structural analysis, real-time telemetry,
+  automated physical testing, hardware control, full EDA, ML optimization, safety certification,
+  computer-vision verification, live supplier integrations, or advanced collaboration. Task
+  progress is student-confirmed and is never detected automatically.
+- Simulation models are simplified deterministic teaching models, not high-fidelity engineering
+  analysis. Parameter values derived from gearmotor catalog ratings are approximations; rotor
+  inertia, wheel geometry defaults, sensor range, obstacle layout, resistor values, projectile drag,
+  and battery assumptions are illustrative unless the student supplies values. The battery
+  feasibility assessment is informational only and never changes overall feasibility status.
+- The rover avoidance rule is a deterministic reactive behavior, not a path planner or collision
+  guarantee. Simulated obstacles are not detected from real sensors, and simulation results are
+  not a substitute for physical testing.
 - Build-plan task content is deterministic planning guidance from project data and catalog
   records. It is not a datasheet or safety certification; unlinked components and missing
   specifications stay flagged, and pin-level wiring or operating limits must be confirmed from

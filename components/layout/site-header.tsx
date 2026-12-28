@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Compass,
   Cpu,
+  FlaskConical,
   FolderKanban,
   LayoutDashboard,
   MessageSquare,
@@ -51,6 +52,13 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: "Explore",
     icon: Compass,
     isActive: (pathname) => pathname.startsWith("/explore"),
+  },
+  {
+    href: "/simulations",
+    label: "Simulation Lab",
+    shortLabel: "Sim Lab",
+    icon: FlaskConical,
+    isActive: (pathname) => pathname.startsWith("/simulations"),
   },
   {
     href: "/components",

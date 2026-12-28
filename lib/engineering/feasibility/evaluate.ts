@@ -14,6 +14,7 @@ import type {
 } from "@/types/engineering";
 import type { CompatibilityAssessment } from "@/types/compatibility";
 import { assessCompatibility } from "@/lib/engineering/compatibility/evaluate";
+import { assessProjectBattery } from "@/lib/engineering/feasibility/battery-project";
 import {
   calculateRemainingBudget,
   summarizeComponentCosts,
@@ -693,6 +694,8 @@ export function evaluateFeasibility(input: FeasibilityInput): FeasibilityReport 
   const skillAssessment = assessSkills(input);
   const timeAnalysis = assessTimeDetails(input);
 
+  const batteryAssessment = assessProjectBattery(input.components);
+
   const context: EvaluationContext = {
     budget,
     resources,
@@ -718,6 +721,7 @@ export function evaluateFeasibility(input: FeasibilityInput): FeasibilityReport 
     skillAssessment,
     timeAnalysis,
     ...(compatibility ? { compatibilityAssessment: compatibility } : {}),
+    batteryAssessment,
     identifiedRisks: buildRisks(context),
     recommendations: buildRecommendations(context),
     unresolvedQuestions: buildQuestions(context),
