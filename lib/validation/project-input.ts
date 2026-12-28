@@ -1,10 +1,14 @@
 import { z } from "zod";
 import { computeTotalHours } from "@/lib/engineering/calculations/time";
 import { ideaInterpretationSchema } from "@/lib/ai/schemas/idea-schema";
+import { engineeringAnalysisSchema } from "@/lib/ai/schemas/analysis-schema";
 import {
+  clarificationAnswersSchema,
   disciplineSchema,
   experienceLevelSchema,
+  projectModeSchema,
 } from "@/lib/validation/primitives";
+import { engineeringBlueprintSchema } from "@/lib/validation/blueprint";
 
 /** Trim, collapse spaces, and remove case-insensitive duplicates from a list. */
 function dedupeList(items: string[]): string[] {
@@ -63,6 +67,16 @@ export const projectConstraintsSchema = z.object({
   availableMaterials: resourceListSchema,
   availableTime: timeAvailableSchema,
   desiredOutcome: z.string().trim().max(600, "Keep the desired outcome under 600 characters.").default(""),
+  /* Phase 2 optional idea-studio fields. */
+  projectName: z
+    .string()
+    .trim()
+    .max(90, "Keep the project name under 90 characters.")
+    .default(""),
+  projectMode: projectModeSchema.default("individual"),
+  availableSoftware: resourceListSchema.default([]),
+  possessedSkills: resourceListSchema.default([]),
+  clarifications: clarificationAnswersSchema,
 });
 
 export const projectIdeaRequestSchema = projectConstraintsSchema.extend({
@@ -76,4 +90,18 @@ export const projectIdeaRequestSchema = projectConstraintsSchema.extend({
 export const blueprintRequestSchema = z.object({
   interpretation: ideaInterpretationSchema,
   constraints: projectConstraintsSchema,
+  analysis: engineeringAnalysisSchema.optional(),
+  clarifications: clarificationAnswersSchema.optional(),
+});
+
+export const analyzeIdeaRequestSchema = z.object({
+  interpretation: ideaInterpretationSchema,
+  constraints: projectConstraintsSchema,
+  clarifications: clarificationAnswersSchema.optional(),
+});
+
+export const generateAlternativesRequestSchema = z.object({
+  interpretation: ideaInterpretationSchema,
+  constraints: projectConstraintsSchema,
+  blueprint: engineeringBlueprintSchema,
 });

@@ -1,15 +1,17 @@
-import type { BlueprintDraft } from "@/types/ai";
+import type { BlueprintDraft, BlueprintDraftDependency } from "@/types/ai";
 import type {
   ComponentCategory,
   EngineeringBlueprint,
   ProjectComponent,
+  ProjectDependency,
   ProjectStage,
   ProjectSubsystem,
 } from "@/types/engineering";
-import { COMPONENT_CATEGORIES, STAGE_STATUSES } from "@/types/engineering";
+import { BUILD_PHASES, COMPONENT_CATEGORIES, STAGE_STATUSES } from "@/types/engineering";
 import { isValidCost, roundCurrency } from "@/lib/engineering/calculations/money";
 import { roundHours, summarizeStageHours } from "@/lib/engineering/calculations/time";
 import { cleanResourceList, normalizeResourceName } from "@/lib/engineering/components/matching";
+import { inferStagePhase } from "@/lib/engineering/feasibility/analysis";
 
 export const BLUEPRINT_ASSUMPTION =
   "Blueprint details are AI preliminary estimates. Component prices, specifications, durations, and availability are not verified.";
@@ -38,7 +40,8 @@ function uniqueId(preferred: string, fallbackPrefix: string, index: number, used
   return candidate;
 }
 
-function cleanTextList(items: ReadonlyArray<string>): string[] {
+/** Trim, collapse spaces, drop blanks, remove case-insensitive duplicates. */
+export function cleanTextList(items: ReadonlyArray<string>): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
   for (const item of items) {
@@ -84,12 +87,53 @@ function normalizeHours(value: number | null): number | null {
   return roundHours(Math.min(value, 1000));
 }
 
+function cleanOptionalText(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim().replace(/\s+/g, " ");
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/** Remove back edges so the subsystem dependency graph is acyclic. */
+function breakDependencyCycles(subsystems: ProjectSubsystem[]): ProjectSubsystem[] {
+  const depsById = new Map<string, string[]>(subsystems.map((s) => [s.id, [...s.dependencies]]));
+  const state = new Map<string, 0 | 1 | 2>();
+
+  const visit = (id: string) => {
+    state.set(id, 1);
+    const deps = depsById.get(id) ?? [];
+    for (const dep of [...deps]) {
+      const depState = state.get(dep) ?? 0;
+      if (depState === 1) {
+        // Back edge: remove id -> dep to keep the graph acyclic.
+        depsById.set(
+          id,
+          (depsById.get(id) ?? []).filter((item) => item !== dep),
+        );
+      } else if (depState === 0) {
+        visit(dep);
+      }
+    }
+    state.set(id, 2);
+  };
+
+  for (const subsystem of subsystems) {
+    if ((state.get(subsystem.id) ?? 0) === 0) visit(subsystem.id);
+  }
+
+  return subsystems.map((subsystem) => ({
+    ...subsystem,
+    dependencies: depsById.get(subsystem.id) ?? [],
+  }));
+}
+
 /**
  * Turn an AI blueprint draft into a clean, deterministic EngineeringBlueprint.
  *
  * - IDs are slugified and made unique.
- * - Dependencies and stage component references are resolved to canonical IDs.
+ * - Dependencies, dependency details, component subsystem links, and stage
+ *   component references are resolved to canonical IDs.
  *   References that cannot be resolved are removed instead of invented.
+ * - Dependency cycles are broken deterministically.
  * - Duplicate component names are merged (quantities added, higher cost kept).
  * - Stages start as "not-started"; verification status is derived from data.
  */
@@ -108,21 +152,12 @@ export function normalizeBlueprintDraft(draft: BlueprintDraft): EngineeringBluep
       if (key && !subsystemLookup.has(key)) subsystemLookup.set(key, id);
     }
   }
-
-  const subsystems: ProjectSubsystem[] = rawSubsystems.map(({ original, id }) => {
-    const dependencies = cleanTextList(
-      (original.dependencies ?? [])
-        .map((dependency) => subsystemLookup.get(dependency.trim().toLowerCase()))
-        .filter((value): value is string => Boolean(value) && value !== id),
-    );
-    return {
-      id,
-      name: original.name.trim(),
-      description: original.description.trim(),
-      function: original.function.trim(),
-      dependencies,
-    };
-  });
+  const resolveSubsystem = (reference: string | null | undefined): string | null => {
+    if (!reference) return null;
+    const key = reference.trim().toLowerCase();
+    if (!key) return null;
+    return subsystemLookup.get(key) ?? subsystemLookup.get(normalizeResourceName(reference)) ?? null;
+  };
 
   /* ----------------------------- Components ------------------------------ */
   const usedComponentIds = new Set<string>();
@@ -136,7 +171,11 @@ export function normalizeBlueprintDraft(draft: BlueprintDraft): EngineeringBluep
     const cost = normalizeCost(raw.estimatedCost);
     const specifications = cleanTextList(raw.specifications ?? []);
     const compatibilityRequirements = cleanTextList(raw.compatibilityRequirements ?? []);
+    const supportingComponents = cleanResourceList(raw.supportingComponents ?? []);
     const purpose = raw.purpose.trim();
+    const whyNeeded = cleanOptionalText(raw.whyNeeded) ?? purpose;
+    const subsystemId = resolveSubsystem(raw.subsystem);
+    const costBasis = cost != null ? cleanOptionalText(raw.costBasis) : null;
 
     const existing = merged.get(key);
     if (existing) {
@@ -147,7 +186,14 @@ export function normalizeBlueprintDraft(draft: BlueprintDraft): EngineeringBluep
         existing.compatibilityRequirements,
         compatibilityRequirements,
       );
+      existing.supportingComponents = unionLists(
+        existing.supportingComponents ?? [],
+        supportingComponents,
+      );
+      existing.subsystemId = existing.subsystemId ?? subsystemId;
       if (purpose.length > existing.purpose.length) existing.purpose = purpose;
+      if (whyNeeded.length > (existing.whyNeeded ?? "").length) existing.whyNeeded = whyNeeded;
+      if (!existing.costBasis && costBasis) existing.costBasis = costBasis;
       existing.verificationStatus = existing.estimatedCost != null ? "ai-estimated" : "unverified";
       return;
     }
@@ -158,22 +204,25 @@ export function normalizeBlueprintDraft(draft: BlueprintDraft): EngineeringBluep
       category: normalizeCategory(raw.category),
       quantity,
       purpose,
+      whyNeeded,
+      subsystemId,
       estimatedCost: cost,
+      costBasis,
       specifications,
       compatibilityRequirements,
+      supportingComponents,
       verificationStatus: cost != null ? "ai-estimated" : "unverified",
     });
   });
 
   const components = Array.from(merged.values());
 
-  /* ------------------------------- Stages -------------------------------- */
+  /* --------------------------- Component lookup --------------------------- */
   const componentLookup = new Map<string, string>();
   draft.components.forEach((raw) => {
     const key = raw.id.trim().toLowerCase();
     const nameKey = normalizeResourceName(raw.name);
-    const mergedEntry =
-      merged.get(nameKey || raw.name.trim().toLowerCase()) ?? null;
+    const mergedEntry = merged.get(nameKey || raw.name.trim().toLowerCase()) ?? null;
     if (!mergedEntry) return;
     if (key && !componentLookup.has(key)) componentLookup.set(key, mergedEntry.id);
     if (nameKey && !componentLookup.has(nameKey)) componentLookup.set(nameKey, mergedEntry.id);
@@ -182,23 +231,122 @@ export function normalizeBlueprintDraft(draft: BlueprintDraft): EngineeringBluep
     const nameKey = normalizeResourceName(component.name);
     if (nameKey && !componentLookup.has(nameKey)) componentLookup.set(nameKey, component.id);
   }
+  const resolveComponent = (reference: string): string | null => {
+    const trimmed = reference.trim();
+    if (!trimmed) return null;
+    return (
+      componentLookup.get(trimmed.toLowerCase()) ??
+      componentLookup.get(normalizeResourceName(trimmed)) ??
+      null
+    );
+  };
 
+  /* ----------------------- Dependencies from details ---------------------- */
+  const details = draft.dependencyDetails ?? [];
+  const resolveDetailPair = (
+    detail: BlueprintDraftDependency,
+  ): { subsystemId: string; dependsOnId: string } | null => {
+    const subsystemId = resolveSubsystem(detail.subsystem);
+    const dependsOnId = resolveSubsystem(detail.dependsOn);
+    if (!subsystemId || !dependsOnId || subsystemId === dependsOnId) return null;
+    return { subsystemId, dependsOnId };
+  };
+
+  const detailPairsBySubsystem = new Map<string, string[]>();
+  for (const detail of details) {
+    const pair = resolveDetailPair(detail);
+    if (!pair) continue;
+    const list = detailPairsBySubsystem.get(pair.subsystemId) ?? [];
+    if (!list.includes(pair.dependsOnId)) list.push(pair.dependsOnId);
+    detailPairsBySubsystem.set(pair.subsystemId, list);
+  }
+
+  /* --------------------------- Subsystem shape ---------------------------- */
+  const withDeps: ProjectSubsystem[] = rawSubsystems.map(({ original, id }) => {
+    const associated = cleanTextList(
+      (original.associatedComponents ?? [])
+        .map((reference) => resolveComponent(reference))
+        .filter((value): value is string => Boolean(value)),
+    );
+    const fromComponents = components
+      .filter((component) => component.subsystemId === id)
+      .map((component) => component.id);
+    const dependencies = cleanTextList(
+      [
+        ...(original.dependencies ?? [])
+          .map((dependency) => resolveSubsystem(dependency))
+          .filter((value): value is string => Boolean(value) && value !== id),
+        ...(detailPairsBySubsystem.get(id) ?? []).filter((value) => value !== id),
+      ],
+    );
+    const requiredFunctions = cleanTextList(original.requiredFunctions ?? []);
+    const functionText = original.function.trim();
+    return {
+      id,
+      name: original.name.trim(),
+      purpose: cleanOptionalText(original.purpose) ?? functionText,
+      description: original.description.trim(),
+      function: functionText,
+      requiredFunctions:
+        requiredFunctions.length > 0 ? requiredFunctions : functionText ? [functionText] : [],
+      componentIds: cleanTextList([...associated, ...fromComponents]),
+      dependencies,
+      majorChallenges: cleanTextList(original.majorChallenges ?? []),
+      completionCriteria: cleanTextList(original.completionCriteria ?? []),
+    };
+  });
+
+  const subsystems = breakDependencyCycles(withDeps);
+  const subsystemName = new Map(subsystems.map((subsystem) => [subsystem.id, subsystem.name]));
+
+  /* ------------------------- Dependency details --------------------------- */
+  const usedDependencyIds = new Set<string>();
+  const dependencyDetails: ProjectDependency[] = [];
+  for (const subsystem of subsystems) {
+    for (const dependsOnId of subsystem.dependencies) {
+      const matching = details.filter((detail) => {
+        const pair = resolveDetailPair(detail);
+        return pair?.subsystemId === subsystem.id && pair.dependsOnId === dependsOnId;
+      });
+      const source = matching[0];
+      const dependsOnName = subsystemName.get(dependsOnId) ?? dependsOnId;
+      const description =
+        cleanOptionalText(source?.description) ??
+        `"${subsystem.name}" relies on "${dependsOnName}" for part of its function.`;
+      const ifUnavailable =
+        cleanOptionalText(source?.ifUnavailable) ??
+        `If "${dependsOnName}" is unavailable or incompatible, "${subsystem.name}" cannot perform its function reliably.`;
+      const baseId = `dep-${subsystem.id}-${dependsOnId}`.slice(0, 70);
+      let dependencyId = baseId;
+      let suffix = 2;
+      while (usedDependencyIds.has(dependencyId)) {
+        dependencyId = `${baseId}-${suffix}`;
+        suffix += 1;
+      }
+      usedDependencyIds.add(dependencyId);
+      dependencyDetails.push({
+        id: dependencyId,
+        subsystemId: subsystem.id,
+        dependsOnId,
+        description,
+        ifUnavailable,
+      });
+    }
+  }
+
+  /* ------------------------------- Stages -------------------------------- */
   const usedStageIds = new Set<string>();
   const stages: ProjectStage[] = draft.stages.map((raw, index) => {
     const hours = normalizeHours(raw.estimatedDurationHours);
     const requiredComponents = cleanTextList(
       (raw.requiredComponents ?? [])
-        .map((reference) => {
-          const trimmed = reference.trim();
-          return (
-            componentLookup.get(trimmed.toLowerCase()) ??
-            componentLookup.get(normalizeResourceName(trimmed)) ??
-            null
-          );
-        })
+        .map((reference) => resolveComponent(reference))
         .filter((value): value is string => Boolean(value)),
     );
-    const estimatedDuration = raw.estimatedDuration.trim() || (hours ? `About ${hours} hours` : "Not estimated");
+    const estimatedDuration =
+      raw.estimatedDuration.trim() || (hours ? `About ${hours} hours` : "Not estimated");
+    const validPhase =
+      raw.phase && (BUILD_PHASES as ReadonlyArray<string>).includes(raw.phase) ? raw.phase : undefined;
     return {
       id: uniqueId(raw.id, "stage", index, usedStageIds),
       title: raw.title.trim(),
@@ -209,6 +357,11 @@ export function normalizeBlueprintDraft(draft: BlueprintDraft): EngineeringBluep
       expectedResult: raw.expectedResult.trim(),
       estimatedDuration,
       estimatedDurationHours: hours,
+      phase: inferStagePhase({
+        title: raw.title,
+        description: raw.description,
+        phase: validPhase,
+      }),
       status: STAGE_STATUSES[0],
     };
   });
@@ -231,8 +384,10 @@ export function normalizeBlueprintDraft(draft: BlueprintDraft): EngineeringBluep
     systemOverview: draft.systemOverview.trim(),
     subsystems,
     components,
+    dependencyDetails,
     requiredTools: cleanResourceList(draft.requiredTools ?? []),
     requiredMaterials: cleanResourceList(draft.requiredMaterials ?? []),
+    requiredSoftware: cleanResourceList(draft.requiredSoftware ?? []),
     requiredSkills: cleanTextList(draft.requiredSkills ?? []),
     stages,
     estimatedDifficulty: draft.estimatedDifficulty,

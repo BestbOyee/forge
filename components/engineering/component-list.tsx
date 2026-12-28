@@ -1,11 +1,19 @@
-import type { ProjectComponent } from "@/types/engineering";
+import type { ProjectComponent, ProjectSubsystem } from "@/types/engineering";
 import { calculateLineTotal, summarizeComponentCosts } from "@/lib/engineering/calculations/money";
 import { COMPONENT_CATEGORY_LABELS } from "@/lib/engineering/labels";
 import { cn, formatUsd } from "@/lib/utils/format";
+import { Badge } from "@/components/ui/badge";
 import { VerificationBadge } from "@/components/engineering/badges";
 
-export function ComponentList({ components }: { components: ProjectComponent[] }) {
+export function ComponentList({
+  components,
+  subsystems = [],
+}: {
+  components: ProjectComponent[];
+  subsystems?: ProjectSubsystem[];
+}) {
   const summary = summarizeComponentCosts(components);
+  const subsystemNames = new Map(subsystems.map((subsystem) => [subsystem.id, subsystem.name]));
 
   if (components.length === 0) {
     return (
@@ -27,14 +35,28 @@ export function ComponentList({ components }: { components: ProjectComponent[] }
       <ul className="divide-y divide-line">
         {components.map((component) => {
           const lineTotal = calculateLineTotal(component);
+          const subsystemName = component.subsystemId
+            ? subsystemNames.get(component.subsystemId)
+            : null;
+          const whyNeeded =
+            component.whyNeeded && component.whyNeeded.trim() !== component.purpose.trim()
+              ? component.whyNeeded
+              : null;
           return (
             <li key={component.id} className="px-4 py-3.5 sm:px-5">
               <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-12 sm:items-start">
                 <div className="col-span-2 sm:col-span-5">
                   <p className="text-sm font-medium text-ink">{component.name}</p>
-                  <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
-                    {COMPONENT_CATEGORY_LABELS[component.category]}
-                  </p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                      {COMPONENT_CATEGORY_LABELS[component.category]}
+                    </p>
+                    {subsystemName ? (
+                      <Badge tone="outline" className="normal-case tracking-normal">
+                        {subsystemName}
+                      </Badge>
+                    ) : null}
+                  </div>
                 </div>
                 <div className="sm:col-span-1">
                   <span className="mr-1 font-mono text-[10px] uppercase text-ink-faint sm:hidden">
@@ -63,29 +85,48 @@ export function ComponentList({ components }: { components: ProjectComponent[] }
                 </div>
               </div>
 
-              <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-                <span className="font-medium text-ink">Purpose:</span> {component.purpose}
-              </p>
-              {component.specifications.length > 0 ? (
-                <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                  <span className="font-medium text-ink">Requirement-level specs:</span>{" "}
-                  {component.specifications.join("; ")}
+              <div className="mt-2 space-y-1 text-xs leading-relaxed text-ink-muted">
+                <p>
+                  <span className="font-medium text-ink">Purpose:</span> {component.purpose}
                 </p>
-              ) : null}
-              {component.compatibilityRequirements.length > 0 ? (
-                <p className="mt-1 text-xs leading-relaxed text-warn/90">
-                  <span className="font-medium">Check compatibility:</span>{" "}
-                  {component.compatibilityRequirements.join("; ")}
+                {whyNeeded ? (
+                  <p>
+                    <span className="font-medium text-ink">Why it is needed:</span> {whyNeeded}
+                  </p>
+                ) : null}
+                {component.estimatedCost != null && component.costBasis ? (
+                  <p className="text-ink-faint">
+                    <span className="font-medium text-ink-muted">Cost basis:</span> {component.costBasis}
+                  </p>
+                ) : null}
+                <p>
+                  <span className="font-medium text-ink">Specifications to investigate:</span>{" "}
+                  {component.specifications.length > 0
+                    ? component.specifications.join("; ")
+                    : "Not known yet. Research the datasheet before buying."}
                 </p>
-              ) : null}
+                {(component.supportingComponents ?? []).length > 0 ? (
+                  <p>
+                    <span className="font-medium text-ink">Supporting parts:</span>{" "}
+                    {(component.supportingComponents ?? []).join(", ")}
+                  </p>
+                ) : null}
+                {component.compatibilityRequirements.length > 0 ? (
+                  <p className="text-warn/90">
+                    <span className="font-medium">Check compatibility:</span>{" "}
+                    {component.compatibilityRequirements.join("; ")}
+                  </p>
+                ) : null}
+              </div>
             </li>
           );
         })}
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface-subtle px-4 py-3 sm:px-5">
         <p className="max-w-md text-xs leading-relaxed text-ink-faint">
-          Unit and line prices are rough AI estimates in USD. They are not verified prices. Line
-          estimate = unit estimate x quantity.
+          Unit and line prices are rough AI estimates in USD, not verified prices or current retail
+          quotes. Line estimate = unit estimate x quantity. Exact specifications, availability, and
+          compatibility are unverified until you check real datasheets and suppliers.
         </p>
         <div className="text-right">
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">

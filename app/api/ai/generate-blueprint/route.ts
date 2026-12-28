@@ -11,7 +11,7 @@ export const maxDuration = 60;
 
 /**
  * POST /api/ai/generate-blueprint
- * Body: { interpretation: IdeaInterpretation, constraints: ProjectConstraints }
+ * Body: { interpretation, constraints, analysis?, clarifications? }
  * Response: { blueprint: EngineeringBlueprint } (normalized, deterministic IDs)
  */
 export async function POST(request: Request) {
@@ -25,6 +25,8 @@ export async function POST(request: Request) {
     const blueprint = await generateBlueprint({
       interpretation: validation.data.interpretation,
       constraints: validation.data.constraints,
+      analysis: validation.data.analysis,
+      clarifications: validation.data.clarifications,
     });
     return jsonOk({ blueprint });
   } catch (error) {

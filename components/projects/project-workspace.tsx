@@ -1,40 +1,53 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
   Bot,
   Check,
+  Cpu,
   ExternalLink,
   FolderKanban,
   Gauge,
+  GitBranch,
+  LayoutDashboard,
   ListChecks,
+  ListTree,
+  Network,
   Play,
   Plus,
   RefreshCw,
+  Route,
   ShieldExclamationPoint,
   Sparkles,
   Target,
 } from "lucide-react";
 import type { AssistantMessage } from "@/types/ai";
-import type { EngineeringBlueprint, StageStatus } from "@/types/engineering";
+import type {
+  EngineeringAnalysis,
+  EngineeringBlueprint,
+  ProjectAlternative,
+  StageStatus,
+} from "@/types/engineering";
 import type { EngineeringProject, ProjectConstraints } from "@/types/project";
 import {
   applyBlueprintToProject,
   computeProjectFeasibility,
   getNextRecommendedAction,
   getProjectProgress,
+  restoreOriginalProjectDesign,
+  selectProjectAlternative,
+  setProjectAlternatives,
+  shouldSuggestAlternatives,
   updateStageStatus,
 } from "@/lib/projects/workflow";
-import { EXPERIENCE_LEVEL_INFO } from "@/lib/engineering/disciplines";
-import {
-  getProjectRepository,
-  ProjectStorageError,
-} from "@/lib/storage/project-repository";
+import { DISCIPLINE_INFO, EXPERIENCE_LEVEL_INFO } from "@/lib/engineering/disciplines";
+import { getProjectRepository, ProjectStorageError } from "@/lib/storage/project-repository";
 import { postJson } from "@/lib/utils/client-api";
 import { nowIso } from "@/lib/utils/id";
-import { formatDate, formatHours, formatUsd } from "@/lib/utils/format";
+import { cn, formatDate, formatHours, formatUsd } from "@/lib/utils/format";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -50,17 +63,49 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
 import {
   AiProvenanceBadge,
+  BudgetStatusBadge,
   ComplexityBadge,
   DisciplineBadge,
+  OverallStatusBadge,
   ProjectStatusBadge,
+  ResourceStatusBadge,
+  TimeStatusBadge,
 } from "@/components/engineering/badges";
+import { AlternativesPanel } from "@/components/engineering/alternatives-panel";
+import { ArchitectureMap } from "@/components/engineering/architecture-map";
 import { ComponentList } from "@/components/engineering/component-list";
 import { FeasibilitySummary } from "@/components/engineering/feasibility-summary";
 import { InterpretationReview } from "@/components/engineering/interpretation-review";
+import { RequirementsPanel } from "@/components/engineering/requirements-panel";
 import { StageList } from "@/components/engineering/stage-list";
 import { SubsystemList } from "@/components/engineering/subsystem-list";
 import { AssistantPanel } from "@/components/assistant/assistant-panel";
 import { WorkspaceSkeleton } from "@/components/projects/workspace-skeleton";
+
+type TabId =
+  | "overview"
+  | "requirements"
+  | "architecture"
+  | "subsystems"
+  | "components"
+  | "feasibility"
+  | "alternatives"
+  | "roadmap";
+
+const TABS: {
+  id: TabId;
+  label: string;
+  icon: typeof LayoutDashboard;
+}[] = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "requirements", label: "Engineering Requirements", icon: ListChecks },
+  { id: "architecture", label: "System Architecture", icon: Network },
+  { id: "subsystems", label: "Subsystems", icon: ListTree },
+  { id: "components", label: "Components", icon: Cpu },
+  { id: "feasibility", label: "Feasibility", icon: Gauge },
+  { id: "alternatives", label: "Alternatives", icon: GitBranch },
+  { id: "roadmap", label: "Development Roadmap", icon: Route },
+];
 
 function MetaItem({ label, value }: { label: string; value: string }) {
   return (
@@ -84,14 +129,38 @@ function BulletItems({ items }: { items: string[] }) {
   );
 }
 
+/** Snapshot of the student's constraints used for AI and analysis requests. */
+function constraintsFromProject(project: EngineeringProject, titleOverride?: string): ProjectConstraints {
+  return {
+    discipline: project.discipline,
+    experienceLevel: project.experienceLevel,
+    budget: project.budget,
+    availableTools: project.availableTools,
+    availableMaterials: project.availableMaterials,
+    availableTime: project.availableTime,
+    desiredOutcome: project.desiredOutcome,
+    projectName: titleOverride ?? project.title,
+    projectMode: project.projectMode ?? "individual",
+    availableSoftware: project.availableSoftware ?? [],
+    possessedSkills: project.possessedSkills ?? [],
+    clarifications: project.clarifications ?? [],
+  };
+}
+
 export function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<EngineeringProject | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
+  const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [storageError, setStorageError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [alternativesError, setAlternativesError] = useState<string | null>(null);
   const [busyStageId, setBusyStageId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [rechecking, setRechecking] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [generatingAlternatives, setGeneratingAlternatives] = useState(false);
+  const [applyingAlternative, setApplyingAlternative] = useState(false);
   const [supervisionAcknowledged, setSupervisionAcknowledged] = useState(false);
 
   useEffect(() => {
@@ -168,22 +237,31 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 
     setGenerating(true);
     setActionError(null);
-    const constraints: ProjectConstraints = {
-      discipline: project.discipline,
-      experienceLevel: project.experienceLevel,
-      budget: project.budget,
-      availableTools: project.availableTools,
-      availableMaterials: project.availableMaterials,
-      availableTime: project.availableTime,
-      desiredOutcome: project.desiredOutcome,
-    };
+    const constraints = constraintsFromProject(project);
 
     try {
+      let analysis: EngineeringAnalysis | null = project.engineeringAnalysis ?? null;
+      if (!analysis) {
+        const analyzed = await postJson<{ analysis: EngineeringAnalysis }>("/api/ai/analyze-idea", {
+          interpretation,
+          constraints,
+          clarifications: project.clarifications ?? [],
+        });
+        analysis = analyzed.analysis;
+      }
       const data = await postJson<{ blueprint: EngineeringBlueprint }>(
         "/api/ai/generate-blueprint",
-        { interpretation, constraints },
+        {
+          interpretation,
+          constraints,
+          analysis,
+          clarifications: project.clarifications ?? [],
+        },
       );
-      const next = applyBlueprintToProject(project, data.blueprint, { now: nowIso() });
+      const next = applyBlueprintToProject(project, data.blueprint, {
+        now: nowIso(),
+        analysis,
+      });
       await persist(next);
     } catch (caught) {
       setActionError(
@@ -196,6 +274,100 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     }
   }
 
+  async function handleAnalyzeIdea() {
+    if (!project?.interpretation) return;
+    if (project.interpretation.safetyAssessment.status === "restricted") return;
+    setAnalyzing(true);
+    setAnalysisError(null);
+    try {
+      const data = await postJson<{ analysis: EngineeringAnalysis }>("/api/ai/analyze-idea", {
+        interpretation: project.interpretation,
+        constraints: constraintsFromProject(project),
+        clarifications: project.clarifications ?? [],
+      });
+      const next: EngineeringProject = {
+        ...project,
+        engineeringAnalysis: data.analysis,
+        updatedAt: nowIso(),
+      };
+      await persist(next);
+    } catch (caught) {
+      setAnalysisError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not analyze this idea. Please try again.",
+      );
+    } finally {
+      setAnalyzing(false);
+    }
+  }
+
+  async function handleGenerateAlternatives() {
+    if (!project?.interpretation || !project.blueprint) return;
+    setGeneratingAlternatives(true);
+    setAlternativesError(null);
+    try {
+      const data = await postJson<{ alternatives: ProjectAlternative[] }>(
+        "/api/ai/generate-alternatives",
+        {
+          interpretation: project.interpretation,
+          constraints: constraintsFromProject(project),
+          blueprint: project.blueprint,
+        },
+      );
+      const next = setProjectAlternatives(project, data.alternatives ?? [], nowIso());
+      await persist(next);
+    } catch (caught) {
+      setAlternativesError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not propose alternatives. Please try again.",
+      );
+    } finally {
+      setGeneratingAlternatives(false);
+    }
+  }
+
+  async function handleSelectAlternative(alternativeId: string, reason: string) {
+    if (!project?.blueprint) return;
+    setApplyingAlternative(true);
+    setAlternativesError(null);
+    try {
+      const next = selectProjectAlternative(project, alternativeId, reason, nowIso());
+      if (next !== project) {
+        await persist(next);
+      } else {
+        setAlternativesError("That alternative is no longer available. Generate alternatives again.");
+      }
+    } catch (caught) {
+      setAlternativesError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not apply this alternative. Please try again.",
+      );
+    } finally {
+      setApplyingAlternative(false);
+    }
+  }
+
+  async function handleRestoreOriginal() {
+    if (!project?.originalBlueprint) return;
+    setApplyingAlternative(true);
+    setAlternativesError(null);
+    try {
+      const next = restoreOriginalProjectDesign(project, nowIso());
+      await persist(next);
+    } catch (caught) {
+      setAlternativesError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not restore the original design. Please try again.",
+      );
+    } finally {
+      setApplyingAlternative(false);
+    }
+  }
+
   async function handleMessages(messages: AssistantMessage[]) {
     if (!project) return;
     const next: EngineeringProject = {
@@ -204,6 +376,19 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
       updatedAt: nowIso(),
     };
     await persist(next);
+  }
+
+  function handleTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    let nextIndex = index;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % TABS.length;
+    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = TABS.length - 1;
+    const nextTab = TABS[nextIndex];
+    setActiveTab(nextTab.id);
+    document.getElementById(`workspace-tab-${nextTab.id}`)?.focus();
   }
 
   if (loadState === "loading") return <WorkspaceSkeleton />;
@@ -310,9 +495,10 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
             <div>
               <CardTitle>Generate your blueprint</CardTitle>
               <CardDescription>
-                The AI will propose a component list, subsystems, tools, materials, risks, and
-                build stages. FORGE&apos;s deterministic engine then checks the plan against your
-                budget, tools, materials, and time.
+                The AI first defines the engineering problem, disciplines, and technical challenges.
+                Then it proposes subsystems, components, tools, materials, risks, and build stages.
+                FORGE&apos;s deterministic engine checks the plan against your budget, tools,
+                materials, skills, software, and time.
               </CardDescription>
             </div>
             <AiProvenanceBadge />
@@ -364,7 +550,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                     }
                   >
                     {generating ? null : <Sparkles className="h-4 w-4" aria-hidden />}
-                    {generating ? "Generating blueprint…" : "Generate blueprint"}
+                    {generating ? "Analyzing and generating blueprint…" : "Generate blueprint"}
                   </Button>
                   <Link href="/projects" className={buttonClasses({ variant: "secondary" })}>
                     Back to projects
@@ -372,7 +558,8 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                 </div>
                 {generating ? (
                   <p className="text-xs text-ink-muted" role="status">
-                    The AI is drafting the blueprint. This can take up to a minute.
+                    The AI is analyzing the engineering problem and drafting the blueprint. This
+                    can take up to a minute.
                   </p>
                 ) : null}
               </>
@@ -390,22 +577,29 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   /* ---------------------------------------------------------------------- */
   /* Full workspace with blueprint                                          */
   /* ---------------------------------------------------------------------- */
+  const analysis = project.engineeringAnalysis ?? null;
+  const selectedAlternative = project.selectedAlternative ?? null;
+  const alternatives = project.alternatives ?? [];
   const progress = getProjectProgress(project);
   const nextAction = getNextRecommendedAction(project);
+  const suggestAlternatives = shouldSuggestAlternatives(project.feasibility);
+  const softwareNeeded = blueprint.requiredSoftware ?? [];
+
   const suggestions: string[] = ["What should I do first?"];
   const firstComponent = blueprint.components[0];
-  if (firstComponent) suggestions.push(`Why do I need a ${firstComponent.name.toLowerCase()}?`);
-  if (project.feasibility) suggestions.push("What is limiting this project?");
-  if (project.budget != null) suggestions.push("What if my budget was lower?");
+  if (firstComponent) suggestions.push(`Why does this project need a ${firstComponent.name.toLowerCase()}?`);
+  if (suggestAlternatives) suggestions.push("How could I make the project cheaper or simpler?");
+  else if (project.feasibility) suggestions.push("What is limiting this project?");
+  const firstSkill = project.feasibility?.skillAssessment?.skillsToLearn[0];
+  if (firstSkill) suggestions.push(`What should I learn before ${firstSkill.toLowerCase()}?`);
+  else if (selectedAlternative) suggestions.push(`What changed in ${selectedAlternative.alternativeName}?`);
 
-  const anchorLinks = [
-    { href: "#overview", label: "Overview" },
-    { href: "#subsystems", label: "Subsystems" },
-    { href: "#components", label: `Components (${blueprint.components.length})` },
-    { href: "#stages", label: `Stages (${progress.completedStages}/${progress.totalStages})` },
-    { href: "#feasibility", label: "Feasibility" },
-    { href: "#assistant", label: "Assistant" },
-  ];
+  const tabCounts = (id: TabId): string | null => {
+    if (id === "components") return String(blueprint.components.length);
+    if (id === "roadmap") return `${progress.completedStages}/${progress.totalStages}`;
+    if (id === "subsystems") return String(blueprint.subsystems.length);
+    return null;
+  };
 
   return (
     <div className="space-y-5">
@@ -430,6 +624,9 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
           <Badge tone="outline">
             Experience: {EXPERIENCE_LEVEL_INFO[project.experienceLevel].label}
           </Badge>
+          <Badge tone="outline">
+            {project.projectMode === "team" ? "Team project" : "Individual project"}
+          </Badge>
         </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">
           {project.title}
@@ -439,17 +636,57 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         </p>
       </div>
 
-      <nav aria-label="Workspace sections" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-        {anchorLinks.map((link) => (
-          <a
-            key={link.href}
-            href={link.href}
-            className="whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-accent/40 hover:text-ink"
-          >
-            {link.label}
-          </a>
-        ))}
-      </nav>
+      {/* Workspace tabs */}
+      <div className="-mx-1 overflow-x-auto px-1 pb-1">
+        <div
+          role="tablist"
+          aria-label="Workspace sections"
+          className="inline-flex min-w-full gap-0.5 border-b border-line"
+        >
+          {TABS.map((tab, index) => {
+            const isActive = activeTab === tab.id;
+            const Icon = tab.icon;
+            const count = tabCounts(tab.id);
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`workspace-tab-${tab.id}`}
+                aria-selected={isActive}
+                aria-controls={`workspace-panel-${tab.id}`}
+                tabIndex={isActive ? 0 : -1}
+                onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+                className={cn(
+                  "-mb-px inline-flex items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                  isActive
+                    ? "border-accent bg-surface-subtle/60 text-ink"
+                    : "border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink",
+                )}
+              >
+                <Icon
+                  className={cn("h-3.5 w-3.5", isActive ? "text-accent" : "text-ink-faint")}
+                  aria-hidden
+                />
+                {tab.label}
+                {count ? (
+                  <span className="font-mono text-[10px] font-normal text-ink-faint">{count}</span>
+                ) : null}
+                {tab.id === "alternatives" && selectedAlternative ? (
+                  <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
+                ) : null}
+                {tab.id === "alternatives" && suggestAlternatives && !selectedAlternative ? (
+                  <span
+                    className="ml-0.5 h-1.5 w-1.5 rounded-full bg-warn"
+                    aria-label="Constraint conflict"
+                  />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {storageError ? (
         <Alert tone="warn" title="Changes not saved" role="status">
@@ -470,236 +707,507 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-8">
-          {/* Overview */}
-          <Card id="overview" className="scroll-mt-24">
-            <CardHeader>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle>Project overview</CardTitle>
-                  <AiProvenanceBadge />
-                </div>
-                <CardDescription>
-                  Your reviewed objective and the AI system overview. Verify details as you build.
-                </CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="rounded-md border border-accent/30 bg-accent/5 p-4">
-                <div className="flex items-center gap-2">
-                  <Target className="h-4 w-4 text-accent" aria-hidden />
-                  <SectionLabel className="text-accent">Engineering objective</SectionLabel>
-                </div>
-                <p className="mt-2 text-[15px] font-medium leading-relaxed text-ink">
-                  {project.objective}
-                </p>
-              </div>
-
-              <div>
-                <SectionLabel>System overview</SectionLabel>
-                <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-                  {blueprint.systemOverview}
-                </p>
-              </div>
-
-              <dl className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">
-                <MetaItem
-                  label="Budget"
-                  value={project.budget != null ? formatUsd(project.budget) : "Not provided"}
-                />
-                <MetaItem
-                  label="Time available"
-                  value={
-                    project.availableTime.totalHours != null
-                      ? formatHours(project.availableTime.totalHours)
-                      : "Not provided"
-                  }
-                />
-                <MetaItem
-                  label="Build estimate"
-                  value={
-                    blueprint.estimatedTotalHours != null
-                      ? formatHours(blueprint.estimatedTotalHours)
-                      : "Not estimated"
-                  }
-                />
-                <MetaItem
-                  label="Experience level"
-                  value={EXPERIENCE_LEVEL_INFO[project.experienceLevel].label}
-                />
-              </dl>
-
-              {blueprint.testingObjectives.length > 0 || blueprint.safetyNotes.length > 0 ? (
-                <div className="grid gap-4 border-t border-line pt-4 md:grid-cols-2">
-                  {blueprint.testingObjectives.length > 0 ? (
-                    <div>
-                      <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                        <ListChecks className="h-4 w-4 text-info" aria-hidden />
-                        Testing objectives
-                      </h3>
-                      <div className="mt-2">
-                        <BulletItems items={blueprint.testingObjectives} />
-                      </div>
-                    </div>
-                  ) : null}
-                  {blueprint.safetyNotes.length > 0 ? (
-                    <div>
-                      <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                        <ShieldExclamationPoint className="h-4 w-4 text-warn" aria-hidden />
-                        Safety notes
-                      </h3>
-                      <div className="mt-2">
-                        <BulletItems items={blueprint.safetyNotes} />
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-
-              <details className="rounded-md border border-line bg-surface-subtle px-3.5 py-3">
-                <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">
-                  Original idea, assumptions, and unverified items
-                </summary>
-                <div className="mt-3 space-y-3">
+        <div className="min-w-0 lg:col-span-8">
+          <div
+            role="tabpanel"
+            id={`workspace-panel-${activeTab}`}
+            aria-labelledby={`workspace-tab-${activeTab}`}
+            tabIndex={0}
+            className="space-y-5 focus-visible:outline-none"
+          >
+            {/* ------------------------------ Overview ------------------------------ */}
+            {activeTab === "overview" ? (
+              <Card>
+                <CardHeader>
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
-                      Your original idea
-                    </p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-muted">
-                      {project.originalIdea}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle>Project overview</CardTitle>
+                      <AiProvenanceBadge />
+                    </div>
+                    <CardDescription>
+                      What you are building, what FORGE found, and the current constraint picture.
+                    </CardDescription>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {selectedAlternative ? (
+                    <div className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-accent/40 bg-accent/[0.06] p-3.5">
+                      <div className="min-w-0">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-accent">
+                          Active alternative design
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-ink">
+                          {selectedAlternative.alternativeName}
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                          {selectedAlternative.reason}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setActiveTab("alternatives")}
+                        className="shrink-0"
+                      >
+                        View alternatives
+                      </Button>
+                    </div>
+                  ) : null}
+
+                  <div className="rounded-md border border-accent/30 bg-accent/5 p-4">
+                    <div className="flex items-center gap-2">
+                      <Target className="h-4 w-4 text-accent" aria-hidden />
+                      <SectionLabel className="text-accent">Engineering objective</SectionLabel>
+                    </div>
+                    <p className="mt-2 text-[15px] font-medium leading-relaxed text-ink">
+                      {project.objective}
                     </p>
                   </div>
-                  {blueprint.assumptions.length > 0 ? (
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
-                        Blueprint assumptions
+
+                  {project.feasibility ? (
+                    <div className="rounded-md border border-line bg-surface-subtle p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <OverallStatusBadge status={project.feasibility.overallAssessment.status} />
+                          <BudgetStatusBadge status={project.feasibility.budgetAssessment.status} />
+                          <ResourceStatusBadge
+                            status={project.feasibility.resourceAssessment.status}
+                          />
+                          <TimeStatusBadge status={project.feasibility.timeAssessment.status} />
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setActiveTab("feasibility")}
+                        >
+                          Open feasibility
+                        </Button>
+                      </div>
+                      <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                        {project.feasibility.overallAssessment.summary}
                       </p>
-                      <div className="mt-1">
-                        <BulletItems items={blueprint.assumptions} />
+                      {suggestAlternatives && !selectedAlternative ? (
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-warn/30 bg-warn-soft/50 px-3 py-2">
+                          <p className="text-xs leading-relaxed text-warn">
+                            Your plan has constraint conflicts. FORGE can propose realistic
+                            alternatives that keep your objective.
+                          </p>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setActiveTab("alternatives")}
+                          >
+                            View alternatives
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <div>
+                    <SectionLabel>System overview</SectionLabel>
+                    <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                      {blueprint.systemOverview}
+                    </p>
+                  </div>
+
+                  {analysis ? (
+                    <div className="rounded-md border border-line bg-surface-subtle p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <SectionLabel>Engineering problem definition</SectionLabel>
+                          <p className="mt-1.5 text-sm leading-relaxed text-ink">
+                            {analysis.requirements.problemStatement}
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setActiveTab("requirements")}
+                          className="shrink-0"
+                        >
+                          Open requirements
+                        </Button>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
+                        {analysis.disciplines.map((entry) => (
+                          <Badge key={entry.discipline} tone="neutral">
+                            {DISCIPLINE_INFO[entry.discipline].label}
+                          </Badge>
+                        ))}
+                        <Badge tone="outline">
+                          {analysis.challenges.length} technical challenges
+                        </Badge>
                       </div>
                     </div>
                   ) : null}
-                  {blueprint.unverifiedItems.length > 0 ? (
-                    <div>
+
+                  <dl className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <MetaItem
+                      label="Budget"
+                      value={project.budget != null ? formatUsd(project.budget) : "Not provided"}
+                    />
+                    <MetaItem
+                      label="Time available"
+                      value={
+                        project.availableTime.totalHours != null
+                          ? formatHours(project.availableTime.totalHours)
+                          : "Not provided"
+                      }
+                    />
+                    <MetaItem
+                      label="Build estimate"
+                      value={
+                        blueprint.estimatedTotalHours != null
+                          ? formatHours(blueprint.estimatedTotalHours)
+                          : "Not estimated"
+                      }
+                    />
+                    <MetaItem
+                      label="Experience level"
+                      value={EXPERIENCE_LEVEL_INFO[project.experienceLevel].label}
+                    />
+                  </dl>
+
+                  {project.availableSoftware && project.availableSoftware.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                        Software available:
+                      </span>
+                      {project.availableSoftware.map((item) => (
+                        <Badge key={item} tone="neutral" className="normal-case tracking-normal">
+                          {item}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {blueprint.testingObjectives.length > 0 || blueprint.safetyNotes.length > 0 ? (
+                    <div className="grid gap-4 border-t border-line pt-4 md:grid-cols-2">
+                      {blueprint.testingObjectives.length > 0 ? (
+                        <div>
+                          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                            <ListChecks className="h-4 w-4 text-info" aria-hidden />
+                            Testing objectives
+                          </h3>
+                          <div className="mt-2">
+                            <BulletItems items={blueprint.testingObjectives} />
+                          </div>
+                        </div>
+                      ) : null}
+                      {blueprint.safetyNotes.length > 0 ? (
+                        <div>
+                          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                            <ShieldExclamationPoint className="h-4 w-4 text-warn" aria-hidden />
+                            Safety notes
+                          </h3>
+                          <div className="mt-2">
+                            <BulletItems items={blueprint.safetyNotes} />
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <details className="rounded-md border border-line bg-surface-subtle px-3.5 py-3">
+                    <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">
+                      Original idea, assumptions, and unverified items
+                    </summary>
+                    <div className="mt-3 space-y-3">
+                      <div>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                          Your original idea
+                        </p>
+                        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-muted">
+                          {project.originalIdea}
+                        </p>
+                      </div>
+                      {blueprint.assumptions.length > 0 ? (
+                        <div>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                            Blueprint assumptions
+                          </p>
+                          <div className="mt-1">
+                            <BulletItems items={blueprint.assumptions} />
+                          </div>
+                        </div>
+                      ) : null}
+                      {blueprint.unverifiedItems.length > 0 ? (
+                        <div>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                            Unverified items
+                          </p>
+                          <div className="mt-1">
+                            <BulletItems items={blueprint.unverifiedItems} />
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  </details>
+                </CardContent>
+              </Card>
+            ) : null}
+
+            {/* ---------------------------- Requirements ---------------------------- */}
+            {activeTab === "requirements" ? (
+              <Card>
+                <CardHeader>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle>Engineering requirements</CardTitle>
+                      {analysis ? <AiProvenanceBadge /> : null}
+                    </div>
+                    <CardDescription>
+                      What problem this project solves, which disciplines are involved, what is
+                      known or assumed, and the technical challenges to solve.
+                    </CardDescription>
+                  </div>
+                  {!analysis && interpretation && interpretation.safetyAssessment.status !== "restricted" ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      loading={analyzing}
+                      onClick={() => void handleAnalyzeIdea()}
+                    >
+                      {analyzing ? null : <Sparkles className="h-3.5 w-3.5" aria-hidden />}
+                      {analyzing ? "Analyzing idea…" : "Analyze idea"}
+                    </Button>
+                  ) : null}
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {analysisError ? (
+                    <Alert tone="danger" role="alert" title="Analysis failed">
+                      {analysisError}
+                    </Alert>
+                  ) : null}
+                  {interpretation?.safetyAssessment.status === "restricted" && !analysis ? (
+                    <Alert tone="danger" title="Analysis is blocked">
+                      {interpretation.safetyAssessment.guidance}
+                    </Alert>
+                  ) : null}
+                  {analyzing ? (
+                    <p className="text-xs text-ink-muted" role="status">
+                      FORGE is defining the engineering problem, disciplines, and challenges. The
+                      current blueprint stays unchanged.
+                    </p>
+                  ) : null}
+                  <RequirementsPanel analysis={analysis} interpretation={interpretation} />
+                </CardContent>
+              </Card>
+            ) : null}
+
+            {/* ---------------------------- Architecture ---------------------------- */}
+            {activeTab === "architecture" ? (
+              <Card>
+                <CardHeader>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle>System architecture</CardTitle>
+                      <AiProvenanceBadge />
+                    </div>
+                    <CardDescription>
+                      A hierarchical map of the project and its subsystems. Columns follow
+                      dependency order: providers on the left, dependents on the right.
+                    </CardDescription>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {selectedAlternative ? (
+                    <Alert tone="info" title={`Showing: ${selectedAlternative.alternativeName}`}>
+                      This architecture comes from the selected alternative. Your original blueprint
+                      is saved in the Alternatives tab.
+                    </Alert>
+                  ) : null}
+                  <ArchitectureMap
+                    key={selectedAlternative?.alternativeId ?? "original"}
+                    title={project.title}
+                    subsystems={blueprint.subsystems}
+                    dependencies={blueprint.dependencyDetails ?? []}
+                    components={blueprint.components}
+                  />
+                  {softwareNeeded.length > 0 ? (
+                    <div className="rounded-md border border-line bg-surface-subtle p-3.5">
                       <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
-                        Unverified items
+                        Software and environments needed
                       </p>
-                      <div className="mt-1">
-                        <BulletItems items={blueprint.unverifiedItems} />
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {softwareNeeded.map((item) => (
+                          <Badge key={item} tone="neutral" className="normal-case tracking-normal">
+                            {item}
+                          </Badge>
+                        ))}
                       </div>
                     </div>
                   ) : null}
-                </div>
-              </details>
-            </CardContent>
-          </Card>
+                </CardContent>
+              </Card>
+            ) : null}
 
-          {/* Subsystems */}
-          <Card id="subsystems" className="scroll-mt-24">
-            <CardHeader>
-              <div>
-                <CardTitle>Subsystems</CardTitle>
-                <CardDescription>
-                  How the system is divided into parts and how those parts depend on each other.
-                </CardDescription>
-              </div>
-              <AiProvenanceBadge />
-            </CardHeader>
-            <CardContent>
-              <SubsystemList subsystems={blueprint.subsystems} />
-            </CardContent>
-          </Card>
+            {/* ----------------------------- Subsystems ----------------------------- */}
+            {activeTab === "subsystems" ? (
+              <Card>
+                <CardHeader>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle>Subsystems</CardTitle>
+                      <Badge tone="neutral">{blueprint.subsystems.length} subsystems</Badge>
+                    </div>
+                    <CardDescription>
+                      Each subsystem&apos;s purpose, required functions, components, dependencies,
+                      challenges, and completion criteria.
+                    </CardDescription>
+                  </div>
+                  <AiProvenanceBadge />
+                </CardHeader>
+                <CardContent>
+                  <SubsystemList
+                    subsystems={blueprint.subsystems}
+                    components={blueprint.components}
+                    dependencies={blueprint.dependencyDetails ?? []}
+                  />
+                </CardContent>
+              </Card>
+            ) : null}
 
-          {/* Components */}
-          <Card id="components" className="scroll-mt-24">
-            <CardHeader>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle>Component list</CardTitle>
-                  <Badge tone="neutral">{blueprint.components.length} items</Badge>
-                </div>
-                <CardDescription>
-                  Preliminary parts proposed by AI. Prices and specifications are estimates and
-                  are not verified against supplier data.
-                </CardDescription>
-              </div>
-              <AiProvenanceBadge />
-            </CardHeader>
-            <ComponentList components={blueprint.components} />
-          </Card>
+            {/* ----------------------------- Components ----------------------------- */}
+            {activeTab === "components" ? (
+              <Card>
+                <CardHeader>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle>Preliminary component list</CardTitle>
+                      <Badge tone="neutral">{blueprint.components.length} items</Badge>
+                    </div>
+                    <CardDescription>
+                      Preliminary parts proposed by AI and linked to subsystems. Specifications,
+                      availability, compatibility, and prices are not verified. Estimate cost only
+                      where a basis exists; research the rest before buying.
+                    </CardDescription>
+                  </div>
+                  <AiProvenanceBadge />
+                </CardHeader>
+                <ComponentList
+                  components={blueprint.components}
+                  subsystems={blueprint.subsystems}
+                />
+              </Card>
+            ) : null}
 
-          {/* Stages */}
-          <Card id="stages" className="scroll-mt-24">
-            <CardHeader>
-              <div>
-                <CardTitle>Build stages</CardTitle>
-                <CardDescription>
-                  Work in order. Mark stages as you go to update progress. Progress is saved in
-                  this browser.
-                </CardDescription>
-              </div>
-              <div className="w-full max-w-[180px] space-y-1.5">
-                <div className="flex items-center justify-between text-xs text-ink-muted">
-                  <span>
-                    {progress.completedStages} of {progress.totalStages} complete
-                  </span>
-                  <span className="font-mono text-ink-faint">{progress.percent}%</span>
-                </div>
-                <Progress value={progress.percent} label="Build stage progress" />
-              </div>
-            </CardHeader>
-            <div className="px-4 pb-4 sm:px-5 sm:pb-5">
-              <StageList
-                stages={blueprint.stages}
-                components={blueprint.components}
-                onStatusChange={(stageId, nextStatus) =>
-                  void handleStageStatus(stageId, nextStatus)
-                }
-                busyStageId={busyStageId}
-              />
-            </div>
-          </Card>
-
-          {/* Feasibility */}
-          <Card id="feasibility" className="scroll-mt-24">
-            <CardHeader>
-              <div>
-                <CardTitle>Feasibility report</CardTitle>
-                <CardDescription>
-                  Deterministic checks of your budget, time, tools, materials, and data gaps. No
-                  AI is used for these numbers.
-                </CardDescription>
-              </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                loading={rechecking}
-                onClick={() => void handleRecheck()}
-              >
-                {rechecking ? null : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
-                Re-check
-              </Button>
-            </CardHeader>
-            <CardContent>
-              {project.feasibility ? (
-                <FeasibilitySummary report={project.feasibility} components={blueprint.components} />
-              ) : (
-                <div className="space-y-3">
-                  <p className="text-sm text-ink-muted">
-                    No feasibility report is stored for this project yet. Run the deterministic
-                    check to create one.
-                  </p>
-                  <Button onClick={() => void handleRecheck()} loading={rechecking}>
-                    Run feasibility check
+            {/* ----------------------------- Feasibility ---------------------------- */}
+            {activeTab === "feasibility" ? (
+              <Card>
+                <CardHeader>
+                  <div>
+                    <CardTitle>Feasibility report</CardTitle>
+                    <CardDescription>
+                      Deterministic checks of your budget, tools, materials, software, skills, time,
+                      and data gaps. No AI is used for these numbers.
+                    </CardDescription>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={rechecking}
+                    onClick={() => void handleRecheck()}
+                  >
+                    {rechecking ? null : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+                    Re-check
                   </Button>
+                </CardHeader>
+                <CardContent>
+                  {project.feasibility ? (
+                    <FeasibilitySummary
+                      report={project.feasibility}
+                      components={blueprint.components}
+                    />
+                  ) : (
+                    <div className="space-y-3">
+                      <p className="text-sm text-ink-muted">
+                        No feasibility report is stored for this project yet. Run the deterministic
+                        check to create one.
+                      </p>
+                      <Button onClick={() => void handleRecheck()} loading={rechecking}>
+                        Run feasibility check
+                      </Button>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            ) : null}
+
+            {/* ----------------------------- Alternatives --------------------------- */}
+            {activeTab === "alternatives" ? (
+              <Card>
+                <CardHeader>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle>Project alternatives</CardTitle>
+                      <AiProvenanceBadge />
+                    </div>
+                    <CardDescription>
+                      Compare realistic alternative approaches when the current plan conflicts with
+                      your constraints. Selecting one updates this workspace without erasing your
+                      original idea.
+                    </CardDescription>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <AlternativesPanel
+                    alternatives={alternatives}
+                    selectedAlternative={selectedAlternative}
+                    originalBlueprintAvailable={Boolean(project.originalBlueprint)}
+                    shouldSuggest={suggestAlternatives}
+                    generating={generatingAlternatives}
+                    applying={applyingAlternative}
+                    error={alternativesError}
+                    onGenerate={() => void handleGenerateAlternatives()}
+                    onSelect={(alternativeId, reason) =>
+                      void handleSelectAlternative(alternativeId, reason)
+                    }
+                    onRestore={() => void handleRestoreOriginal()}
+                  />
+                </CardContent>
+              </Card>
+            ) : null}
+
+            {/* ------------------------------- Roadmap ------------------------------ */}
+            {activeTab === "roadmap" ? (
+              <Card>
+                <CardHeader>
+                  <div>
+                    <CardTitle>Development roadmap</CardTitle>
+                    <CardDescription>
+                      Work in order. Mark stages as you go to update progress. Progress is saved in
+                      this browser.
+                    </CardDescription>
+                  </div>
+                  <div className="w-full max-w-[180px] space-y-1.5">
+                    <div className="flex items-center justify-between text-xs text-ink-muted">
+                      <span>
+                        {progress.completedStages} of {progress.totalStages} complete
+                      </span>
+                      <span className="font-mono text-ink-faint">{progress.percent}%</span>
+                    </div>
+                    <Progress value={progress.percent} label="Build stage progress" />
+                  </div>
+                </CardHeader>
+                <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+                  <StageList
+                    stages={blueprint.stages}
+                    components={blueprint.components}
+                    onStatusChange={(stageId, nextStatus) =>
+                      void handleStageStatus(stageId, nextStatus)
+                    }
+                    busyStageId={busyStageId}
+                  />
                 </div>
-              )}
-            </CardContent>
-          </Card>
+              </Card>
+            ) : null}
+          </div>
         </div>
 
         {/* Aside */}
-        <aside className="space-y-5 lg:col-span-4">
+        <aside className="min-w-0 space-y-5 lg:col-span-4">
           <Card className="border-accent/35">
             <div className="p-4 sm:p-5">
               <div className="flex items-center gap-2">
@@ -743,23 +1251,40 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                   </Button>
                 ) : null}
                 {nextAction.stageId ? (
-                  <a
-                    href={`#stage-${nextAction.stageId}`}
-                    className={buttonClasses({ variant: "secondary", size: "sm" })}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setActiveTab("roadmap")}
                   >
                     View stage
-                  </a>
+                  </Button>
                 ) : null}
                 {nextAction.kind === "complete" ? (
-                  <a href="#feasibility" className={buttonClasses({ variant: "secondary", size: "sm" })}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setActiveTab("feasibility")}
+                  >
                     Review results
-                  </a>
+                  </Button>
                 ) : null}
               </div>
+              {suggestAlternatives && selectedAlternative == null ? (
+                <div className="mt-4 border-t border-line pt-3">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveTab("alternatives")}
+                    className="w-full"
+                  >
+                    View suggested alternatives
+                  </Button>
+                </div>
+              ) : null}
             </div>
           </Card>
 
-          <Card id="assistant" className="scroll-mt-24">
+          <Card>
             <CardHeader className="pb-3 sm:pb-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -767,7 +1292,8 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                   <AiProvenanceBadge />
                 </div>
                 <CardDescription>
-                  Answers use this project&apos;s data and deterministic feasibility report.
+                  Answers use this project&apos;s idea, analysis, architecture, constraints,
+                  alternatives, and deterministic feasibility report.
                 </CardDescription>
               </div>
               <Link
@@ -783,7 +1309,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                 project={project}
                 messages={project.assistantHistory}
                 onMessagesChange={handleMessages}
-                suggestions={suggestions}
+                suggestions={suggestions.slice(0, 4)}
                 className="h-[520px]"
               />
             </div>
@@ -794,8 +1320,9 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
               <Bot className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" aria-hidden />
               <p className="text-xs leading-relaxed text-ink-faint">
                 <span className="font-medium text-ink-muted">AI and engine stay separate.</span>{" "}
-                Blueprint details are AI preliminary. The feasibility report is computed by
-                FORGE&apos;s deterministic engine. If you change the plan, re-check it.
+                Problem definitions, architecture, components, and alternatives are AI
+                preliminary. Budget, resource, skill, time, and feasibility results are computed
+                by FORGE&apos;s deterministic engine. If you change the plan, re-check it.
               </p>
             </div>
           </Card>

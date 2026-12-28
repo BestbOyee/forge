@@ -120,6 +120,8 @@ export function summarizeReportForTool(report: FeasibilityReport): string {
       status: report.resourceAssessment.status,
       missingTools: report.resourceAssessment.missingTools,
       missingMaterials: report.resourceAssessment.missingMaterials,
+      missingSoftware: report.resourceAnalysis?.missingSoftware ?? [],
+      blockingResources: report.resourceAnalysis?.blockingResources ?? [],
       summary: report.resourceAssessment.summary,
     },
     time: {
@@ -134,6 +136,13 @@ export function summarizeReportForTool(report: FeasibilityReport): string {
       status: report.technicalAssessment.status,
       summary: report.technicalAssessment.summary,
     },
+    skills: report.skillAssessment
+      ? {
+          status: report.skillAssessment.status,
+          skillsToLearn: report.skillAssessment.skillsToLearn,
+          summary: report.skillAssessment.summary,
+        }
+      : null,
     recommendations: report.recommendations,
   });
 }

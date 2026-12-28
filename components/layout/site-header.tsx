@@ -7,6 +7,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   MessageSquare,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils/format";
@@ -28,11 +29,20 @@ const NAV_ITEMS: NavItem[] = [
     isActive: (pathname) => pathname === "/dashboard",
   },
   {
+    href: "/projects/new",
+    label: "Idea Studio",
+    shortLabel: "Idea Studio",
+    icon: Sparkles,
+    isActive: (pathname) => pathname === "/projects/new",
+  },
+  {
     href: "/projects",
     label: "My Projects",
     shortLabel: "Projects",
     icon: FolderKanban,
-    isActive: (pathname) => pathname === "/projects" || pathname.startsWith("/projects/"),
+    isActive: (pathname) =>
+      pathname === "/projects" ||
+      (pathname.startsWith("/projects/") && pathname !== "/projects/new"),
   },
   {
     href: "/explore",

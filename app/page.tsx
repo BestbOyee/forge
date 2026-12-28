@@ -10,34 +10,34 @@ const WORKFLOW_STEPS = [
     number: "01",
     icon: Bot,
     title: "Describe your idea",
-    body: "Tell FORGE what you want to build and what limits you have: budget, tools, materials, and time. The AI interprets your idea and keeps your intention.",
+    body: "Use Idea Studio to explain what you want to build in plain language. FORGE asks a few targeted questions when something essential is missing, then defines the engineering problem, disciplines, and technical challenges.",
   },
   {
     number: "02",
     icon: Gauge,
     title: "Check what is realistic",
-    body: "FORGE's deterministic engineering engine adds up estimated costs, compares your budget and time, and flags missing tools, materials, and unknown data.",
+    body: "FORGE maps subsystems, dependencies, and preliminary components, then its deterministic engine checks budget, tools, materials, software, skills, and time. When constraints conflict, FORGE proposes realistic alternatives.",
   },
   {
     number: "03",
     icon: Wrench,
     title: "Build, test, and ask",
-    body: "Follow ordered build stages in your project workspace. Mark progress, re-check feasibility, and ask the contextual assistant about your project.",
+    body: "Follow the roadmap in your tabbed project workspace. Compare alternatives, re-check feasibility, mark stage progress, and ask the contextual assistant about your actual project data.",
   },
 ];
 
 const AI_POINTS = [
-  "Turns a rough idea into a clear engineering objective.",
-  "Proposes subsystems, components, and build stages.",
-  "Explains concepts at your experience level.",
-  "Flags realism and safety concerns without replacing your idea.",
+  "Defines the engineering problem, disciplines, and challenges.",
+  "Proposes subsystems, dependency explanations, components, and build stages.",
+  "Suggests realistic alternatives when constraints conflict.",
+  "Explains concepts at your experience level without replacing your idea.",
 ];
 
 const ENGINE_POINTS = [
-  "Calculates component totals from quantities and unit estimates.",
-  "Compares known costs, tools, materials, and time with your limits.",
+  "Calculates component totals and separates estimates from confirmed costs.",
+  "Compares known costs, tools, materials, software, skills, and time with your limits.",
   "Reports missing or unknown data instead of inventing answers.",
-  "Re-runs instantly whenever you ask for a new check.",
+  "Re-runs instantly when you change the plan or select an alternative.",
 ];
 
 export default function HomePage() {

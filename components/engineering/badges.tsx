@@ -6,6 +6,7 @@ import type {
   OverallStatus,
   ResourceStatus,
   RiskSeverity,
+  SkillStatus,
   StageStatus,
   TechnicalStatus,
   TimeStatus,
@@ -19,6 +20,7 @@ import {
   OVERALL_STATUS_LABELS,
   RESOURCE_STATUS_LABELS,
   SEVERITY_LABELS,
+  SKILL_STATUS_LABELS,
   STAGE_STATUS_LABELS,
   TECHNICAL_STATUS_LABELS,
   TIME_STATUS_LABELS,
@@ -130,6 +132,12 @@ export function EngineProvenanceBadge() {
 export function RiskSeverityBadge({ severity }: { severity: RiskSeverity }) {
   const tone: BadgeTone = severity === "high" ? "danger" : severity === "medium" ? "warn" : "neutral";
   return <Badge tone={tone}>{SEVERITY_LABELS[severity]} risk</Badge>;
+}
+
+export function SkillStatusBadge({ status }: { status: SkillStatus }) {
+  const tone: BadgeTone =
+    status === "skills-available" ? "ok" : status === "skills-to-learn" ? "info" : "neutral";
+  return <Badge tone={tone}>{SKILL_STATUS_LABELS[status]}</Badge>;
 }
 
 export function UnresolvedSeverityBadge({ severity }: { severity: UnresolvedSeverity }) {

@@ -3,18 +3,22 @@ import type {
   IdeaInterpretation,
 } from "@/types/ai";
 import type {
+  EngineeringAnalysis,
   EngineeringBlueprint,
   FeasibilityInput,
   FeasibilityReport,
+  OverallStatus,
+  ProjectAlternative,
   StageStatus,
 } from "@/types/engineering";
 import type {
   EngineeringProject,
+  ProjectConstraints,
   ProjectIdeaRequest,
   ProjectStatus,
 } from "@/types/project";
-import { summarizeStageHours } from "@/lib/engineering/calculations/time";
 import { evaluateFeasibility } from "@/lib/engineering/feasibility/evaluate";
+import { buildFeasibilityInputFromBlueprint } from "@/lib/engineering/feasibility/inputs";
 
 /* -------------------------------------------------------------------------- */
 /* Project creation and updates                                               */
@@ -24,6 +28,8 @@ export interface CreateProjectInput {
   id: string;
   request: ProjectIdeaRequest;
   interpretation: IdeaInterpretation;
+  /** Engineering analysis, when it has already been generated. */
+  analysis?: EngineeringAnalysis | null;
   now?: string;
 }
 
@@ -31,12 +37,13 @@ export function createProjectFromInterpretation({
   id,
   request,
   interpretation,
+  analysis,
   now,
 }: CreateProjectInput): EngineeringProject {
   const timestamp = now ?? new Date().toISOString();
   return {
     id,
-    title: interpretation.title,
+    title: request.projectName?.trim() || interpretation.title,
     description: interpretation.summary,
     discipline: interpretation.discipline,
     originalIdea: request.idea,
@@ -55,18 +62,29 @@ export function createProjectFromInterpretation({
     blueprint: null,
     feasibility: null,
     assistantHistory: [],
+    projectMode: request.projectMode ?? "individual",
+    availableSoftware: [...(request.availableSoftware ?? [])],
+    possessedSkills: [...(request.possessedSkills ?? [])],
+    clarifications: [...(request.clarifications ?? [])],
+    engineeringAnalysis: analysis ?? null,
+    alternatives: [],
+    originalBlueprint: null,
+    selectedAlternative: null,
   };
 }
 
 export interface ApplyBlueprintOptions {
   /** Updated interpretation (for example after the student edited title or objective). */
   interpretation?: IdeaInterpretation;
+  /** Engineering analysis generated before the blueprint. */
+  analysis?: EngineeringAnalysis | null;
   now?: string;
 }
 
 /**
  * Attach a blueprint to a project, compute the deterministic feasibility report,
- * and mark the project as blueprint-ready.
+ * and mark the project as blueprint-ready. The first blueprint is preserved as
+ * `originalBlueprint` so later adaptive alternatives never erase it.
  */
 export function applyBlueprintToProject(
   project: EngineeringProject,
@@ -85,6 +103,11 @@ export function applyBlueprintToProject(
     discipline: interpretation?.discipline ?? project.discipline,
     complexity: blueprint.estimatedDifficulty,
     blueprint,
+    originalBlueprint: project.originalBlueprint ?? blueprint,
+    engineeringAnalysis:
+      options.analysis !== undefined ? options.analysis : (project.engineeringAnalysis ?? null),
+    alternatives: project.alternatives ?? [],
+    selectedAlternative: project.selectedAlternative ?? null,
   };
 
   const feasibility = computeProjectFeasibility(base, timestamp);
@@ -130,23 +153,23 @@ export function updateStageStatus(
 /* Feasibility helpers                                                        */
 /* -------------------------------------------------------------------------- */
 
+function constraintsFromProject(project: EngineeringProject): ProjectConstraints {
+  return {
+    discipline: project.discipline,
+    experienceLevel: project.experienceLevel,
+    budget: project.budget,
+    availableTools: project.availableTools,
+    availableMaterials: project.availableMaterials,
+    availableTime: project.availableTime,
+    desiredOutcome: project.desiredOutcome,
+    availableSoftware: project.availableSoftware ?? [],
+    possessedSkills: project.possessedSkills ?? [],
+  };
+}
+
 /** Translate a project into the explicit input of the deterministic engine. */
 export function buildFeasibilityInput(project: EngineeringProject): FeasibilityInput {
-  const blueprint = project.blueprint;
-  const stageHours = summarizeStageHours(blueprint?.stages ?? []);
-
-  return {
-    components: blueprint?.components ?? [],
-    availableBudget: project.budget,
-    requiredTools: blueprint?.requiredTools ?? [],
-    availableTools: project.availableTools,
-    requiredMaterials: blueprint?.requiredMaterials ?? [],
-    availableMaterials: project.availableMaterials,
-    availableTimeHours: project.availableTime.totalHours,
-    estimatedDurationHours: stageHours.estimatedDurationHours,
-    stagesWithoutTimeEstimate: stageHours.stagesWithoutEstimate,
-    technicalRisks: blueprint?.technicalRisks ?? [],
-  };
+  return buildFeasibilityInputFromBlueprint(project.blueprint, constraintsFromProject(project));
 }
 
 export function computeProjectFeasibility(
@@ -158,6 +181,94 @@ export function computeProjectFeasibility(
     ...input,
     ...(generatedAt !== undefined ? { generatedAt } : {}),
   });
+}
+
+/** True when constraints conflict or block progress, so alternatives are useful. */
+export function shouldSuggestAlternatives(report: FeasibilityReport | null): boolean {
+  if (!report) return false;
+  if (report.overallAssessment.status === "not-feasible") return true;
+  if (report.resourceAssessment.status === "missing-resources") return true;
+  if ((report.resourceAnalysis?.blockingResources.length ?? 0) > 0) return true;
+  return false;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Adaptive alternatives                                                      */
+/* -------------------------------------------------------------------------- */
+
+function cloneBlueprint(blueprint: EngineeringBlueprint): EngineeringBlueprint {
+  return JSON.parse(JSON.stringify(blueprint)) as EngineeringBlueprint;
+}
+
+/** Store generated alternatives without changing the active design. */
+export function setProjectAlternatives(
+  project: EngineeringProject,
+  alternatives: ProjectAlternative[],
+  now?: string,
+): EngineeringProject {
+  return {
+    ...project,
+    alternatives,
+    updatedAt: now ?? new Date().toISOString(),
+  };
+}
+
+/**
+ * Activate a generated alternative. The original idea, interpretation, and
+ * first blueprint are kept. The selection reason is recorded, and feasibility
+ * is recalculated deterministically for the new design.
+ */
+export function selectProjectAlternative(
+  project: EngineeringProject,
+  alternativeId: string,
+  reason?: string,
+  now?: string,
+): EngineeringProject {
+  const alternative = (project.alternatives ?? []).find((item) => item.id === alternativeId);
+  if (!alternative) return project;
+
+  const timestamp = now ?? new Date().toISOString();
+  const trimmedReason = reason?.trim();
+  const defaultReason =
+    alternative.fitsConstraintsBecause[0] ??
+    `Selected "${alternative.name}" because it better fits the stated constraints.`;
+  const originalBlueprint = project.originalBlueprint ?? project.blueprint ?? null;
+
+  const base: EngineeringProject = {
+    ...project,
+    blueprint: cloneBlueprint(alternative.blueprint),
+    originalBlueprint,
+    complexity: alternative.blueprint.estimatedDifficulty,
+    selectedAlternative: {
+      alternativeId: alternative.id,
+      alternativeName: alternative.name,
+      selectedAt: timestamp,
+      reason: (trimmedReason && trimmedReason.length > 0 ? trimmedReason : defaultReason).slice(0, 600),
+    },
+    updatedAt: timestamp,
+  };
+  const feasibility = computeProjectFeasibility(base, timestamp);
+  const next: EngineeringProject = { ...base, feasibility };
+  return { ...next, status: refreshProjectStatus(next) };
+}
+
+/** Switch back from an alternative to the preserved original blueprint. */
+export function restoreOriginalProjectDesign(
+  project: EngineeringProject,
+  now?: string,
+): EngineeringProject {
+  if (!project.originalBlueprint) return project;
+  const timestamp = now ?? new Date().toISOString();
+  const base: EngineeringProject = {
+    ...project,
+    blueprint: cloneBlueprint(project.originalBlueprint),
+    complexity: project.originalBlueprint.estimatedDifficulty,
+    selectedAlternative: null,
+    updatedAt: timestamp,
+  };
+  const feasibility = computeProjectFeasibility(base, timestamp);
+  const next: EngineeringProject = { ...base, feasibility };
+  return { ...next, status: refreshProjectStatus(next) };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -259,7 +370,15 @@ export function buildAssistantContext(project: EngineeringProject): AssistantPro
   const componentNames = new Map(
     (blueprint?.components ?? []).map((component) => [component.id, component.name]),
   );
+  const subsystemNames = new Map(
+    (blueprint?.subsystems ?? []).map((subsystem) => [subsystem.id, subsystem.name]),
+  );
   const feasibility = project.feasibility ?? (blueprint ? computeProjectFeasibility(project) : null);
+  const analysis = project.engineeringAnalysis ?? null;
+  const selectedAlternative = project.selectedAlternative ?? null;
+  const selectedAlternativeRecord = selectedAlternative
+    ? (project.alternatives ?? []).find((item) => item.id === selectedAlternative.alternativeId) ?? null
+    : null;
 
   return {
     projectId: project.id,
@@ -273,6 +392,15 @@ export function buildAssistantContext(project: EngineeringProject): AssistantPro
     subsystems: (blueprint?.subsystems ?? []).map((subsystem) => ({
       name: subsystem.name,
       function: subsystem.function,
+      purpose: subsystem.purpose,
+      dependencies: (subsystem.dependencies ?? []).map(
+        (id) => subsystemNames.get(id) ?? id,
+      ),
+      componentNames: (subsystem.componentIds ?? [])
+        .map((id) => componentNames.get(id))
+        .filter((name): name is string => Boolean(name)),
+      completionCriteria: subsystem.completionCriteria ?? [],
+      majorChallenges: subsystem.majorChallenges ?? [],
     })),
     components: (blueprint?.components ?? []).map((component) => ({
       name: component.name,
@@ -282,6 +410,12 @@ export function buildAssistantContext(project: EngineeringProject): AssistantPro
       purpose: component.purpose,
       verificationStatus: component.verificationStatus,
       compatibilityRequirements: component.compatibilityRequirements,
+      whyNeeded: component.whyNeeded,
+      subsystemName: component.subsystemId
+        ? (subsystemNames.get(component.subsystemId) ?? null)
+        : null,
+      specifications: component.specifications,
+      supportingComponents: component.supportingComponents ?? [],
     })),
     stages: (blueprint?.stages ?? []).map((stage) => ({
       title: stage.title,
@@ -303,5 +437,48 @@ export function buildAssistantContext(project: EngineeringProject): AssistantPro
         }
       : null,
     feasibilityInput: buildFeasibilityInput(project),
+    originalIdea: project.originalIdea,
+    projectMode: project.projectMode ?? "individual",
+    availableTools: project.availableTools,
+    availableMaterials: project.availableMaterials,
+    availableSoftware: project.availableSoftware ?? [],
+    engineeringAnalysis: analysis
+      ? {
+          requirements: analysis.requirements,
+          disciplines: analysis.disciplines,
+          challenges: analysis.challenges,
+        }
+      : null,
+    dependencies: (blueprint?.dependencyDetails ?? []).map((dependency) => ({
+      subsystem: subsystemNames.get(dependency.subsystemId) ?? dependency.subsystemId,
+      dependsOn: subsystemNames.get(dependency.dependsOnId) ?? dependency.dependsOnId,
+      description: dependency.description,
+      ifUnavailable: dependency.ifUnavailable,
+    })),
+    alternatives: (project.alternatives ?? []).map((item) => ({
+      id: item.id,
+      name: item.name,
+      summary: item.summary,
+    })),
+    selectedAlternative: selectedAlternative
+      ? {
+          alternativeName: selectedAlternative.alternativeName,
+          reason: selectedAlternative.reason,
+          capabilitiesLost: selectedAlternativeRecord?.capabilitiesLost ?? [],
+          capabilitiesPreserved: selectedAlternativeRecord?.capabilitiesPreserved ?? [],
+        }
+      : null,
+    learning: feasibility?.skillAssessment
+      ? {
+          skillsToLearn: feasibility.skillAssessment.skillsToLearn,
+          difficultConcepts: feasibility.skillAssessment.difficultConcepts,
+          prerequisites: feasibility.skillAssessment.prerequisites,
+        }
+      : null,
   };
+}
+
+/** Status label helper for the workspace alternatives summary. */
+export function isConstraintConflict(status: OverallStatus): boolean {
+  return status === "not-feasible" || status === "feasible-with-caveats";
 }

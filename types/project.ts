@@ -1,11 +1,19 @@
 import type {
+  AlternativeSelection,
   ComplexityLevel,
+  EngineeringAnalysis,
   EngineeringBlueprint,
   EngineeringDiscipline,
   ExperienceLevel,
   FeasibilityReport,
+  ProjectAlternative,
+  ProjectMode,
 } from "./engineering";
-import type { AssistantMessage, IdeaInterpretation } from "./ai";
+import type {
+  AssistantMessage,
+  ClarificationAnswer,
+  IdeaInterpretation,
+} from "./ai";
 
 export const PROJECT_STATUSES = [
   "interpreted",
@@ -22,7 +30,10 @@ export interface TimeAvailable {
   totalHours: number | null;
 }
 
-/** Constraints and preferences that shape an engineering project. */
+/**
+ * Constraints and preferences that shape an engineering project.
+ * Phase 2 fields are optional so Phase 1 fixtures and stored projects stay valid.
+ */
 export interface ProjectConstraints {
   discipline: EngineeringDiscipline;
   experienceLevel: ExperienceLevel;
@@ -32,6 +43,16 @@ export interface ProjectConstraints {
   availableMaterials: string[];
   availableTime: TimeAvailable;
   desiredOutcome: string;
+  /** Optional project name. Leave blank to let FORGE suggest one. */
+  projectName?: string;
+  /** Individual or team project. */
+  projectMode?: ProjectMode;
+  /** Software or development environments the student can use. */
+  availableSoftware?: string[];
+  /** Skills the student says they already have. */
+  possessedSkills?: string[];
+  /** Answers to FORGE's clarifying questions. */
+  clarifications?: ClarificationAnswer[];
 }
 
 /** Payload sent to the idea interpretation endpoint. */
@@ -61,4 +82,17 @@ export interface EngineeringProject {
   blueprint: EngineeringBlueprint | null;
   feasibility: FeasibilityReport | null;
   assistantHistory: AssistantMessage[];
+  /* Phase 2 extensions (optional for projects saved before Phase 2). */
+  projectMode?: ProjectMode;
+  availableSoftware?: string[];
+  possessedSkills?: string[];
+  clarifications?: ClarificationAnswer[];
+  /** AI engineering problem definition, disciplines, and challenges. */
+  engineeringAnalysis?: EngineeringAnalysis | null;
+  /** Generated adaptive alternatives for the design they were created for. */
+  alternatives?: ProjectAlternative[];
+  /** The first blueprint, kept when a student selects an alternative. */
+  originalBlueprint?: EngineeringBlueprint | null;
+  /** Records which alternative is active and why it was selected. */
+  selectedAlternative?: AlternativeSelection | null;
 }

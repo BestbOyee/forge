@@ -1,9 +1,12 @@
 import type {
   BudgetStatus,
+  BuildPhase,
   ComponentCategory,
   OverallStatus,
+  RequirementSource,
   ResourceStatus,
   RiskSeverity,
+  SkillStatus,
   StageStatus,
   TechnicalStatus,
   TimeStatus,
@@ -24,10 +27,10 @@ export const COMPONENT_CATEGORY_LABELS: Record<ComponentCategory, string> = {
 };
 
 export const OVERALL_STATUS_LABELS: Record<OverallStatus, string> = {
-  feasible: "Feasible on paper",
-  "feasible-with-caveats": "Feasible with caveats",
-  "not-feasible": "Does not fit constraints yet",
-  unknown: "Not enough information",
+  feasible: "Feasible",
+  "feasible-with-caveats": "Feasible with modifications",
+  "not-feasible": "Significant constraints",
+  unknown: "Insufficient information",
 };
 
 export const BUDGET_STATUS_LABELS: Record<BudgetStatus, string> = {
@@ -54,6 +57,12 @@ export const TECHNICAL_STATUS_LABELS: Record<TechnicalStatus, string> = {
   verified: "Verified",
 };
 
+export const SKILL_STATUS_LABELS: Record<SkillStatus, string> = {
+  "skills-available": "Skills covered",
+  "skills-to-learn": "Skills to learn",
+  unknown: "Not assessed",
+};
+
 export const STAGE_STATUS_LABELS: Record<StageStatus, string> = {
   "not-started": "Not started",
   "in-progress": "In progress",
@@ -64,6 +73,7 @@ export const UNRESOLVED_CATEGORY_LABELS: Record<UnresolvedCategory, string> = {
   budget: "Budget",
   tools: "Tools",
   materials: "Materials",
+  software: "Software",
   time: "Time",
   technical: "Technical",
   information: "Information",
@@ -76,4 +86,20 @@ export const SEVERITY_LABELS: Record<RiskSeverity | UnresolvedSeverity, string> 
   info: "Info",
   warning: "Warning",
   critical: "Critical",
+};
+
+export const BUILD_PHASE_LABELS: Record<BuildPhase, string> = {
+  design: "Design",
+  acquisition: "Component acquisition",
+  construction: "Construction",
+  programming: "Programming",
+  integration: "Integration",
+  testing: "Testing",
+  iteration: "Iteration",
+};
+
+export const REQUIREMENT_SOURCE_LABELS: Record<RequirementSource, string> = {
+  student: "Provided by you",
+  assumption: "Assumption",
+  "needs-clarification": "Needs clarification",
 };

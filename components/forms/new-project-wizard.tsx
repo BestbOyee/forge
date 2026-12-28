@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Check,
   ChevronRight,
+  CircleHelp,
   Cog,
   Cpu,
   Leaf,
@@ -18,10 +19,17 @@ import {
 import {
   ENGINEERING_DISCIPLINES,
   EXPERIENCE_LEVELS,
+  type EngineeringAnalysis,
+  type EngineeringBlueprint,
   type EngineeringDiscipline,
   type ExperienceLevel,
+  type ProjectMode,
 } from "@/types/engineering";
-import type { IdeaInterpretation } from "@/types/ai";
+import type {
+  ClarificationAnswer,
+  ClarifyingQuestionsResult,
+  IdeaInterpretation,
+} from "@/types/ai";
 import type {
   EngineeringProject,
   ProjectConstraints,
@@ -38,24 +46,37 @@ import {
   ProjectStorageError,
 } from "@/lib/storage/project-repository";
 import { postJson } from "@/lib/utils/client-api";
-import { parseListInput } from "@/lib/utils/format";
-import { cn, formatHours, formatUsd } from "@/lib/utils/format";
+import { cn, formatHours, formatUsd, parseListInput } from "@/lib/utils/format";
 import { createId } from "@/lib/utils/id";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, SectionLabel } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { InterpretationReview } from "@/components/engineering/interpretation-review";
-import type { EngineeringBlueprint } from "@/types/engineering";
 
-type StepId = "idea" | "constraints" | "resources" | "review";
+type StepId = "idea" | "constraints" | "equipment" | "clarify" | "review";
 
 const STEPS: { id: StepId; label: string }[] = [
   { id: "idea", label: "Idea" },
   { id: "constraints", label: "Constraints" },
-  { id: "resources", label: "Equipment" },
+  { id: "equipment", label: "Equipment" },
+  { id: "clarify", label: "Clarify" },
   { id: "review", label: "Review" },
 ];
+
+const PROJECT_MODES: ProjectMode[] = ["individual", "team"];
+
+const PROJECT_MODE_INFO: Record<ProjectMode, { label: string; description: string }> = {
+  individual: {
+    label: "Individual project",
+    description: "You plan, build, and document it yourself.",
+  },
+  team: {
+    label: "Team project",
+    description: "Two or more students share tasks and skills.",
+  },
+};
 
 const DISCIPLINE_ICONS: Record<EngineeringDiscipline, ComponentType<{ className?: string }>> = {
   "robotics-electronics": Cpu,
@@ -68,6 +89,10 @@ function initialDiscipline(value: string | null): EngineeringDiscipline | null {
   return value && (ENGINEERING_DISCIPLINES as ReadonlyArray<string>).includes(value)
     ? (value as EngineeringDiscipline)
     : null;
+}
+
+function initialProjectMode(value: string | null): ProjectMode {
+  return value === "team" ? "team" : "individual";
 }
 
 function initialBudget(value: string | null): string {
@@ -86,23 +111,35 @@ export function NewProjectWizard() {
   const searchParams = useSearchParams();
 
   const [step, setStep] = useState<StepId>("idea");
+  const [projectName, setProjectName] = useState(() => searchParams.get("name") ?? "");
   const [idea, setIdea] = useState(() => searchParams.get("idea") ?? "");
   const [discipline, setDiscipline] = useState<EngineeringDiscipline | null>(() =>
     initialDiscipline(searchParams.get("discipline")),
   );
   const [desiredOutcome, setDesiredOutcome] = useState(() => searchParams.get("outcome") ?? "");
+  const [projectMode, setProjectMode] = useState<ProjectMode>(() =>
+    initialProjectMode(searchParams.get("mode")),
+  );
   const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>("beginner");
   const [budgetInput, setBudgetInput] = useState(() => initialBudget(searchParams.get("budget")));
   const [hoursPerWeekInput, setHoursPerWeekInput] = useState("");
   const [weeksInput, setWeeksInput] = useState("");
   const [toolsInput, setToolsInput] = useState(() => searchParams.get("tools") ?? "");
   const [materialsInput, setMaterialsInput] = useState(() => searchParams.get("materials") ?? "");
+  const [softwareInput, setSoftwareInput] = useState(() => searchParams.get("software") ?? "");
+  const [skillsInput, setSkillsInput] = useState(() => searchParams.get("skills") ?? "");
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [draftSaved, setDraftSaved] = useState(false);
   const [pending, setPending] = useState<"interpret" | "blueprint" | null>(null);
+
+  // Clarifying questions state
+  const [clarification, setClarification] = useState<ClarifyingQuestionsResult | null>(null);
+  const [clarifyAnswers, setClarifyAnswers] = useState<Record<string, string>>({});
+  const [clarifyLoading, setClarifyLoading] = useState(false);
+  const [clarifyError, setClarifyError] = useState<string | null>(null);
 
   const [interpretation, setInterpretation] = useState<IdeaInterpretation | null>(null);
   const [project, setProject] = useState<EngineeringProject | null>(null);
@@ -158,25 +195,47 @@ export function NewProjectWizard() {
     return { hoursPerWeek, weeks, error: null };
   }
 
-  function parseResources(): { tools: string[]; materials: string[]; errors: Record<string, string> } {
+  function parseResourceList(input: string, label: string): { items: string[]; error: string | null } {
+    const items = parseListInput(input);
+    if (items.length > 40) return { items, error: `List at most 40 ${label}.` };
+    if (items.some((item) => item.length > 80)) {
+      return { items, error: `Keep each ${label} name under 80 characters.` };
+    }
+    return { items, error: null };
+  }
+
+  function parseResources(): {
+    tools: string[];
+    materials: string[];
+    software: string[];
+    skills: string[];
+    errors: Record<string, string>;
+  } {
     const next: Record<string, string> = {};
-    const tools = parseListInput(toolsInput);
-    const materials = parseListInput(materialsInput);
-    if (tools.length > 40) next.tools = "List at most 40 tools.";
-    else if (tools.some((tool) => tool.length > 80)) {
-      next.tools = "Keep each tool name under 80 characters.";
-    }
-    if (materials.length > 40) next.materials = "List at most 40 materials.";
-    else if (materials.some((material) => material.length > 80)) {
-      next.materials = "Keep each material name under 80 characters.";
-    }
-    return { tools, materials, errors: next };
+    const tools = parseResourceList(toolsInput, "tools");
+    const materials = parseResourceList(materialsInput, "materials");
+    const software = parseResourceList(softwareInput, "software items");
+    const skills = parseResourceList(skillsInput, "skills");
+    if (tools.error) next.tools = tools.error;
+    if (materials.error) next.materials = materials.error;
+    if (software.error) next.software = software.error;
+    if (skills.error) next.skills = skills.error;
+    return {
+      tools: tools.items,
+      materials: materials.items,
+      software: software.items,
+      skills: skills.items,
+      errors: next,
+    };
   }
 
   function validateIdeaStep(): boolean {
     const next: Record<string, string> = {};
     if (idea.trim().length < 15) next.idea = "Describe your idea in at least 15 characters.";
     if (!discipline) next.discipline = "Choose the engineering discipline that fits best.";
+    if (projectName.trim().length > 0 && projectName.trim().length < 3) {
+      next.projectName = "Use at least 3 characters, or leave the project name blank.";
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -201,6 +260,9 @@ export function NewProjectWizard() {
     const next: Record<string, string> = {};
     if (idea.trim().length < 15) next.idea = "Describe your idea in at least 15 characters.";
     if (!discipline) next.discipline = "Choose the engineering discipline that fits best.";
+    if (projectName.trim().length > 0 && projectName.trim().length < 3) {
+      next.projectName = "Use at least 3 characters, or leave the project name blank.";
+    }
     const budget = parseBudget();
     if (budget.error) next.budget = budget.error;
     const time = parseTime();
@@ -216,19 +278,48 @@ export function NewProjectWizard() {
       errors: {},
       request: {
         idea: idea.trim(),
+        projectName: projectName.trim(),
+        projectMode,
         discipline,
         experienceLevel,
         budget: budget.value,
         availableTools: resources.tools,
         availableMaterials: resources.materials,
+        availableSoftware: resources.software,
+        possessedSkills: resources.skills,
         availableTime: {
           hoursPerWeek: time.hoursPerWeek,
           weeks: time.weeks,
           totalHours: computeTotalHours(time.hoursPerWeek, time.weeks),
         },
         desiredOutcome: desiredOutcome.trim(),
+        clarifications: [],
       },
     };
+  }
+
+  function collectClarificationAnswers(): ClarificationAnswer[] {
+    if (!clarification) return [];
+    return clarification.questions
+      .map((question) => ({
+        questionId: question.id,
+        question: question.question,
+        answer: (clarifyAnswers[question.id] ?? "").trim(),
+      }))
+      .filter((item) => item.answer.length > 0);
+  }
+
+  function validateClarifyStep(): boolean {
+    if (!clarification) return true;
+    const next: Record<string, string> = {};
+    for (const question of clarification.questions) {
+      if (question.required && !(clarifyAnswers[question.id] ?? "").trim()) {
+        next[`clarify-${question.id}`] =
+          'Answer this essential question, or write "Not sure yet" if you do not know.';
+      }
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
   }
 
   /* ---------------------------------------------------------------------- */
@@ -237,21 +328,48 @@ export function NewProjectWizard() {
 
   function handleContinue() {
     setApiError(null);
-    if (step === "idea" && validateIdeaStep()) setStep("constraints");
-    else if (step === "constraints" && validateConstraintsStep()) setStep("resources");
-    else if (step === "resources" && validateResourcesStep()) setStep("review");
+    if (step === "idea") {
+      if (validateIdeaStep()) {
+        setStep("constraints");
+        setErrors({});
+      }
+    } else if (step === "constraints") {
+      if (validateConstraintsStep()) {
+        setStep("equipment");
+        setErrors({});
+      }
+    } else if (step === "equipment") {
+      if (validateResourcesStep()) {
+        const { request, errors: validationErrors } = buildRequestFromState();
+        if (!request) {
+          setErrors(validationErrors);
+          return;
+        }
+        setStep("clarify");
+        setErrors({});
+        setClarification(null);
+        setClarifyError(null);
+        void requestClarifications(request);
+      }
+    } else if (step === "clarify") {
+      if (validateClarifyStep()) {
+        setErrors({});
+        setStep("review");
+      }
+    }
   }
 
   function handleBack() {
     setErrors({});
     setApiError(null);
     if (step === "constraints") setStep("idea");
-    else if (step === "resources") setStep("constraints");
-    else if (step === "review" && !interpretation) setStep("resources");
+    else if (step === "equipment") setStep("constraints");
+    else if (step === "clarify") setStep("equipment");
+    else if (step === "review" && !interpretation) setStep("clarify");
   }
 
   function handleStepClick(target: StepId) {
-    if (pending) return;
+    if (pending || clarifyLoading) return;
     const targetIndex = STEPS.findIndex((item) => item.id === target);
     if (targetIndex >= currentIndex) return;
     setErrors({});
@@ -272,25 +390,35 @@ export function NewProjectWizard() {
     setInterpretation(null);
     setSupervisionAcknowledged(false);
     setDraftSaved(false);
+    setClarification(null);
+    setClarifyAnswers({});
+    setClarifyError(null);
     setStep("idea");
   }
 
   function handleStartOver() {
     if (pending) return;
     setStep("idea");
+    setProjectName("");
     setIdea("");
     setDiscipline(null);
     setDesiredOutcome("");
+    setProjectMode("individual");
     setExperienceLevel("beginner");
     setBudgetInput("");
     setHoursPerWeekInput("");
     setWeeksInput("");
     setToolsInput("");
     setMaterialsInput("");
+    setSoftwareInput("");
+    setSkillsInput("");
     setErrors({});
     setApiError(null);
     setStorageWarning(null);
     setDraftSaved(false);
+    setClarification(null);
+    setClarifyAnswers({});
+    setClarifyError(null);
     setInterpretation(null);
     setProject(null);
     setEditedTitle("");
@@ -302,14 +430,73 @@ export function NewProjectWizard() {
   /* AI operations                                                          */
   /* ---------------------------------------------------------------------- */
 
-  async function handleInterpret() {
-    setApiError(null);
+  async function requestClarifications(request: ProjectIdeaRequest) {
+    setClarifyLoading(true);
+    setClarifyError(null);
+    try {
+      const data = await postJson<{ clarification: ClarifyingQuestionsResult }>(
+        "/api/ai/clarify-idea",
+        request,
+      );
+      setClarification(data.clarification);
+      setClarifyAnswers((previous) => {
+        const next: Record<string, string> = {};
+        for (const question of data.clarification.questions) {
+          next[question.id] = previous[question.id] ?? "";
+        }
+        return next;
+      });
+    } catch (caught) {
+      setClarification(null);
+      setClarifyError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "FORGE could not check your idea for missing details. You can retry or continue without clarifications.",
+      );
+    } finally {
+      setClarifyLoading(false);
+    }
+  }
+
+  function retryClarifications() {
     const { request, errors: validationErrors } = buildRequestFromState();
     if (!request) {
       setErrors(validationErrors);
-      if (validationErrors.idea || validationErrors.discipline) setStep("idea");
-      else if (validationErrors.budget || validationErrors.time) setStep("constraints");
-      else if (validationErrors.tools || validationErrors.materials) setStep("resources");
+      return;
+    }
+    setErrors({});
+    void requestClarifications(request);
+  }
+
+  function skipClarifications() {
+    setClarification(null);
+    setClarifyError(null);
+    setErrors({});
+    setStep("review");
+  }
+
+  async function handleInterpret() {
+    setApiError(null);
+    const { request: baseRequest, errors: validationErrors } = buildRequestFromState();
+    if (!baseRequest) {
+      setErrors(validationErrors);
+      if (validationErrors.idea || validationErrors.discipline || validationErrors.projectName) {
+        setStep("idea");
+      } else if (validationErrors.budget || validationErrors.time) setStep("constraints");
+      else if (
+        validationErrors.tools ||
+        validationErrors.materials ||
+        validationErrors.software ||
+        validationErrors.skills
+      ) {
+        setStep("equipment");
+      }
+      return;
+    }
+    const clarifications = collectClarificationAnswers();
+    const request: ProjectIdeaRequest = { ...baseRequest, clarifications };
+    if (!validateClarifyStep()) {
+      setStep("clarify");
       return;
     }
 
@@ -329,7 +516,11 @@ export function NewProjectWizard() {
         : created;
 
       setInterpretation(data.interpretation);
-      setEditedTitle(data.interpretation.title);
+      setEditedTitle(
+        request.projectName && request.projectName.trim().length > 0
+          ? request.projectName.trim()
+          : data.interpretation.title,
+      );
       setEditedObjective(data.interpretation.primaryObjective);
       setSupervisionAcknowledged(false);
       setProject(candidate);
@@ -379,6 +570,7 @@ export function NewProjectWizard() {
     }
 
     const reviewed: IdeaInterpretation = { ...interpretation, title, primaryObjective: objective };
+    const clarifications = project.clarifications ?? [];
     const constraints: ProjectConstraints = {
       discipline: project.discipline,
       experienceLevel: project.experienceLevel,
@@ -387,6 +579,11 @@ export function NewProjectWizard() {
       availableMaterials: project.availableMaterials,
       availableTime: project.availableTime,
       desiredOutcome: project.desiredOutcome,
+      projectName: title,
+      projectMode: project.projectMode ?? "individual",
+      availableSoftware: project.availableSoftware ?? [],
+      possessedSkills: project.possessedSkills ?? [],
+      clarifications,
     };
 
     setErrors({});
@@ -394,12 +591,23 @@ export function NewProjectWizard() {
     setPending("blueprint");
 
     try {
+      const analyzed = await postJson<{ analysis: EngineeringAnalysis }>("/api/ai/analyze-idea", {
+        interpretation: reviewed,
+        constraints,
+        clarifications,
+      });
       const data = await postJson<{ blueprint: EngineeringBlueprint }>(
         "/api/ai/generate-blueprint",
-        { interpretation: reviewed, constraints },
+        {
+          interpretation: reviewed,
+          constraints,
+          analysis: analyzed.analysis,
+          clarifications,
+        },
       );
       const withBlueprint = applyBlueprintToProject(project, data.blueprint, {
         interpretation: reviewed,
+        analysis: analyzed.analysis,
       });
       setProject(withBlueprint);
 
@@ -428,12 +636,15 @@ export function NewProjectWizard() {
   /* Render                                                                 */
   /* ---------------------------------------------------------------------- */
 
-  const reviewRequest = buildRequestFromState().request;
+  const baseRequestResult = buildRequestFromState();
+  const reviewRequest = baseRequestResult.request;
+  const reviewClarifications = collectClarificationAnswers();
   const previewTime = parseTime();
   const previewBudget = parseBudget();
   const busy = pending !== null;
   const restricted = interpretation?.safetyAssessment.status === "restricted";
   const supervisionAdvised = interpretation?.safetyAssessment.status === "supervision-advised";
+  const stepNumber = currentIndex + 1;
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -445,7 +656,7 @@ export function NewProjectWizard() {
               <button
                 type="button"
                 onClick={() => handleStepClick(item.id)}
-                disabled={index >= currentIndex || busy}
+                disabled={index >= currentIndex || busy || clarifyLoading}
                 aria-current={state === "current" ? "step" : undefined}
                 className={cn(
                   "flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
@@ -493,19 +704,42 @@ export function NewProjectWizard() {
 
       <Card>
         <div className="p-5 sm:p-6">
-          {/* ------------------------------ Step 1 ------------------------------ */}
+          {/* ------------------------------ Step 1: Idea ------------------------------ */}
           {step === "idea" ? (
             <div className="space-y-5">
               <div>
-                <SectionLabel>Step 1 of 4</SectionLabel>
+                <SectionLabel>
+                  Step {stepNumber} of {STEPS.length}
+                </SectionLabel>
                 <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
                   What do you want to build?
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted">
-                  Write your idea the way you would explain it to a friend or a teacher. Keep it
-                  ambitious. FORGE will keep your intention and show you what is realistic.
+                  Write your idea the way you would explain it to a friend or a teacher. No
+                  engineering words are required. FORGE will turn it into an engineering problem
+                  and show you what is realistic.
                 </p>
               </div>
+
+              <Field
+                label="Project name"
+                htmlFor="projectName"
+                optional
+                error={errors.projectName}
+                hint="Leave blank and FORGE will suggest a name after reading your idea."
+              >
+                <Input
+                  id="projectName"
+                  maxLength={90}
+                  value={projectName}
+                  onChange={(event) => {
+                    setProjectName(event.target.value);
+                    clearError("projectName");
+                  }}
+                  placeholder="e.g. Obstacle-Avoiding Rover"
+                  aria-invalid={errors.projectName ? true : undefined}
+                />
+              </Field>
 
               <Field
                 label="Your engineering idea"
@@ -522,17 +756,17 @@ export function NewProjectWizard() {
                     setIdea(event.target.value);
                     clearError("idea");
                   }}
-                  placeholder="For example: I want to build a small two-wheeled robot that follows a black line. I want to tune its sensors and measure how reliably it completes a curved track."
+                  placeholder="For example: I want to build a small rover that can navigate around obstacles without someone controlling it."
                   aria-invalid={errors.idea ? true : undefined}
                   aria-describedby={errors.idea ? "idea-error" : "idea-hint"}
                 />
               </Field>
 
               <fieldset aria-describedby={errors.discipline ? "discipline-error" : undefined}>
-                <legend className="text-sm font-medium text-ink">Engineering discipline</legend>
+                <legend className="text-sm font-medium text-ink">Primary discipline</legend>
                 <p id="discipline-hint" className="mt-1 text-xs leading-relaxed text-ink-faint">
-                  Pick the closest area. You do not need to be sure. The AI will suggest a change
-                  only if the idea clearly fits another discipline.
+                  Pick the closest area. You do not need to be sure. A project can involve more
+                  than one discipline, and FORGE will explain which ones apply.
                 </p>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   {ENGINEERING_DISCIPLINES.map((item) => {
@@ -602,7 +836,7 @@ export function NewProjectWizard() {
                   maxLength={600}
                   value={desiredOutcome}
                   onChange={(event) => setDesiredOutcome(event.target.value)}
-                  placeholder="For example: A robot that completes a curved track and a table of sensor readings."
+                  placeholder="For example: A rover that steers around obstacles on its own and a short test log."
                 />
               </Field>
 
@@ -615,19 +849,56 @@ export function NewProjectWizard() {
             </div>
           ) : null}
 
-          {/* ------------------------------ Step 2 ------------------------------ */}
+          {/* --------------------------- Step 2: Constraints --------------------------- */}
           {step === "constraints" ? (
             <div className="space-y-5">
               <div>
-                <SectionLabel>Step 2 of 4</SectionLabel>
+                <SectionLabel>
+                  Step {stepNumber} of {STEPS.length}
+                </SectionLabel>
                 <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
                   Your constraints
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted">
-                  These limits shape the blueprint. It is fine to leave budget or time blank if
-                  you are not sure yet. FORGE will mark those checks as unknown.
+                  These limits shape the blueprint and the feasibility check. It is fine to leave
+                  budget or time blank if you are not sure yet. FORGE will mark those checks as
+                  unknown instead of guessing.
                 </p>
               </div>
+
+              <fieldset>
+                <legend className="text-sm font-medium text-ink">Project type</legend>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {PROJECT_MODES.map((mode) => {
+                    const info = PROJECT_MODE_INFO[mode];
+                    const selected = projectMode === mode;
+                    return (
+                      <label
+                        key={mode}
+                        className={cn(
+                          "flex cursor-pointer flex-col gap-1 rounded-md border p-3 transition-colors focus-within:ring-2 focus-within:ring-accent/40",
+                          selected
+                            ? "border-accent/60 bg-accent/5"
+                            : "border-line bg-surface-subtle hover:border-line-strong",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="projectMode"
+                          value={mode}
+                          checked={selected}
+                          onChange={() => setProjectMode(mode)}
+                          className="sr-only"
+                        />
+                        <span className="text-sm font-medium text-ink">{info.label}</span>
+                        <span className="text-xs leading-relaxed text-ink-muted">
+                          {info.description}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
 
               <fieldset>
                 <legend className="text-sm font-medium text-ink">Your experience level</legend>
@@ -759,8 +1030,7 @@ export function NewProjectWizard() {
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
                 <Button variant="secondary" onClick={handleBack}>
-                  <ArrowLeft className="h-4 w-4" aria-hidden />
-                  Back
+                  <ArrowLeft className="h-4 w-4" aria-hidden /> Back
                 </Button>
                 <Button variant="primary" onClick={handleContinue}>
                   Continue
@@ -770,18 +1040,20 @@ export function NewProjectWizard() {
             </div>
           ) : null}
 
-          {/* ------------------------------ Step 3 ------------------------------ */}
-          {step === "resources" ? (
+          {/* ---------------------------- Step 3: Equipment ---------------------------- */}
+          {step === "equipment" ? (
             <div className="space-y-5">
               <div>
-                <SectionLabel>Step 3 of 4</SectionLabel>
+                <SectionLabel>
+                  Step {stepNumber} of {STEPS.length}
+                </SectionLabel>
                 <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
                   What do you already have?
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted">
-                  List the tools and materials you can use. FORGE will flag anything the blueprint
-                  needs that is missing from your list. Limited equipment is normal. Many good
-                  projects start with very little.
+                  List what you can use and what you can already do. These fields are optional.
+                  FORGE will flag anything the project needs that is missing from your list.
+                  Limited equipment is normal — many good projects start with very little.
                 </p>
               </div>
 
@@ -825,40 +1097,272 @@ export function NewProjectWizard() {
                 />
               </Field>
 
+              <Field
+                label="Software or development environments you can use"
+                htmlFor="software"
+                optional
+                error={errors.software}
+                hint="Separate items with commas. For example: Arduino IDE, Python, Fusion 360. Leave blank if you are not sure."
+              >
+                <Textarea
+                  id="software"
+                  rows={3}
+                  value={softwareInput}
+                  onChange={(event) => {
+                    setSoftwareInput(event.target.value);
+                    clearError("software");
+                  }}
+                  placeholder="Arduino IDE, Python, Tinkercad"
+                  aria-invalid={errors.software ? true : undefined}
+                />
+              </Field>
+
+              <Field
+                label="Skills you already have"
+                htmlFor="skills"
+                optional
+                error={errors.skills}
+                hint="Separate skills with commas. For example: Basic Python, Soldering, CAD sketching. Used to show what you still need to learn."
+              >
+                <Textarea
+                  id="skills"
+                  rows={3}
+                  value={skillsInput}
+                  onChange={(event) => {
+                    setSkillsInput(event.target.value);
+                    clearError("skills");
+                  }}
+                  placeholder="Basic Python, Soldering, Using a multimeter"
+                  aria-invalid={errors.skills ? true : undefined}
+                />
+              </Field>
+
               <p className="rounded-md border border-line bg-surface-subtle px-3.5 py-2.5 text-xs leading-relaxed text-ink-faint">
-                Equipment is matched by name only. FORGE does not check condition, quality, or
-                quantity of consumables.
+                Equipment and software are matched by name only. FORGE does not check condition,
+                licenses, quality, or quantity of consumables.
               </p>
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
                 <Button variant="secondary" onClick={handleBack}>
-                  <ArrowLeft className="h-4 w-4" aria-hidden />
-                  Back
+                  <ArrowLeft className="h-4 w-4" aria-hidden /> Back
                 </Button>
-                <Button variant="primary" onClick={handleContinue}>
-                  Review
+                <Button variant="primary" onClick={handleContinue} disabled={clarifyLoading}>
+                  Continue
                   <ArrowRight className="h-4 w-4" aria-hidden />
                 </Button>
               </div>
             </div>
           ) : null}
 
-          {/* ------------------------------ Step 4 ------------------------------ */}
+          {/* ----------------------------- Step 4: Clarify ----------------------------- */}
+          {step === "clarify" ? (
+            <div className="space-y-5">
+              <div>
+                <SectionLabel>
+                  Step {stepNumber} of {STEPS.length}
+                </SectionLabel>
+                <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
+                  Clarify your idea
+                </h2>
+                <p className="mt-1 text-sm leading-relaxed text-ink-muted">
+                  FORGE checks whether your idea has enough detail to become a clear engineering
+                  problem. It will not ask about details you already provided. Required questions
+                  are essential; optional questions can be left blank.
+                </p>
+              </div>
+
+              {clarifyLoading ? (
+                <div
+                  className="rounded-md border border-line bg-surface-subtle p-5"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <p className="flex items-center gap-2 text-sm font-medium text-ink">
+                    <LoaderCircle className="h-4 w-4 animate-spin text-accent" aria-hidden />
+                    Checking your idea for missing essential details…
+                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+                    Up to a few targeted questions can follow, or none if your idea is already
+                    clear enough.
+                  </p>
+                </div>
+              ) : null}
+
+              {!clarifyLoading && clarifyError ? (
+                <div className="space-y-3">
+                  <Alert tone="danger" title="Could not check the idea for gaps">
+                    {clarifyError}
+                  </Alert>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={retryClarifications}
+                      disabled={!reviewRequest}
+                    >
+                      Retry clarification check
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={skipClarifications}>
+                      Skip clarifications and continue
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
+              {!clarifyLoading && !clarifyError && clarification ? (
+                clarification.questions.length === 0 ? (
+                  <div className="rounded-md border border-ok/30 bg-ok-soft/40 p-4">
+                    <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+                      <Check className="h-4 w-4 text-ok" aria-hidden />
+                      Your idea is clear enough to interpret
+                    </p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                      {clarification.summary ||
+                        "FORGE does not need more information before interpreting your idea."}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <Alert tone="info" title="A few details will make the design stronger">
+                      {clarification.summary ||
+                        "Answer the essential questions below. Leave optional questions blank if you are not sure yet."}
+                    </Alert>
+                    <ol className="space-y-4">
+                      {clarification.questions.map((question, index) => {
+                        const inputId = `clarify-${question.id}`;
+                        const errorKey = inputId;
+                        const error = errors[errorKey];
+                        const answer = clarifyAnswers[question.id] ?? "";
+                        return (
+                          <li
+                            key={question.id}
+                            className="rounded-md border border-line bg-surface-subtle p-4"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <label htmlFor={inputId} className="min-w-0 flex-1 text-sm font-medium text-ink">
+                                <span className="mr-1.5 font-mono text-xs text-accent">
+                                  {String(index + 1).padStart(2, "0")}
+                                </span>
+                                {question.question}
+                              </label>
+                              <Badge tone={question.required ? "warn" : "neutral"}>
+                                {question.required ? "Required" : "Optional"}
+                              </Badge>
+                            </div>
+                            <p className="mt-1 text-xs leading-relaxed text-ink-faint">
+                              {question.whyItMatters}
+                            </p>
+                            {question.hint ? (
+                              <p className="mt-1 text-xs leading-relaxed text-ink-faint">
+                                Example: {question.hint}
+                              </p>
+                            ) : null}
+                            <Textarea
+                              id={inputId}
+                              rows={2}
+                              maxLength={1000}
+                              value={answer}
+                              onChange={(event) => {
+                                const value = event.target.value;
+                                setClarifyAnswers((previous) => ({
+                                  ...previous,
+                                  [question.id]: value,
+                                }));
+                                clearError(errorKey);
+                              }}
+                              className="mt-2"
+                              placeholder={
+                                question.required
+                                  ? "Your answer (or write “Not sure yet”)"
+                                  : "Optional — leave blank to skip"
+                              }
+                              aria-invalid={error ? true : undefined}
+                            />
+                            {!question.required && answer.trim().length === 0 ? (
+                              <p className="mt-1 text-[11px] leading-relaxed text-ink-faint">
+                                Optional — you can skip this question by leaving it blank.
+                              </p>
+                            ) : null}
+                            {error ? (
+                              <p className="mt-1.5 text-xs text-danger" role="alert">
+                                {error}
+                              </p>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                )
+              ) : null}
+
+              {!clarifyLoading && !clarifyError && !clarification ? (
+                <div className="rounded-md border border-line bg-surface-subtle p-4">
+                  <p className="flex items-center gap-2 text-sm font-medium text-ink">
+                    <CircleHelp className="h-4 w-4 text-info" aria-hidden />
+                    Clarification check was skipped
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                    You can continue without clarifications, or run the check again.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={retryClarifications}
+                      disabled={!reviewRequest}
+                    >
+                      Check again
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
+                <Button variant="secondary" onClick={handleBack} disabled={clarifyLoading}>
+                  <ArrowLeft className="h-4 w-4" aria-hidden /> Back
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={handleContinue}
+                  disabled={clarifyLoading || busy}
+                >
+                  Continue to review
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {/* ------------------------------ Step 5: Review ------------------------------ */}
           {step === "review" && !interpretation ? (
             <div className="space-y-5">
               <div>
-                <SectionLabel>Step 4 of 4</SectionLabel>
+                <SectionLabel>
+                  Step {stepNumber} of {STEPS.length}
+                </SectionLabel>
                 <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
                   Review your project brief
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted">
                   Next, FORGE sends this brief to the AI service to interpret your idea. You will
-                  review the proposed objective before any blueprint is generated.
+                  review the proposed objective before the engineering analysis and blueprint are
+                  generated.
                 </p>
               </div>
 
               {reviewRequest ? (
                 <dl className="space-y-3 rounded-md border border-line bg-surface-subtle p-4 text-sm">
+                  <div>
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      Project name
+                    </dt>
+                    <dd className="mt-1 leading-relaxed text-ink">
+                      {reviewRequest.projectName && reviewRequest.projectName.length > 0
+                        ? reviewRequest.projectName
+                        : "Let FORGE suggest a name from the idea"}
+                    </dd>
+                  </div>
                   <div>
                     <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
                       Your idea
@@ -870,10 +1374,18 @@ export function NewProjectWizard() {
                   <div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
                     <div>
                       <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
-                        Discipline
+                        Primary discipline
                       </dt>
                       <dd className="mt-1 text-ink">
                         {DISCIPLINE_INFO[reviewRequest.discipline].label}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                        Project type
+                      </dt>
+                      <dd className="mt-1 text-ink">
+                        {PROJECT_MODE_INFO[reviewRequest.projectMode ?? "individual"].label}
                       </dd>
                     </div>
                     <div>
@@ -922,6 +1434,26 @@ export function NewProjectWizard() {
                           : "None listed"}
                       </dd>
                     </div>
+                    <div>
+                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                        Software
+                      </dt>
+                      <dd className="mt-1 leading-relaxed text-ink-muted">
+                        {reviewRequest.availableSoftware && reviewRequest.availableSoftware.length > 0
+                          ? reviewRequest.availableSoftware.join(", ")
+                          : "None listed"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                        Skills
+                      </dt>
+                      <dd className="mt-1 leading-relaxed text-ink-muted">
+                        {reviewRequest.possessedSkills && reviewRequest.possessedSkills.length > 0
+                          ? reviewRequest.possessedSkills.join(", ")
+                          : "None listed"}
+                      </dd>
+                    </div>
                   </div>
                   {reviewRequest.desiredOutcome ? (
                     <div className="border-t border-line pt-3">
@@ -930,6 +1462,21 @@ export function NewProjectWizard() {
                       </dt>
                       <dd className="mt-1 leading-relaxed text-ink-muted">
                         {reviewRequest.desiredOutcome}
+                      </dd>
+                    </div>
+                  ) : null}
+                  {reviewClarifications.length > 0 ? (
+                    <div className="border-t border-line pt-3">
+                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                        Your clarification answers
+                      </dt>
+                      <dd className="mt-2 space-y-2">
+                        {reviewClarifications.map((item) => (
+                          <div key={`${item.questionId}-${item.question}`} className="text-xs leading-relaxed">
+                            <p className="font-medium text-ink">{item.question}</p>
+                            <p className="mt-0.5 text-ink-muted">{item.answer}</p>
+                          </div>
+                        ))}
                       </dd>
                     </div>
                   ) : null}
@@ -948,8 +1495,7 @@ export function NewProjectWizard() {
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
                 <Button variant="secondary" onClick={handleBack} disabled={busy}>
-                  <ArrowLeft className="h-4 w-4" aria-hidden />
-                  Back
+                  <ArrowLeft className="h-4 w-4" aria-hidden /> Back
                 </Button>
                 <Button
                   variant="primary"
@@ -982,7 +1528,7 @@ export function NewProjectWizard() {
                 <div>
                   <SectionLabel>Review the interpretation</SectionLabel>
                   <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
-                    Check the objective before generating a blueprint
+                    Check the objective before generating the design
                   </h2>
                 </div>
                 {draftSaved ? (
@@ -999,10 +1545,11 @@ export function NewProjectWizard() {
 
               <div className="space-y-4 rounded-md border border-line bg-surface-subtle p-4">
                 <div>
-                  <p className="text-sm font-semibold text-ink">Before generating the blueprint</p>
+                  <p className="text-sm font-semibold text-ink">Before generating the design</p>
                   <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                    You can adjust the title and objective. The blueprint and build stages will
-                    follow your reviewed objective.
+                    You can adjust the title and objective. FORGE will then define the engineering
+                    problem, disciplines, and challenges, followed by subsystems, components, and
+                    build stages that follow your reviewed objective.
                   </p>
                 </div>
                 <Field label="Project title" htmlFor="reviewTitle" error={errors.title}>
@@ -1101,13 +1648,14 @@ export function NewProjectWizard() {
                       role="status"
                     >
                       <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                      Building components, stages, and risks. Then FORGE runs the deterministic
-                      feasibility check.
+                      Defining the engineering problem and challenges, then building subsystems,
+                      components, and stages. FORGE then runs the deterministic feasibility check.
                     </p>
                   ) : (
                     <p className="text-right text-xs leading-relaxed text-ink-faint">
-                      The blueprint is a preliminary AI proposal. Component prices, specs, and
-                      time estimates stay marked as unverified until you check them.
+                      The analysis and blueprint are preliminary AI proposals. Component prices,
+                      specs, skills, and time estimates stay marked as unverified or estimates until
+                      you check them.
                     </p>
                   )}
                 </>

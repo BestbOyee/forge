@@ -4,6 +4,7 @@ export interface BlueprintIntegrityIssue {
   code:
     | "DUPLICATE_ID"
     | "BROKEN_REFERENCE"
+    | "CYCLIC_DEPENDENCY"
     | "INVALID_QUANTITY"
     | "INVALID_COST"
     | "INVALID_DURATION"
@@ -62,9 +63,64 @@ export function validateBlueprintIntegrity(
           path: `subsystems[${index}].dependencies`,
           message: `Subsystem "${subsystem.id}" references unknown dependency "${dependency}".`,
         });
+      } else {
+        const target = blueprint.subsystems.find((item) => item.id === dependency);
+        if (target?.dependencies.includes(subsystem.id)) {
+          issues.push({
+            code: "CYCLIC_DEPENDENCY",
+            path: `subsystems[${index}].dependencies`,
+            message: `Subsystems "${subsystem.id}" and "${dependency}" depend on each other.`,
+          });
+        }
       }
     }
   });
+
+  // Deeper cycles (A -> B -> C -> A) are rejected here.
+  {
+    const state = new Map<string, 0 | 1 | 2>();
+    const deps = new Map(blueprint.subsystems.map((item) => [item.id, item.dependencies]));
+    let reportedCycle = false;
+    const visit = (id: string): void => {
+      state.set(id, 1);
+      for (const dep of deps.get(id) ?? []) {
+        if (dep === id) continue;
+        const depState = state.get(dep) ?? 0;
+        if (depState === 1) {
+          if (!reportedCycle) {
+            issues.push({
+              code: "CYCLIC_DEPENDENCY",
+              path: `subsystems.${id}.dependencies`,
+              message: "Subsystem dependencies contain a cycle.",
+            });
+            reportedCycle = true;
+          }
+        } else if (depState === 0 && deps.has(dep)) {
+          visit(dep);
+        }
+      }
+      state.set(id, 2);
+    };
+    for (const subsystem of blueprint.subsystems) {
+      if ((state.get(subsystem.id) ?? 0) === 0) visit(subsystem.id);
+    }
+  }
+
+  for (const detail of blueprint.dependencyDetails ?? []) {
+    const owner = blueprint.subsystems.find((item) => item.id === detail.subsystemId);
+    const validPair =
+      detail.subsystemId !== detail.dependsOnId &&
+      subsystemIds.has(detail.subsystemId) &&
+      subsystemIds.has(detail.dependsOnId) &&
+      Boolean(owner?.dependencies.includes(detail.dependsOnId));
+    if (!validPair) {
+      issues.push({
+        code: "BROKEN_REFERENCE",
+        path: "dependencyDetails",
+        message: `Dependency detail "${detail.id}" does not match a declared subsystem dependency.`,
+      });
+    }
+  }
 
   const componentIds = new Set<string>();
   blueprint.components.forEach((component, index) => {
@@ -93,6 +149,25 @@ export function validateBlueprintIntegrity(
         path: `components[${index}].estimatedCost`,
         message: `Component "${component.id}" has an invalid cost estimate.`,
       });
+    }
+    if (component.subsystemId != null && !subsystemIds.has(component.subsystemId)) {
+      issues.push({
+        code: "BROKEN_REFERENCE",
+        path: `components[${index}].subsystemId`,
+        message: `Component "${component.id}" references unknown subsystem "${component.subsystemId}".`,
+      });
+    }
+  });
+
+  blueprint.subsystems.forEach((subsystem, index) => {
+    for (const componentId of subsystem.componentIds ?? []) {
+      if (!componentIds.has(componentId)) {
+        issues.push({
+          code: "BROKEN_REFERENCE",
+          path: `subsystems[${index}].componentIds`,
+          message: `Subsystem "${subsystem.id}" references unknown component "${componentId}".`,
+        });
+      }
     }
   });
 

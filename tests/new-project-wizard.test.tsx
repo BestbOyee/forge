@@ -1,10 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NewProjectWizard } from "@/components/forms/new-project-wizard";
 import { normalizeBlueprintDraft } from "@/lib/engineering/components/normalize";
 import { getProjectRepository } from "@/lib/storage/project-repository";
-import { validBlueprintDraft, validInterpretation } from "./fixtures";
+import {
+  validBlueprintDraft,
+  validClarificationResult,
+  validEngineeringAnalysis,
+  validInterpretation,
+} from "./fixtures";
 
 const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
 
@@ -19,69 +24,116 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-function jsonResponse(body: unknown): Response {
+const IDEA =
+  "I want to build a small distance-sensing module that beeps when something gets close.";
+
+function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
-    status: 200,
+    status,
     headers: { "Content-Type": "application/json" },
   });
 }
 
 type User = ReturnType<typeof userEvent.setup>;
 
-/** The step tracker also renders buttons for later steps; click the enabled action button. */
-async function clickActionButton(user: User, name: string | RegExp) {
-  const enabled = screen
-    .getAllByRole("button", { name })
-    .filter((button) => !(button as HTMLButtonElement).disabled);
-  expect(enabled).toHaveLength(1);
-  await user.click(enabled[0]);
+function defaultFetchMock(): ReturnType<typeof vi.fn> {
+  return vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/api/ai/clarify-idea")) {
+      return jsonResponse({ clarification: validClarificationResult });
+    }
+    if (url.endsWith("/api/ai/interpret-idea")) {
+      return jsonResponse({ interpretation: validInterpretation });
+    }
+    if (url.endsWith("/api/ai/analyze-idea")) {
+      return jsonResponse({ analysis: validEngineeringAnalysis });
+    }
+    if (url.endsWith("/api/ai/generate-blueprint")) {
+      return jsonResponse({ blueprint: normalizeBlueprintDraft(validBlueprintDraft) });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
 }
 
-describe("NewProjectWizard", () => {
+async function fillIdeaStep(user: User, options: { projectName?: string } = {}) {
+  if (options.projectName) {
+    await user.type(screen.getByLabelText(/project name/i), options.projectName);
+  }
+  await user.type(screen.getByLabelText(/your engineering idea/i), IDEA);
+  await user.click(screen.getByRole("radio", { name: /Robotics & Electronics/i }));
+  await user.click(screen.getByRole("button", { name: /^Continue$/ }));
+}
+
+async function fillConstraintsStep(user: User) {
+  await user.type(screen.getByLabelText(/available budget/i), "50");
+  await user.type(screen.getByLabelText(/hours per week/i), "4");
+  await user.type(screen.getByLabelText(/number of weeks/i), "3");
+  await user.click(screen.getByRole("button", { name: /^Continue$/ }));
+}
+
+async function fillEquipmentStep(user: User, options: { withExtras?: boolean } = {}) {
+  await user.type(screen.getByLabelText(/tools you can use/i), "Multimeter, Soldering iron");
+  await user.type(screen.getByLabelText(/materials you already have/i), "Electrical tape");
+  if (options.withExtras) {
+    await user.type(
+      screen.getByLabelText(/software or development environments/i),
+      "Arduino IDE",
+    );
+    await user.type(screen.getByLabelText(/skills you already have/i), "Basic programming");
+  }
+  await user.click(screen.getByRole("button", { name: /^Continue$/ }));
+}
+
+describe("NewProjectWizard (Idea Studio)", () => {
   beforeEach(() => {
     window.localStorage.clear();
     pushMock.mockReset();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        if (url.endsWith("/api/ai/interpret-idea")) {
-          return jsonResponse({ interpretation: validInterpretation });
-        }
-        if (url.endsWith("/api/ai/generate-blueprint")) {
-          return jsonResponse({ blueprint: normalizeBlueprintDraft(validBlueprintDraft) });
-        }
-        throw new Error(`Unexpected request: ${url}`);
-      }),
-    );
+    vi.stubGlobal("fetch", defaultFetchMock());
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("walks from an idea to a saved blueprint and opens the workspace", async () => {
+  it("walks from an idea through clarifications and analysis to a saved blueprint", async () => {
     const user = userEvent.setup();
     render(<NewProjectWizard />);
 
-    await user.type(
-      screen.getByLabelText(/your engineering idea/i),
-      "I want to build a small distance-sensing module that beeps when something gets close.",
+    await fillIdeaStep(user);
+    await user.click(screen.getByRole("radio", { name: /Team project/i }));
+    await fillConstraintsStep(user);
+    await fillEquipmentStep(user, { withExtras: true });
+
+    // Clarification step loads targeted questions.
+    const requiredAnswer = await screen.findByLabelText(
+      /What should the module do when an object is close\?/i,
     );
-    await user.click(screen.getByRole("radio", { name: /Robotics & Electronics/i }));
-    await user.click(screen.getByRole("button", { name: /^Continue$/ }));
+    expect(screen.getByText(/What distance range do you need to measure\?/i)).toBeInTheDocument();
+    expect(screen.getAllByText("Required").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Optional").length).toBeGreaterThan(0);
 
-    await user.type(screen.getByLabelText(/available budget/i), "50");
-    await user.type(screen.getByLabelText(/hours per week/i), "4");
-    await user.type(screen.getByLabelText(/number of weeks/i), "3");
-    await user.click(screen.getByRole("button", { name: /^Continue$/ }));
+    // Essential questions must be answered before continuing.
+    await user.click(screen.getByRole("button", { name: /Continue to review/i }));
+    expect(
+      (await screen.findAllByText(/Answer this essential question/i)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /Interpret my idea/i })).not.toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/tools you can use/i), "Multimeter, Soldering iron");
-    await user.type(screen.getByLabelText(/materials you already have/i), "Electrical tape");
-    await clickActionButton(user, /^Review$/);
+    // Answer the required question and leave the optional one blank (skip it).
+    await user.type(requiredAnswer, "Beep below 30 cm and show the distance.");
+    await user.click(screen.getByRole("button", { name: /Continue to review/i }));
+
+    // Review brief includes the new fields and clarification answers.
+    expect(await screen.findByText("Review your project brief")).toBeInTheDocument();
+    expect(screen.getByText("Your clarification answers")).toBeInTheDocument();
+    expect(screen.getByText("Beep below 30 cm and show the distance.")).toBeInTheDocument();
+    expect(screen.getAllByText("Team project").length).toBeGreaterThan(0);
+    expect(screen.getByText("Arduino IDE")).toBeInTheDocument();
+    expect(screen.getByText("Basic programming")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Interpret my idea/i }));
 
+    // Blank project name lets FORGE suggest one from the interpretation.
     const titleField = await screen.findByLabelText(/project title/i);
     expect(titleField).toHaveValue(validInterpretation.title);
 
@@ -90,6 +142,16 @@ describe("NewProjectWizard", () => {
     expect(saved).toHaveLength(1);
     expect(saved[0].blueprint).toBeNull();
     expect(saved[0].status).toBe("interpreted");
+    expect(saved[0].projectMode).toBe("team");
+    expect(saved[0].availableSoftware).toEqual(["Arduino IDE"]);
+    expect(saved[0].possessedSkills).toEqual(["Basic programming"]);
+    expect(saved[0].clarifications).toEqual([
+      {
+        questionId: "alert-behavior",
+        question: "What should the module do when an object is close?",
+        answer: "Beep below 30 cm and show the distance.",
+      },
+    ]);
 
     await user.click(screen.getByRole("button", { name: /Generate blueprint/i }));
 
@@ -106,6 +168,12 @@ describe("NewProjectWizard", () => {
     expect(project.budget).toBe(50);
     expect(project.availableTime.totalHours).toBe(12);
     expect(project.availableTools).toEqual(["Multimeter", "Soldering iron"]);
+    expect(project.availableMaterials).toEqual(["Electrical tape"]);
+    expect(project.projectMode).toBe("team");
+    expect(project.availableSoftware).toEqual(["Arduino IDE"]);
+    expect(project.possessedSkills).toEqual(["Basic programming"]);
+    expect(project.clarifications).toHaveLength(1);
+    expect(project.engineeringAnalysis).toEqual(validEngineeringAnalysis);
     expect(project.blueprint?.components).toHaveLength(3);
     expect(project.blueprint?.stages).toHaveLength(2);
     expect(project.status).toBe("blueprint-ready");
@@ -115,48 +183,190 @@ describe("NewProjectWizard", () => {
     expect(project.feasibility?.source).toBe("forge-deterministic-engine");
     expect(project.feasibility?.budgetAssessment.knownEstimatedCost).toBe(19);
     expect(project.feasibility?.budgetAssessment.remainingBudget).toBe(31);
-    // One component has no cost estimate, so the engine reports caveats.
     expect(project.feasibility?.overallAssessment.status).toBe("feasible-with-caveats");
     expect(project.feasibility?.budgetAssessment.unknownCostComponents).toContain("Jumper wires");
+    expect(project.feasibility?.skillAssessment?.skillsToLearn).toEqual([
+      "Reading a simple wiring diagram",
+    ]);
 
     const fetchCalls = vi.mocked(fetch).mock.calls;
     expect(fetchCalls.map(([url]) => String(url))).toEqual([
+      "/api/ai/clarify-idea",
       "/api/ai/interpret-idea",
+      "/api/ai/analyze-idea",
       "/api/ai/generate-blueprint",
     ]);
-    const blueprintBody = JSON.parse(String(fetchCalls[1][1]?.body)) as {
+
+    const clarifyBody = JSON.parse(String(fetchCalls[0][1]?.body)) as Record<string, unknown>;
+    expect(clarifyBody.projectMode).toBe("team");
+    expect(clarifyBody.availableSoftware).toEqual(["Arduino IDE"]);
+    expect(clarifyBody.possessedSkills).toEqual(["Basic programming"]);
+
+    const interpretBody = JSON.parse(String(fetchCalls[1][1]?.body)) as {
+      clarifications: Array<{ questionId: string; answer: string }>;
+    };
+    expect(interpretBody.clarifications).toEqual([
+      {
+        questionId: "alert-behavior",
+        question: "What should the module do when an object is close?",
+        answer: "Beep below 30 cm and show the distance.",
+      },
+    ]);
+
+    const analyzeBody = JSON.parse(String(fetchCalls[2][1]?.body)) as {
+      constraints: { budget: number };
+      clarifications: Array<{ questionId: string }>;
+    };
+    expect(analyzeBody.constraints.budget).toBe(50);
+    expect(analyzeBody.clarifications).toHaveLength(1);
+
+    const blueprintBody = JSON.parse(String(fetchCalls[3][1]?.body)) as {
       constraints: { budget: number };
       interpretation: { title: string };
+      analysis: { requirements: { problemStatement: string } };
+      clarifications: Array<{ questionId: string }>;
     };
     expect(blueprintBody.constraints.budget).toBe(50);
     expect(blueprintBody.interpretation.title).toBe(validInterpretation.title);
+    expect(blueprintBody.analysis.requirements.problemStatement).toBe(
+      validEngineeringAnalysis.requirements.problemStatement,
+    );
+    expect(blueprintBody.clarifications).toHaveLength(1);
   });
 
-  it("shows an inline error and does not advance when interpretation fails", async () => {
-    vi.mocked(fetch).mockImplementationOnce(
-      async () =>
-        new Response(
-          JSON.stringify({
-            error: {
-              code: "AI_RATE_LIMITED",
-              message: "The AI service is busy right now. Wait a moment and try again.",
+  it("uses the student's project name when provided and skips questions when the idea is clear", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith("/api/ai/clarify-idea")) {
+          return jsonResponse({
+            clarification: {
+              needsClarification: false,
+              summary: "The idea is specific enough to design without extra questions.",
+              questions: [],
             },
-          }),
-          { status: 429, headers: { "Content-Type": "application/json" } },
-        ),
+          });
+        }
+        if (url.endsWith("/api/ai/interpret-idea")) {
+          return jsonResponse({ interpretation: validInterpretation });
+        }
+        if (url.endsWith("/api/ai/analyze-idea")) {
+          return jsonResponse({ analysis: validEngineeringAnalysis });
+        }
+        if (url.endsWith("/api/ai/generate-blueprint")) {
+          return jsonResponse({ blueprint: normalizeBlueprintDraft(validBlueprintDraft) });
+        }
+        throw new Error(`Unexpected request: ${url}`);
+      }),
     );
 
     const user = userEvent.setup();
     render(<NewProjectWizard />);
 
-    await user.type(
-      screen.getByLabelText(/your engineering idea/i),
-      "I want to build a small distance-sensing module that beeps when something gets close.",
+    await fillIdeaStep(user, { projectName: "Desk Distance Alert" });
+    await fillConstraintsStep(user);
+    await fillEquipmentStep(user);
+
+    expect(
+      await screen.findByText("Your idea is clear enough to interpret"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Continue to review/i }));
+    expect(await screen.findByText("Desk Distance Alert")).toBeInTheDocument();
+    expect(screen.queryByText("Your clarification answers")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Interpret my idea/i }));
+    const titleField = await screen.findByLabelText(/project title/i);
+    expect(titleField).toHaveValue("Desk Distance Alert");
+
+    await user.click(screen.getByRole("button", { name: /Generate blueprint/i }));
+    await waitFor(() => expect(pushMock).toHaveBeenCalledTimes(1));
+
+    const saved = await getProjectRepository().list();
+    expect(saved).toHaveLength(1);
+    expect(saved[0].title).toBe("Desk Distance Alert");
+    expect(saved[0].projectMode).toBe("individual");
+    expect(saved[0].clarifications).toEqual([]);
+    expect(saved[0].engineeringAnalysis).toEqual(validEngineeringAnalysis);
+  });
+
+  it("shows inline validation for missing required information and invalid input", async () => {
+    const user = userEvent.setup();
+    render(<NewProjectWizard />);
+
+    // Missing idea and discipline.
+    await user.click(screen.getByRole("button", { name: /^Continue$/ }));
+    expect(await screen.findByText(/Describe your idea in at least 15 characters/i)).toBeInTheDocument();
+    expect(screen.getByText(/Choose the engineering discipline/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/your engineering idea/i)).toBeInTheDocument();
+
+    // Invalid project name, budget, and partial time input.
+    await fillIdeaStep(user, { projectName: "AB" });
+    expect(screen.getByText(/Use at least 3 characters/i)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText(/project name/i));
+    await user.click(screen.getByRole("button", { name: /^Continue$/ }));
+
+    const budgetInput = screen.getByLabelText(/available budget/i);
+    fireEvent.change(budgetInput, { target: { value: "-5" } });
+    await user.type(screen.getByLabelText(/hours per week/i), "4");
+    await user.click(screen.getByRole("button", { name: /^Continue$/ }));
+    expect(await screen.findByText(/Enter a budget of 0 or more/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Add both hours per week and number of weeks/i),
+    ).toBeInTheDocument();
+
+    // Fix the inputs and continue to equipment.
+    fireEvent.change(budgetInput, { target: { value: "50" } });
+    await user.type(screen.getByLabelText(/number of weeks/i), "3");
+    await user.click(screen.getByRole("button", { name: /^Continue$/ }));
+    expect(await screen.findByLabelText(/tools you can use/i)).toBeInTheDocument();
+
+    // Overlong resource item is rejected on the equipment step.
+    fireEvent.change(screen.getByLabelText(/tools you can use/i), {
+      target: { value: "x".repeat(90) },
+    });
+    await user.click(screen.getByRole("button", { name: /^Continue$/ }));
+    expect(await screen.findByText(/Keep each tools name under 80 characters/i)).toBeInTheDocument();
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+  });
+
+  it("shows an inline error and does not advance when interpretation fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith("/api/ai/clarify-idea")) {
+          return jsonResponse({
+            clarification: {
+              needsClarification: false,
+              summary: "The idea is specific enough to design without extra questions.",
+              questions: [],
+            },
+          });
+        }
+        if (url.endsWith("/api/ai/interpret-idea")) {
+          return jsonResponse(
+            {
+              error: {
+                code: "AI_RATE_LIMITED",
+                message: "The AI service is busy right now. Wait a moment and try again.",
+              },
+            },
+            429,
+          );
+        }
+        throw new Error(`Unexpected request: ${url}`);
+      }),
     );
-    await user.click(screen.getByRole("radio", { name: /Robotics & Electronics/i }));
-    await user.click(screen.getByRole("button", { name: /^Continue$/ }));
-    await user.click(screen.getByRole("button", { name: /^Continue$/ }));
-    await clickActionButton(user, /^Review$/);
+
+    const user = userEvent.setup();
+    render(<NewProjectWizard />);
+
+    await fillIdeaStep(user);
+    await fillConstraintsStep(user);
+    await fillEquipmentStep(user);
+    expect(await screen.findByText("Your idea is clear enough to interpret")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Continue to review/i }));
     await user.click(screen.getByRole("button", { name: /Interpret my idea/i }));
 
     expect(
@@ -165,5 +375,56 @@ describe("NewProjectWizard", () => {
     expect(screen.queryByLabelText(/project title/i)).not.toBeInTheDocument();
     expect(pushMock).not.toHaveBeenCalled();
     expect(await getProjectRepository().list()).toHaveLength(0);
+  });
+
+  it("allows the student to continue without clarifications when the clarification check fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith("/api/ai/clarify-idea")) {
+          return jsonResponse(
+            {
+              error: {
+                code: "AI_TIMEOUT",
+                message: "The AI service took too long to answer. Please try again.",
+              },
+            },
+            504,
+          );
+        }
+        if (url.endsWith("/api/ai/interpret-idea")) {
+          return jsonResponse({ interpretation: validInterpretation });
+        }
+        throw new Error(`Unexpected request: ${url}`);
+      }),
+    );
+
+    const user = userEvent.setup();
+    render(<NewProjectWizard />);
+
+    await fillIdeaStep(user);
+    await fillConstraintsStep(user);
+    await fillEquipmentStep(user);
+
+    expect(await screen.findByText("Could not check the idea for gaps")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Skip clarifications and continue/i }));
+    expect(await screen.findByText("Review your project brief")).toBeInTheDocument();
+    expect(screen.queryByText("Your clarification answers")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Interpret my idea/i }));
+    await screen.findByLabelText(/project title/i);
+
+    const interpretCall = vi
+      .mocked(fetch)
+      .mock.calls.find(([url]) => String(url).endsWith("/api/ai/interpret-idea"));
+    const interpretBody = JSON.parse(String(interpretCall?.[1]?.body)) as {
+      clarifications?: unknown[];
+    };
+    expect(interpretBody.clarifications).toEqual([]);
+
+    const saved = await getProjectRepository().list();
+    expect(saved).toHaveLength(1);
+    expect(saved[0].clarifications).toEqual([]);
   });
 });

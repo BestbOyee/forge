@@ -4,8 +4,9 @@ import { PageHeader } from "@/components/layout/page-header";
 import { NewProjectWizard } from "@/components/forms/new-project-wizard";
 
 export const metadata: Metadata = {
-  title: "New project",
-  description: "Turn an engineering idea into a reviewed objective and preliminary blueprint.",
+  title: "Idea Studio",
+  description:
+    "Turn a rough engineering idea into a reviewed problem definition, subsystem architecture, preliminary components, and a deterministic feasibility report.",
 };
 
 function WizardFallback() {
@@ -21,9 +22,9 @@ export default function NewProjectPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Project builder"
+        eyebrow="Idea Studio"
         title="Start a new engineering project"
-        description="Describe your idea and constraints. FORGE interprets the idea with AI, lets you review the objective, then generates a preliminary blueprint with a deterministic feasibility check."
+        description="Describe your idea in plain language and add what you know about your constraints. FORGE asks a few targeted questions, defines the engineering problem and challenges, builds a subsystem architecture and component list, then checks feasibility with its deterministic engine."
       />
       <Suspense fallback={<WizardFallback />}>
         <NewProjectWizard />

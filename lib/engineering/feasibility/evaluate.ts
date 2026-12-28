@@ -1,10 +1,12 @@
 import type {
+  BudgetAnalysis,
   BudgetAssessment,
   FeasibilityInput,
   FeasibilityReport,
   OverallAssessment,
   OverallStatus,
   ProjectComponent,
+  ResourceAnalysis,
   ResourceAssessment,
   TechnicalAssessment,
   TimeAssessment,
@@ -17,16 +19,34 @@ import {
 } from "@/lib/engineering/calculations/money";
 import { roundHours } from "@/lib/engineering/calculations/time";
 import { cleanResourceList, findMissingResources } from "@/lib/engineering/components/matching";
+import {
+  assessBudgetDetails,
+  assessResourceDetails,
+  assessSkills,
+  assessTimeDetails,
+} from "@/lib/engineering/feasibility/analysis";
 import { formatHours, formatUsd } from "@/lib/utils/format";
 
 const ENGINE_ASSUMPTIONS: string[] = [
-  "All component costs are rough AI estimates in US dollars for one unit. Prices, shipping, taxes, and spare parts are not verified.",
-  "Known estimated cost = sum of (estimated unit cost x quantity) for components that have a cost estimate.",
-  "Build time estimates are rough AI estimates. Real build time, especially for beginners, can be longer.",
-  "Tools and materials are matched by name only. Condition, quality, and consumable quantities are not checked.",
+  "All component costs are rough AI estimates in US dollars for one unit unless a component is marked verified. Prices, shipping, taxes, and spare parts are not verified.",
+  "Known estimated cost = sum of (estimated unit cost x quantity) for components that have a cost estimate. Unknown costs are never guessed.",
+  "Build time estimates are rough AI estimates, not completion dates. Real build time, especially for beginners, can be longer.",
+  "Tools, materials, and software are matched by name only. Condition, quality, licenses, and consumable quantities are not checked.",
   "Technical specifications and component compatibility have not been verified by FORGE.",
+  "Skill guidance compares the blueprint's listed skills with the student's stated experience and skills. It is guidance, not a placement test.",
   "This report checks project constraints. It is not a professional engineering or safety review.",
 ];
+
+interface EvaluationContext {
+  budget: BudgetAssessment;
+  resources: ResourceAssessment;
+  time: TimeAssessment;
+  technical: TechnicalAssessment;
+  cost: CostSummary;
+  input: FeasibilityInput;
+  budgetAnalysis: BudgetAnalysis;
+  resourceAnalysis: ResourceAnalysis;
+}
 
 function assessBudget(availableBudget: number | null, cost: CostSummary): BudgetAssessment {
   const budget =
@@ -98,12 +118,16 @@ function assessBudget(availableBudget: number | null, cost: CostSummary): Budget
 function assessResources(input: FeasibilityInput): ResourceAssessment {
   const requiredTools = cleanResourceList(input.requiredTools);
   const requiredMaterials = cleanResourceList(input.requiredMaterials);
+  const requiredSoftware = cleanResourceList(input.requiredSoftware ?? []);
   const availableTools = cleanResourceList(input.availableTools);
   const availableMaterials = cleanResourceList(input.availableMaterials);
+  const availableSoftware = cleanResourceList(input.availableSoftware ?? []);
   const missingTools = findMissingResources(requiredTools, availableTools);
   const missingMaterials = findMissingResources(requiredMaterials, availableMaterials);
-  const missingCount = missingTools.length + missingMaterials.length;
-  const requirementCount = requiredTools.length + requiredMaterials.length;
+  const missingSoftware = findMissingResources(requiredSoftware, availableSoftware);
+  const missingCount = missingTools.length + missingMaterials.length + missingSoftware.length;
+  const requirementCount =
+    requiredTools.length + requiredMaterials.length + requiredSoftware.length;
 
   const base = {
     requiredTools,
@@ -118,7 +142,7 @@ function assessResources(input: FeasibilityInput): ResourceAssessment {
     return {
       ...base,
       status: "unknown",
-      summary: "No required tools or materials are listed yet.",
+      summary: "No required tools, materials, or software are listed yet.",
     };
   }
 
@@ -126,6 +150,7 @@ function assessResources(input: FeasibilityInput): ResourceAssessment {
     const parts: string[] = [];
     if (missingTools.length > 0) parts.push(`tools: ${missingTools.join(", ")}`);
     if (missingMaterials.length > 0) parts.push(`materials: ${missingMaterials.join(", ")}`);
+    if (missingSoftware.length > 0) parts.push(`software: ${missingSoftware.join(", ")}`);
     return {
       ...base,
       status: "missing-resources",
@@ -136,7 +161,10 @@ function assessResources(input: FeasibilityInput): ResourceAssessment {
   return {
     ...base,
     status: "all-available",
-    summary: "Every listed required tool and material matches an item in your available list (by name).",
+    summary:
+      requiredSoftware.length > 0
+        ? "Every listed required tool, material, and software item matches an item in your available list (by name)."
+        : "Every listed required tool and material matches an item in your available list (by name).",
   };
 }
 
@@ -306,14 +334,7 @@ function buildOverallAssessment(
   return { status, summary, assumptions: [...ENGINE_ASSUMPTIONS] };
 }
 
-function buildRisks(t: {
-  budget: BudgetAssessment;
-  resources: ResourceAssessment;
-  time: TimeAssessment;
-  technical: TechnicalAssessment;
-  cost: CostSummary;
-  input: FeasibilityInput;
-}): string[] {
+function buildRisks(t: EvaluationContext): string[] {
   const risks: string[] = [];
 
   for (const risk of t.input.technicalRisks) {
@@ -333,12 +354,27 @@ function buildRisks(t: {
   if (t.budget.availableBudget == null && t.cost.itemCount > 0) {
     risks.push("Budget not provided: affordability cannot be checked.");
   }
+  if (t.budgetAnalysis.potentiallyUnnecessary.length > 0) {
+    risks.push(
+      `Possibly unnecessary cost: ${t.budgetAnalysis.potentiallyUnnecessary
+        .map((item) => item.name)
+        .join(", ")} — no build stage uses these components.`,
+    );
+  }
 
   if (t.resources.missingTools.length > 0) {
     risks.push(`Missing tools: ${t.resources.missingTools.join(", ")}.`);
   }
   if (t.resources.missingMaterials.length > 0) {
     risks.push(`Missing materials: ${t.resources.missingMaterials.join(", ")}.`);
+  }
+  if (t.resourceAnalysis.missingSoftware.length > 0) {
+    risks.push(`Missing software: ${t.resourceAnalysis.missingSoftware.join(", ")}.`);
+  }
+  if (t.resourceAnalysis.blockingResources.length > 0) {
+    risks.push(
+      `Blocking resources: ${t.resourceAnalysis.blockingResources.join(", ")} — get access before starting the related build step.`,
+    );
   }
 
   if (t.time.status === "insufficient") {
@@ -359,14 +395,7 @@ function buildRisks(t: {
   return Array.from(new Set(risks));
 }
 
-function buildUnresolved(t: {
-  budget: BudgetAssessment;
-  resources: ResourceAssessment;
-  time: TimeAssessment;
-  technical: TechnicalAssessment;
-  cost: CostSummary;
-  input: FeasibilityInput;
-}): UnresolvedRequirement[] {
+function buildUnresolved(t: EvaluationContext): UnresolvedRequirement[] {
   const items: UnresolvedRequirement[] = [];
   let counter = 0;
   const add = (
@@ -381,11 +410,21 @@ function buildUnresolved(t: {
   for (const name of t.budget.unknownCostComponents) {
     add("budget", "warning", `No cost estimate for "${name}".`);
   }
+  for (const item of t.budgetAnalysis.potentiallyUnnecessary) {
+    add(
+      "budget",
+      "info",
+      `Check whether "${item.name}" is needed: no build stage uses it in the current plan.`,
+    );
+  }
   for (const tool of t.resources.missingTools) {
     add("tools", "warning", `Tool not in your available list: "${tool}".`);
   }
   for (const material of t.resources.missingMaterials) {
     add("materials", "warning", `Material not in your available list: "${material}".`);
+  }
+  for (const software of t.resourceAnalysis.missingSoftware) {
+    add("software", "warning", `Software not in your available list: "${software}".`);
   }
   if (t.time.stagesWithoutEstimates > 0) {
     add(
@@ -424,14 +463,7 @@ function buildUnresolved(t: {
   return items;
 }
 
-function buildRecommendations(t: {
-  budget: BudgetAssessment;
-  resources: ResourceAssessment;
-  time: TimeAssessment;
-  technical: TechnicalAssessment;
-  cost: CostSummary;
-  input: FeasibilityInput;
-}): string[] {
+function buildRecommendations(t: EvaluationContext): string[] {
   const recommendations: string[] = [];
 
   if (t.budget.status === "over-budget") {
@@ -447,6 +479,13 @@ function buildRecommendations(t: {
   if (t.budget.availableBudget == null && t.cost.itemCount > 0) {
     recommendations.push("Set a budget to let FORGE check whether the plan is affordable.");
   }
+  if (t.budgetAnalysis.potentiallyUnnecessary.length > 0) {
+    recommendations.push(
+      `Review these components that no build stage uses: ${t.budgetAnalysis.potentiallyUnnecessary
+        .map((item) => item.name)
+        .join(", ")}. Remove them if they are not needed, or add a stage that uses them.`,
+    );
+  }
   if (t.resources.missingTools.length > 0) {
     recommendations.push(
       `Borrow, rent, or book access to these tools: ${t.resources.missingTools.join(", ")}.`,
@@ -455,6 +494,21 @@ function buildRecommendations(t: {
   if (t.resources.missingMaterials.length > 0) {
     recommendations.push(
       `Check whether you already have these materials or can get them: ${t.resources.missingMaterials.join(", ")}.`,
+    );
+  }
+  if (t.resourceAnalysis.missingSoftware.length > 0) {
+    recommendations.push(
+      `Install or get access to this software (check for free or school-licensed options): ${t.resourceAnalysis.missingSoftware.join(", ")}.`,
+    );
+  }
+  if (t.resourceAnalysis.blockingResources.length > 0) {
+    recommendations.push(
+      `Plan access to blocking resources before you start: ${t.resourceAnalysis.blockingResources.join(", ")}.`,
+    );
+  }
+  if (t.resourceAnalysis.substitutableResources.length > 0) {
+    recommendations.push(
+      `Ask about substitutes or borrowed access for: ${t.resourceAnalysis.substitutableResources.join(", ")}.`,
     );
   }
   if (t.time.status === "insufficient" && t.time.marginHours != null) {
@@ -479,13 +533,7 @@ function buildRecommendations(t: {
   return Array.from(new Set(recommendations));
 }
 
-function buildQuestions(t: {
-  budget: BudgetAssessment;
-  resources: ResourceAssessment;
-  time: TimeAssessment;
-  cost: CostSummary;
-  input: FeasibilityInput;
-}): string[] {
+function buildQuestions(t: EvaluationContext): string[] {
   const questions: string[] = [];
 
   if (t.cost.itemCount > 0) {
@@ -499,17 +547,25 @@ function buildQuestions(t: {
   if (t.budget.availableBudget == null && t.cost.itemCount > 0) {
     questions.push("What is the most you can spend on this project?");
   }
+  if (t.budgetAnalysis.potentiallyUnnecessary.length > 0) {
+    questions.push(
+      `Do you need these components that no stage uses: ${t.budgetAnalysis.potentiallyUnnecessary
+        .map((item) => item.name)
+        .join(", ")}?`,
+    );
+  }
   if (t.input.availableTimeHours == null) {
     questions.push("How many hours per week and how many weeks can you work on this project?");
   }
   if (t.resources.missingTools.length > 0) {
-    questions.push(
-      `How can you borrow or book access to: ${t.resources.missingTools.join(", ")}?`,
-    );
+    questions.push(`How can you borrow or book access to: ${t.resources.missingTools.join(", ")}?`);
   }
   if (t.resources.missingMaterials.length > 0) {
+    questions.push(`Where can you get: ${t.resources.missingMaterials.join(", ")}?`);
+  }
+  if (t.resourceAnalysis.missingSoftware.length > 0) {
     questions.push(
-      `Where can you get: ${t.resources.missingMaterials.join(", ")}?`,
+      `Can you install or access this software, or use a school computer: ${t.resourceAnalysis.missingSoftware.join(", ")}?`,
     );
   }
 
@@ -529,8 +585,27 @@ export function evaluateFeasibility(input: FeasibilityInput): FeasibilityReport 
   const resources = assessResources(input);
   const time = assessTime(input);
   const technical = assessTechnical(input.components);
+  const budgetAnalysis = assessBudgetDetails({
+    cost,
+    components: input.components,
+    availableBudget: budget.availableBudget,
+    budget: { remainingBudget: budget.remainingBudget, overrunAmount: budget.overrunAmount },
+    stages: input.stages,
+  });
+  const resourceAnalysis = assessResourceDetails(input);
+  const skillAssessment = assessSkills(input);
+  const timeAnalysis = assessTimeDetails(input);
 
-  const context = { budget, resources, time, technical, cost, input };
+  const context: EvaluationContext = {
+    budget,
+    resources,
+    time,
+    technical,
+    cost,
+    input,
+    budgetAnalysis,
+    resourceAnalysis,
+  };
 
   return {
     source: "forge-deterministic-engine",
@@ -540,6 +615,10 @@ export function evaluateFeasibility(input: FeasibilityInput): FeasibilityReport 
     technicalAssessment: technical,
     resourceAssessment: resources,
     timeAssessment: time,
+    budgetAnalysis,
+    resourceAnalysis,
+    skillAssessment,
+    timeAnalysis,
     identifiedRisks: buildRisks(context),
     recommendations: buildRecommendations(context),
     unresolvedQuestions: buildQuestions(context),

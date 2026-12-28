@@ -44,21 +44,21 @@ function StatTile({ label, value, hint }: { label: string; value: string; hint: 
 const HOW_FORGE_WORKS = [
   {
     icon: Bot,
-    step: "01 · Interpret",
-    title: "AI turns your idea into an objective",
-    body: "Describe what you want to build. The AI interprets your idea, preserves your intention, and explains the realism.",
+    step: "01 · Idea Studio",
+    title: "AI turns your idea into an engineering problem",
+    body: "Describe what you want to build. FORGE asks targeted questions, defines the problem, disciplines, and challenges, then proposes a subsystem architecture and components.",
   },
   {
     icon: Gauge,
     step: "02 · Check",
     title: "The engineering engine checks constraints",
-    body: "Budget totals, missing tools and materials, time fit, and unresolved requirements are calculated deterministically. No AI arithmetic.",
+    body: "Budget totals, missing tools, materials and software, skills to learn, time fit, and unresolved requirements are calculated deterministically. No AI arithmetic.",
   },
   {
     icon: Wrench,
-    step: "03 · Build",
-    title: "You follow the blueprint and test",
-    body: "Work through ordered build stages, ask the assistant about the project, and mark progress as you verify each part.",
+    step: "03 · Compare and Build",
+    title: "Compare alternatives, then follow the roadmap",
+    body: "When your plan conflicts with constraints, compare realistic alternatives. Select one to update the workspace, then work through ordered build stages and mark progress.",
   },
 ];
 

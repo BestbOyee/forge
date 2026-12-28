@@ -115,9 +115,54 @@ function sanitizeNode(node: unknown): unknown {
   return output;
 }
 
+/**
+ * Zod emits `$defs`/`$ref` when one schema is reused inside another (for
+ * example, the blueprint schema inside the alternatives schema). Gemini's
+ * structured-output subset expects inline schemas, so resolve local refs
+ * before sanitizing. Recursive schemas are not used in FORGE.
+ */
+function inlineLocalRefs(root: JsonObject): JsonObject {
+  const defs: JsonObject = {
+    ...((root.$defs as JsonObject | undefined) ?? {}),
+    ...((root.definitions as JsonObject | undefined) ?? {}),
+  };
+  if (Object.keys(defs).length === 0) return root;
+
+  const walk = (node: unknown, stack: ReadonlySet<string>): unknown => {
+    if (Array.isArray(node)) return node.map((item) => walk(item, stack));
+    if (!node || typeof node !== "object") return node;
+
+    const input = node as JsonObject;
+    if (typeof input.$ref === "string" && input.$ref.startsWith("#/")) {
+      const name = input.$ref.split("/").pop() ?? "";
+      const target = defs[name];
+      if (target && !stack.has(name)) {
+        const resolved = walk(target, new Set([...stack, name]));
+        const siblings: JsonObject = { ...input };
+        delete siblings.$ref;
+        if (resolved && typeof resolved === "object" && !Array.isArray(resolved)) {
+          return { ...(resolved as JsonObject), ...(walk(siblings, stack) as JsonObject) };
+        }
+        return resolved;
+      }
+      return input;
+    }
+
+    const output: JsonObject = {};
+    for (const [key, value] of Object.entries(input)) {
+      if (key === "$defs" || key === "definitions") continue;
+      output[key] = walk(value, stack);
+    }
+    return output;
+  };
+
+  return walk(root, new Set<string>()) as JsonObject;
+}
+
 export function toGeminiJsonSchema(schema: z.ZodType): Record<string, unknown> {
   const jsonSchema = z.toJSONSchema(schema) as JsonObject;
-  const sanitized = sanitizeNode(jsonSchema) as JsonObject;
+  const inlined = inlineLocalRefs(jsonSchema);
+  const sanitized = sanitizeNode(inlined) as JsonObject;
   delete sanitized.$schema;
   delete sanitized.$id;
   if (typeof sanitized.type !== "string") {

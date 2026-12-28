@@ -16,6 +16,9 @@ export type EngineeringDiscipline = (typeof ENGINEERING_DISCIPLINES)[number];
 export const EXPERIENCE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number];
 
+export const PROJECT_MODES = ["individual", "team"] as const;
+export type ProjectMode = (typeof PROJECT_MODES)[number];
+
 export const COMPLEXITY_LEVELS = ["low", "moderate", "high", "very-high"] as const;
 export type ComplexityLevel = (typeof COMPLEXITY_LEVELS)[number];
 
@@ -35,7 +38,7 @@ export type ComponentCategory = (typeof COMPONENT_CATEGORIES)[number];
 /**
  * - `ai-estimated`: proposed by AI with a rough estimate. Not checked.
  * - `unverified`: no cost/specification data is available yet.
- * - `verified`: checked against real data (not produced in Phase 1).
+ * - `verified`: checked against real data (curated or student-verified).
  */
 export const VERIFICATION_STATUSES = ["ai-estimated", "unverified", "verified"] as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
@@ -49,6 +52,78 @@ export type StageStatus = (typeof STAGE_STATUSES)[number];
 export const SAFETY_STATUSES = ["standard", "supervision-advised", "restricted"] as const;
 export type SafetyStatus = (typeof SAFETY_STATUSES)[number];
 
+/** Build phases used for the deterministic time breakdown. */
+export const BUILD_PHASES = [
+  "design",
+  "acquisition",
+  "construction",
+  "programming",
+  "integration",
+  "testing",
+  "iteration",
+] as const;
+export type BuildPhase = (typeof BUILD_PHASES)[number];
+
+/** Where a requirement came from. Assumptions are never shown as facts. */
+export const REQUIREMENT_SOURCES = ["student", "assumption", "needs-clarification"] as const;
+export type RequirementSource = (typeof REQUIREMENT_SOURCES)[number];
+
+/* -------------------------------------------------------------------------- */
+/* Engineering analysis (Phase 2)                                             */
+/* -------------------------------------------------------------------------- */
+
+export interface RequirementItem {
+  id: string;
+  text: string;
+  source: RequirementSource;
+}
+
+export interface EngineeringRequirements {
+  /** The engineering problem the project addresses. */
+  problemStatement: string;
+  /** Intended engineering objective. */
+  objective: string;
+  expectedCapabilities: string[];
+  operatingEnvironment: string;
+  performanceRequirements: string[];
+  knownConstraints: string[];
+  technicalUncertainties: string[];
+  /** All requirements, each marked as student-provided, assumed, or still unclear. */
+  items: RequirementItem[];
+}
+
+export interface DisciplineRole {
+  discipline: EngineeringDiscipline;
+  /** The role this discipline plays in the project. */
+  role: string;
+  /** Why this discipline is relevant. */
+  whyRelevant: string;
+}
+
+export interface EngineeringChallenge {
+  id: string;
+  title: string;
+  /** What the challenge involves. */
+  description: string;
+  /** Why the challenge matters. */
+  whyItMatters: string;
+  /** The subsystem responsible for handling it. */
+  subsystem: string;
+  /** What the student needs to learn to handle it. */
+  whatToLearn: string[];
+  /** Concrete approaches to solving it. */
+  approaches: string[];
+}
+
+export interface EngineeringAnalysis {
+  requirements: EngineeringRequirements;
+  /** Every discipline involved, including the primary discipline. */
+  disciplines: DisciplineRole[];
+  challenges: EngineeringChallenge[];
+  assumptions: string[];
+  missingInformation: string[];
+}
+
 /* -------------------------------------------------------------------------- */
 /* Blueprint data structures                                                  */
 /* -------------------------------------------------------------------------- */
@@ -56,10 +131,33 @@ export type SafetyStatus = (typeof SAFETY_STATUSES)[number];
 export interface ProjectSubsystem {
   id: string;
   name: string;
+  /** Why this subsystem exists in the system. */
+  purpose?: string;
   description: string;
+  /** Short statement of the subsystem's job. */
   function: string;
+  /** Functions the subsystem must perform. */
+  requiredFunctions?: string[];
+  /** Canonical component IDs associated with this subsystem. */
+  componentIds?: string[];
   /** Subsystem IDs this subsystem depends on. */
   dependencies: string[];
+  /** Major technical challenges handled by this subsystem. */
+  majorChallenges?: string[];
+  /** Observable criteria that show the subsystem is complete. */
+  completionCriteria?: string[];
+}
+
+/** An explained dependency between two subsystems. */
+export interface ProjectDependency {
+  id: string;
+  /** The subsystem that depends on another. */
+  subsystemId: string;
+  /** The subsystem it depends on. */
+  dependsOnId: string;
+  description: string;
+  /** What happens if the dependency is unavailable or incompatible. */
+  ifUnavailable: string;
 }
 
 export interface ProjectComponent {
@@ -68,13 +166,22 @@ export interface ProjectComponent {
   category: ComponentCategory;
   quantity: number;
   purpose: string;
+  /** Why the project needs this part (broader than its immediate purpose). */
+  whyNeeded?: string;
+  /** Canonical subsystem ID this part belongs to, or null when shared/unknown. */
+  subsystemId?: string | null;
   /**
    * Rough estimated cost for ONE unit, in US dollars.
    * `null` means the cost is unknown. Never a verified supplier price.
    */
   estimatedCost: number | null;
+  /** Short explanation of the basis for the cost estimate, when one exists. */
+  costBasis?: string | null;
+  /** Requirement-level things to investigate; not verified specifications. */
   specifications: string[];
   compatibilityRequirements: string[];
+  /** Other parts or accessories needed to use this component. */
+  supportingComponents?: string[];
   verificationStatus: VerificationStatus;
 }
 
@@ -89,7 +196,6 @@ export interface ProjectStage {
   id: string;
   title: string;
   description: string;
-  /** Skills, tools, or knowledge to have before starting this stage. */
   prerequisites: string[];
   /** IDs of components from the blueprint component list. */
   requiredComponents: string[];
@@ -99,6 +205,8 @@ export interface ProjectStage {
   estimatedDuration: string;
   /** Rough hands-on time estimate in hours, or null when unknown. */
   estimatedDurationHours: number | null;
+  /** Build phase used for deterministic time analysis. */
+  phase?: BuildPhase;
   status: StageStatus;
 }
 
@@ -107,8 +215,12 @@ export interface EngineeringBlueprint {
   systemOverview: string;
   subsystems: ProjectSubsystem[];
   components: ProjectComponent[];
+  /** Explained subsystem dependencies (one entry per dependency). */
+  dependencyDetails?: ProjectDependency[];
   requiredTools: string[];
   requiredMaterials: string[];
+  /** Software or development environments needed to build or program the project. */
+  requiredSoftware?: string[];
   requiredSkills: string[];
   stages: ProjectStage[];
   estimatedDifficulty: ComplexityLevel;
@@ -122,6 +234,13 @@ export interface EngineeringBlueprint {
   estimatedTotalHours: number | null;
 }
 
+/** Project-level view of the architecture (subsystems + explained dependencies). */
+export interface ProjectArchitecture {
+  overview: string;
+  subsystems: ProjectSubsystem[];
+  dependencies: ProjectDependency[];
+}
+
 /* -------------------------------------------------------------------------- */
 /* Deterministic feasibility report                                           */
 /* -------------------------------------------------------------------------- */
@@ -131,12 +250,19 @@ export type BudgetStatus = "within-budget" | "over-budget" | "unknown";
 export type ResourceStatus = "all-available" | "missing-resources" | "unknown";
 export type TimeStatus = "sufficient" | "insufficient" | "unknown";
 export type TechnicalStatus = "unverified" | "partially-verified" | "verified";
+export type SkillStatus = "skills-available" | "skills-to-learn" | "unknown";
 
 export interface OverallAssessment {
   status: OverallStatus;
   summary: string;
   /** Explicit assumptions behind the deterministic checks. */
   assumptions: string[];
+}
+
+export interface PotentiallyUnnecessaryExpense {
+  name: string;
+  lineTotal: number | null;
+  reason: string;
 }
 
 export interface BudgetAssessment {
@@ -154,6 +280,23 @@ export interface BudgetAssessment {
   summary: string;
 }
 
+/** Extra deterministic budget details (Phase 2). */
+export interface BudgetAnalysis {
+  knownEstimatedCost: number;
+  availableBudget: number | null;
+  remainingBudget: number | null;
+  overrunAmount: number;
+  unknownCostComponents: string[];
+  /** Sum of line totals that are AI estimates (not verified). */
+  estimatedCostTotal: number;
+  /** Sum of line totals marked verified. */
+  confirmedCostTotal: number;
+  /** True when every known cost is an unverified estimate. */
+  costsAreEstimatesOnly: boolean;
+  /** Components that no build stage references, so they may not be needed. */
+  potentiallyUnnecessary: PotentiallyUnnecessaryExpense[];
+}
+
 export interface ResourceAssessment {
   status: ResourceStatus;
   requiredTools: string[];
@@ -165,6 +308,25 @@ export interface ResourceAssessment {
   summary: string;
 }
 
+export interface ClassifiedMissingResource {
+  name: string;
+  kind: "tool" | "material" | "software";
+  /** Blocking items must be obtained; substitutable items have an alternative approach. */
+  priority: "blocking" | "substitutable";
+  note: string;
+}
+
+/** Extra deterministic resource details (Phase 2). */
+export interface ResourceAnalysis {
+  requiredSoftware: string[];
+  availableSoftware: string[];
+  missingSoftware: string[];
+  classifiedMissing: ClassifiedMissingResource[];
+  blockingResources: string[];
+  substitutableResources: string[];
+  notes: string[];
+}
+
 export interface TimeAssessment {
   status: TimeStatus;
   availableHours: number | null;
@@ -174,6 +336,47 @@ export interface TimeAssessment {
   /** availableHours - estimatedHours, or `null` when not computable. */
   marginHours: number | null;
   summary: string;
+}
+
+export interface TimePhaseBreakdown {
+  phase: BuildPhase;
+  /** Sum of known stage estimates in this phase, or null when none are known. */
+  estimatedHours: number | null;
+  stages: string[];
+}
+
+/** Extra deterministic time details (Phase 2). All values are estimates. */
+export interface TimeAnalysis {
+  phases: TimePhaseBreakdown[];
+  stagesWithoutEstimates: string[];
+  isEstimate: true;
+  note: string;
+}
+
+/** A skill the student should learn, in a suggested order. */
+export interface LearningRequirement {
+  id: string;
+  order: number;
+  skill: string;
+  whyNeeded: string;
+  /** Stage that motivates the learning step, when one applies. */
+  relatedStageId: string | null;
+  relatedStageTitle: string | null;
+}
+
+export interface SkillAssessment {
+  status: SkillStatus;
+  requiredSkills: string[];
+  possessedSkills: string[];
+  skillsToLearn: string[];
+  /** Skills likely to need extra practice, based on fixed keyword rules. */
+  difficultConcepts: string[];
+  /** Knowledge the blueprint expects before starting. */
+  prerequisites: string[];
+  learningSequence: LearningRequirement[];
+  summary: string;
+  /** Encouraging, concrete guidance. Beginners are not discouraged. */
+  guidance: string;
 }
 
 export interface TechnicalAssessment {
@@ -190,6 +393,7 @@ export type UnresolvedCategory =
   | "budget"
   | "tools"
   | "materials"
+  | "software"
   | "time"
   | "technical"
   | "information";
@@ -210,10 +414,26 @@ export interface FeasibilityReport {
   technicalAssessment: TechnicalAssessment;
   resourceAssessment: ResourceAssessment;
   timeAssessment: TimeAssessment;
+  /** Phase 2 additions. Older stored reports may not have these fields. */
+  budgetAnalysis?: BudgetAnalysis;
+  resourceAnalysis?: ResourceAnalysis;
+  skillAssessment?: SkillAssessment;
+  timeAnalysis?: TimeAnalysis;
   identifiedRisks: string[];
   recommendations: string[];
   unresolvedQuestions: string[];
   unresolvedRequirements: UnresolvedRequirement[];
+}
+
+/** Stage summary passed to the deterministic engine for skill/time analysis. */
+export interface FeasibilityStageInput {
+  id?: string;
+  title: string;
+  description?: string;
+  estimatedDurationHours: number | null;
+  prerequisites?: string[];
+  requiredComponents?: string[];
+  phase?: BuildPhase;
 }
 
 /**
@@ -233,17 +453,61 @@ export interface FeasibilityInput {
   /** Number of stages that have no numeric time estimate. */
   stagesWithoutTimeEstimate: number;
   technicalRisks: TechnicalRisk[];
+  /* Phase 2 optional inputs. Older callers can omit them. */
+  requiredSoftware?: string[];
+  availableSoftware?: string[];
+  requiredSkills?: string[];
+  possessedSkills?: string[];
+  experienceLevel?: ExperienceLevel;
+  stages?: FeasibilityStageInput[];
   /** Injectable timestamp for deterministic tests. */
   generatedAt?: string;
 }
 
 /* -------------------------------------------------------------------------- */
-/* Future simulation interfaces (Phase 2+)                                    */
+/* Adaptive project alternatives (Phase 2)                                    */
+/* -------------------------------------------------------------------------- */
+
+export interface ProjectAlternative {
+  id: string;
+  name: string;
+  summary: string;
+  /** What changes compared with the current design. */
+  changes: string[];
+  /** What stays the same. */
+  remainsSame: string[];
+  /** Original capabilities or objective parts that are reduced or removed. */
+  capabilitiesLost: string[];
+  /** Original capabilities or objective parts that are kept. */
+  capabilitiesPreserved: string[];
+  /** Why this option better fits the student's constraints. */
+  fitsConstraintsBecause: string[];
+  /** New component names this alternative introduces. */
+  newComponents: string[];
+  /** New skills the student would need. */
+  newSkills: string[];
+  /** How the student could evolve this option toward the original idea. */
+  evolutionPath: string;
+  /** Complete normalized architecture and build plan for this alternative. */
+  blueprint: EngineeringBlueprint;
+  /** Deterministic feasibility of this alternative with the same constraints. */
+  feasibility: FeasibilityReport;
+}
+
+export interface AlternativeSelection {
+  alternativeId: string;
+  alternativeName: string;
+  selectedAt: string;
+  reason: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Future simulation interfaces (later phases)                                */
 /* -------------------------------------------------------------------------- */
 
 /**
  * Simulation modules will plug into this interface later.
- * Phase 1 only defines the contract; no 3D or physics simulations run yet.
+ * No 3D or physics simulations run yet.
  */
 export interface SimulationRequest<TParameters = unknown> {
   projectId: string;

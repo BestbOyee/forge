@@ -117,8 +117,8 @@ export function AssistantPanel({
           <div className="rounded-md border border-dashed border-line bg-surface-subtle p-4">
             <p className="text-sm font-medium text-ink">Ask about this project</p>
             <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-              The assistant can see your objective, components, stages, and the deterministic
-              feasibility report.
+              The assistant can see your idea, engineering analysis, subsystems, components,
+              constraints, selected alternatives, stages, and the deterministic feasibility report.
             </p>
             {suggestions.length > 0 ? (
               <div className="mt-3 flex flex-wrap gap-1.5">

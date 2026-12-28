@@ -3,16 +3,25 @@ import { z } from "zod";
 import { ideaInterpretationSchema } from "@/lib/ai/schemas/idea-schema";
 import { blueprintDraftSchema } from "@/lib/ai/schemas/blueprint-schema";
 import { assistantResponseSchema } from "@/lib/ai/schemas/assistant-schema";
+import { clarifyingQuestionsSchema } from "@/lib/ai/schemas/clarify-schema";
+import { engineeringAnalysisSchema } from "@/lib/ai/schemas/analysis-schema";
+import { alternativesDraftSchema } from "@/lib/ai/schemas/alternatives-schema";
 import { toGeminiJsonSchema } from "@/lib/ai/schemas/json-schema";
 import {
+  analyzeIdeaRequestSchema,
   blueprintRequestSchema,
+  generateAlternativesRequestSchema,
   projectIdeaRequestSchema,
 } from "@/lib/validation/project-input";
 import { assistantRequestSchema, assistantProjectContextSchema } from "@/lib/validation/assistant";
+import { normalizeBlueprintDraft } from "@/lib/engineering/components/normalize";
 import {
+  validAlternativeDraft,
   validAssistantResponse,
   validBlueprintDraft,
+  validClarificationResult,
   validConstraints,
+  validEngineeringAnalysis,
   validIdeaRequest,
   validInterpretation,
   makeAssistantContext,
@@ -118,6 +127,72 @@ describe("AI response schemas", () => {
       false,
     );
   });
+
+  it("accepts a valid clarifying-questions result and rejects malformed or oversized sets", () => {
+    const parsed = clarifyingQuestionsSchema.safeParse(validClarificationResult);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.questions).toHaveLength(2);
+      expect(parsed.data.questions[0].required).toBe(true);
+    }
+    expect(clarifyingQuestionsSchema.safeParse("ask a question").success).toBe(false);
+    expect(
+      clarifyingQuestionsSchema.safeParse({ ...validClarificationResult, questions: "none" }).success,
+    ).toBe(false);
+    const tooMany = Array.from({ length: 5 }, (_, index) => ({
+      ...validClarificationResult.questions[0],
+      id: `question-${index}`,
+    }));
+    expect(
+      clarifyingQuestionsSchema.safeParse({ ...validClarificationResult, questions: tooMany }).success,
+    ).toBe(false);
+  });
+
+  it("accepts a valid engineering analysis with multiple disciplines and labeled sources", () => {
+    const parsed = engineeringAnalysisSchema.safeParse(validEngineeringAnalysis);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.disciplines.length).toBeGreaterThan(1);
+      expect(parsed.data.requirements.items.some((item) => item.source === "assumption")).toBe(true);
+      expect(
+        parsed.data.requirements.items.some((item) => item.source === "needs-clarification"),
+      ).toBe(true);
+    }
+  });
+
+  it("rejects malformed engineering analysis data", () => {
+    expect(engineeringAnalysisSchema.safeParse({ requirements: {} }).success).toBe(false);
+    expect(
+      engineeringAnalysisSchema.safeParse({ ...validEngineeringAnalysis, disciplines: [] }).success,
+    ).toBe(false);
+    const badSource = structuredClone(validEngineeringAnalysis) as unknown as {
+      requirements: { items: Array<Record<string, unknown>> };
+    };
+    badSource.requirements.items[0].source = "guess";
+    expect(engineeringAnalysisSchema.safeParse(badSource).success).toBe(false);
+    expect(
+      engineeringAnalysisSchema.safeParse({ ...validEngineeringAnalysis, challenges: [] }).success,
+    ).toBe(false);
+  });
+
+  it("accepts valid alternatives and rejects too few or malformed alternatives", () => {
+    const parsed = alternativesDraftSchema.safeParse(validAlternativeDraft);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.alternatives).toHaveLength(2);
+      expect(parsed.data.alternatives[0].blueprint.subsystems.length).toBeGreaterThan(0);
+    }
+    expect(
+      alternativesDraftSchema.safeParse({ alternatives: [validAlternativeDraft.alternatives[0]] })
+        .success,
+    ).toBe(false);
+    const broken = structuredClone(validAlternativeDraft) as unknown as {
+      alternatives: Array<{ blueprint: Record<string, unknown> }>;
+    };
+    broken.alternatives[0].blueprint.subsystems = [];
+    expect(alternativesDraftSchema.safeParse(broken).success).toBe(false);
+    expect(alternativesDraftSchema.safeParse({ alternatives: "none" }).success).toBe(false);
+  });
 });
 
 describe("request validation", () => {
@@ -192,6 +267,75 @@ describe("request validation", () => {
     ).toBe(false);
   });
 
+  it("accepts Phase 2 Idea Studio fields and rejects invalid project mode or clarifications", () => {
+    const parsed = projectIdeaRequestSchema.safeParse({
+      ...validIdeaRequest,
+      projectName: "Rover One",
+      projectMode: "team",
+      availableSoftware: ["Arduino IDE", "python", "Arduino IDE"],
+      possessedSkills: ["Soldering"],
+      clarifications: [
+        { questionId: "autonomy-mode", question: "Should it drive itself?", answer: "Yes, autonomous." },
+      ],
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.projectName).toBe("Rover One");
+      expect(parsed.data.projectMode).toBe("team");
+      expect(parsed.data.availableSoftware).toEqual(["Arduino IDE", "python"]);
+      expect(parsed.data.clarifications).toHaveLength(1);
+    }
+    expect(
+      projectIdeaRequestSchema.safeParse({ ...validIdeaRequest, projectMode: "committee" }).success,
+    ).toBe(false);
+    const tooManyClarifications = Array.from({ length: 7 }, (_, index) => ({
+      questionId: `q-${index}`,
+      question: "What should it do?",
+      answer: "Something useful.",
+    }));
+    expect(
+      projectIdeaRequestSchema.safeParse({
+        ...validIdeaRequest,
+        clarifications: tooManyClarifications,
+      }).success,
+    ).toBe(false);
+    expect(
+      projectIdeaRequestSchema.safeParse({
+        ...validIdeaRequest,
+        clarifications: [{ questionId: "q", question: "What?", answer: "" }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("validates analyze-idea and generate-alternatives request wrappers", () => {
+    expect(
+      analyzeIdeaRequestSchema.safeParse({
+        interpretation: validInterpretation,
+        constraints: validConstraints,
+        clarifications: [],
+      }).success,
+    ).toBe(true);
+    expect(
+      analyzeIdeaRequestSchema.safeParse({ interpretation: {}, constraints: validConstraints })
+        .success,
+    ).toBe(false);
+    const blueprint = normalizeBlueprintDraft(validBlueprintDraft);
+    expect(
+      generateAlternativesRequestSchema.safeParse({
+        interpretation: validInterpretation,
+        constraints: validConstraints,
+        blueprint,
+      }).success,
+    ).toBe(true);
+    expect(
+      generateAlternativesRequestSchema.safeParse({
+        interpretation: validInterpretation,
+        constraints: validConstraints,
+        blueprint: { subsystems: [] },
+      }).success,
+    ).toBe(false);
+  });
+
   it("validates the assistant request and project context", () => {
     const context = makeAssistantContext();
     expect(assistantProjectContextSchema.safeParse(context).success).toBe(true);
@@ -252,6 +396,40 @@ describe("toGeminiJsonSchema", () => {
     expect(properties.kind.enum).toEqual(["a", "b", null]);
   });
 
+  it("inlines and sanitizes the alternatives schema that embeds the blueprint schema", () => {
+    const json = toGeminiJsonSchema(alternativesDraftSchema) as Record<string, unknown>;
+    const serialized = JSON.stringify(json);
+    expect(serialized).not.toContain("$ref");
+    expect(serialized).not.toContain("$defs");
+    expect(serialized).not.toContain("anyOf");
+    expect(serialized).not.toContain("maxItems");
+    expect(serialized).not.toContain("\"minimum\"");
+    expect(serialized).not.toContain("\"maximum\"");
+    const properties = json.properties as Record<string, Record<string, unknown>>;
+    const alternatives = properties.alternatives as Record<string, unknown>;
+    const items = alternatives.items as Record<string, unknown>;
+    const itemProps = items.properties as Record<string, Record<string, unknown>>;
+    expect(itemProps.blueprint.type).toBe("object");
+    expect(
+      Object.keys((itemProps.blueprint.properties as Record<string, unknown>) ?? {}),
+    ).toContain("subsystems");
+  });
+
+  it("ensures all AI response schemas serialize to object schemas for Gemini", () => {
+    for (const s of [
+      ideaInterpretationSchema,
+      blueprintDraftSchema,
+      assistantResponseSchema,
+      clarifyingQuestionsSchema,
+      engineeringAnalysisSchema,
+      alternativesDraftSchema,
+    ]) {
+      const json = toGeminiJsonSchema(s) as Record<string, unknown>;
+      expect(json.type).toBe("object");
+      expect(Array.isArray(json.required)).toBe(true);
+    }
+  });
+
   it("simplifies the blueprint schema so Gemini accepts it", () => {
     const json = toGeminiJsonSchema(blueprintDraftSchema) as Record<string, unknown>;
     const serialized = JSON.stringify(json);
@@ -274,11 +452,5 @@ describe("toGeminiJsonSchema", () => {
     expect(properties.mode.enum).toEqual(["fast"]);
   });
 
-  it("works on the real AI response schemas", () => {
-    for (const s of [ideaInterpretationSchema, blueprintDraftSchema, assistantResponseSchema]) {
-      const json = toGeminiJsonSchema(s) as Record<string, unknown>;
-      expect(json.type).toBe("object");
-      expect(Array.isArray(json.required)).toBe(true);
-    }
-  });
+
 });

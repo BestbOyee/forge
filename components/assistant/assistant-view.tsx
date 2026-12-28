@@ -36,13 +36,16 @@ function buildSuggestions(project: EngineeringProject): string[] {
   const suggestions: string[] = ["What should I do first?"];
   const firstComponent = project.blueprint?.components[0];
   if (firstComponent) {
-    suggestions.push(`Why do I need a ${firstComponent.name.toLowerCase()}?`);
+    suggestions.push(`Why does this project need a ${firstComponent.name.toLowerCase()}?`);
   }
   if (project.feasibility) {
     suggestions.push("What is limiting this project?");
   }
-  if (project.budget != null) {
-    suggestions.push("What if my budget was lower?");
+  const firstSkill = project.feasibility?.skillAssessment?.skillsToLearn[0];
+  if (firstSkill) {
+    suggestions.push(`What should I learn before ${firstSkill.toLowerCase()}?`);
+  } else if (project.budget != null) {
+    suggestions.push("How could I make the project cheaper?");
   }
   return suggestions.slice(0, 4);
 }
@@ -119,7 +122,7 @@ export function AssistantView() {
       <PageHeader
         eyebrow="Contextual help"
         title="Engineering Assistant"
-        description="Ask questions about one of your projects. The assistant receives that project's objective, components, stages, and deterministic feasibility report."
+        description="Ask questions about one of your projects. The assistant receives that project's idea, engineering analysis, subsystems, components, constraints, selected alternatives, stages, and deterministic feasibility report."
       />
 
       {loading ? <PanelSkeleton /> : null}

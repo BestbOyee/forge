@@ -1,11 +1,13 @@
 import type {
+  BuildPhase,
   ComponentCategory,
   ComplexityLevel,
+  EngineeringAnalysis,
   EngineeringDiscipline,
   ExperienceLevel,
   FeasibilityInput,
   OverallStatus,
-  ProjectSubsystem,
+  ProjectMode,
   SafetyStatus,
   TechnicalRisk,
 } from "./engineering";
@@ -43,8 +45,48 @@ export interface IdeaInterpretation {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Clarifying questions                                                       */
+/* -------------------------------------------------------------------------- */
+
+export interface ClarifyingQuestion {
+  id: string;
+  question: string;
+  whyItMatters: string;
+  /** Essential questions should be answered; optional ones can be skipped. */
+  required: boolean;
+  /** Optional short hint or example. Empty string when none. */
+  hint: string;
+}
+
+export interface ClarifyingQuestionsResult {
+  needsClarification: boolean;
+  summary: string;
+  questions: ClarifyingQuestion[];
+}
+
+export interface ClarificationAnswer {
+  questionId: string;
+  question: string;
+  answer: string;
+}
+
+/* -------------------------------------------------------------------------- */
 /* Blueprint draft (AI output before deterministic normalization)             */
 /* -------------------------------------------------------------------------- */
+
+export interface BlueprintDraftSubsystem {
+  id: string;
+  name: string;
+  purpose?: string;
+  description: string;
+  function: string;
+  requiredFunctions?: string[];
+  /** Component IDs or names associated with this subsystem. */
+  associatedComponents?: string[];
+  dependencies: string[];
+  majorChallenges?: string[];
+  completionCriteria?: string[];
+}
 
 export interface BlueprintDraftComponent {
   id: string;
@@ -52,10 +94,24 @@ export interface BlueprintDraftComponent {
   category: ComponentCategory;
   quantity: number;
   purpose: string;
+  whyNeeded?: string;
+  /** Subsystem ID or name this component belongs to. Empty string when shared. */
+  subsystem?: string;
   estimatedCost: number | null;
+  costBasis?: string | null;
   specifications: string[];
   compatibilityRequirements: string[];
+  supportingComponents?: string[];
   verificationStatus: "ai-estimated" | "unverified";
+}
+
+export interface BlueprintDraftDependency {
+  /** Subsystem that depends on another (ID or name). */
+  subsystem: string;
+  /** Subsystem it depends on (ID or name). */
+  dependsOn: string;
+  description: string;
+  ifUnavailable: string;
 }
 
 export interface BlueprintDraftStage {
@@ -68,15 +124,18 @@ export interface BlueprintDraftStage {
   expectedResult: string;
   estimatedDuration: string;
   estimatedDurationHours: number | null;
+  phase?: BuildPhase;
 }
 
 export interface BlueprintDraft {
   objective: string;
   systemOverview: string;
-  subsystems: ProjectSubsystem[];
+  subsystems: BlueprintDraftSubsystem[];
   components: BlueprintDraftComponent[];
+  dependencyDetails?: BlueprintDraftDependency[];
   requiredTools: string[];
   requiredMaterials: string[];
+  requiredSoftware?: string[];
   requiredSkills: string[];
   stages: BlueprintDraftStage[];
   estimatedDifficulty: ComplexityLevel;
@@ -86,6 +145,29 @@ export interface BlueprintDraft {
   safetyStatus: SafetyStatus;
   assumptions: string[];
   unverifiedItems: string[];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Adaptive alternatives draft                                                */
+/* -------------------------------------------------------------------------- */
+
+export interface AlternativeDraft {
+  id: string;
+  name: string;
+  summary: string;
+  changes: string[];
+  remainsSame: string[];
+  capabilitiesLost: string[];
+  capabilitiesPreserved: string[];
+  fitsConstraintsBecause: string[];
+  newComponents: string[];
+  newSkills: string[];
+  evolutionPath: string;
+  blueprint: BlueprintDraft;
+}
+
+export interface AlternativesDraft {
+  alternatives: AlternativeDraft[];
 }
 
 /* -------------------------------------------------------------------------- */
@@ -124,7 +206,15 @@ export interface AssistantProjectContext {
   objective: string;
   budget: number | null;
   availableTimeHours: number | null;
-  subsystems: { name: string; function: string }[];
+  subsystems: {
+    name: string;
+    function: string;
+    purpose?: string;
+    dependencies?: string[];
+    componentNames?: string[];
+    completionCriteria?: string[];
+    majorChallenges?: string[];
+  }[];
   components: {
     name: string;
     category: ComponentCategory;
@@ -133,6 +223,10 @@ export interface AssistantProjectContext {
     purpose: string;
     verificationStatus: string;
     compatibilityRequirements: string[];
+    whyNeeded?: string;
+    subsystemName?: string | null;
+    specifications?: string[];
+    supportingComponents?: string[];
   }[];
   stages: {
     title: string;
@@ -150,6 +244,34 @@ export interface AssistantProjectContext {
     recommendations: string[];
   } | null;
   feasibilityInput: FeasibilityInput;
+  /* Phase 2 context (optional so older stored projects still validate). */
+  originalIdea?: string;
+  projectMode?: ProjectMode;
+  availableTools?: string[];
+  availableMaterials?: string[];
+  availableSoftware?: string[];
+  engineeringAnalysis?: Pick<
+    EngineeringAnalysis,
+    "requirements" | "disciplines" | "challenges"
+  > | null;
+  dependencies?: {
+    subsystem: string;
+    dependsOn: string;
+    description: string;
+    ifUnavailable: string;
+  }[];
+  alternatives?: { id: string; name: string; summary: string }[];
+  selectedAlternative?: {
+    alternativeName: string;
+    reason: string;
+    capabilitiesLost: string[];
+    capabilitiesPreserved: string[];
+  } | null;
+  learning?: {
+    skillsToLearn: string[];
+    difficultConcepts: string[];
+    prerequisites: string[];
+  } | null;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -177,3 +299,4 @@ export interface ApiErrorBody {
     details?: Record<string, string[]>;
   };
 }
+
