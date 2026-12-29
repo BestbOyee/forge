@@ -1,0 +1,40 @@
+{
+  "title": "Obstacle-aware distance sensing module",
+  "summary": "A small module that measures distance with an ultrasonic sensor, shows readings, and sounds a buzzer when an object is close. The student wants to understand sensor noise and threshold tuning.",
+  "primaryObjective": "Build and calibrate a distance-sensing module that reports readings on a display and activates a buzzer below a set distance.",
+  "discipline": "robotics-electronics",
+  "proposedSystem": "An ultrasonic sensor sends distance readings to a microcontroller. The microcontroller shows the value on a display and turns on a buzzer when the distance falls below a threshold.",
+  "mainSubsystems": [
+    {
+      "name": "Sensing",
+      "description": "Ultrasonic distance sensor and its mounting.",
+      "function": "Measure the distance to the nearest object."
+    },
+    {
+      "name": "Control and feedback",
+      "description": "Microcontroller, display, and buzzer.",
+      "function": "Process readings, show values, and trigger the alert."
+    }
+  ],
+  "initialTechnicalChallenges": [
+    "Ultrasonic readings can be noisy near soft or angled surfaces.",
+    "The sensor and microcontroller must use compatible logic levels."
+  ],
+  "requiredInformation": [
+    "Which microcontroller board the student can use.",
+    "The distance range the project must measure."
+  ],
+  "safetyConsiderations": [
+    "Low-voltage circuit only. Keep water away from electronics."
+  ],
+  "preliminaryComplexity": "low",
+  "realism": {
+    "assessment": "realistic",
+    "explanation": "The idea fits a beginner budget and timeline, and each subsystem can be tested separately.",
+    "suggestedModifications": []
+  },
+  "safetyAssessment": {
+    "status": "standard",
+    "guidance": "Use a low-voltage supply and keep the circuit dry."
+  }
+}

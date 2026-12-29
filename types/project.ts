@@ -127,6 +127,8 @@ export interface EngineeringProject {
   /* Phase 5 extensions (optional for projects saved before Phase 5). */
   /** Saved deterministic simulation experiments, oldest first. */
   experiments?: EngineeringExperiment[];
+  /** Deterministic recommendation for the most relevant simulation model. */
+  recommendedSimulationId?: string | null;
   /* Phase 6 extensions (optional for projects saved before Phase 6). */
   /** Build Workspace records: inventory, logs, measurements, tests, issues, proposals. */
   buildWorkspace?: BuildWorkspace | null;

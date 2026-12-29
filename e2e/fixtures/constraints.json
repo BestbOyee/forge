@@ -1,0 +1,17 @@
+{
+  "discipline": "robotics-electronics",
+  "experienceLevel": "beginner",
+  "budget": 50,
+  "availableTools": [
+    "Multimeter"
+  ],
+  "availableMaterials": [
+    "Electrical tape"
+  ],
+  "availableTime": {
+    "hoursPerWeek": 4,
+    "weeks": 3,
+    "totalHours": 12
+  },
+  "desiredOutcome": "A calibrated distance alert module."
+}

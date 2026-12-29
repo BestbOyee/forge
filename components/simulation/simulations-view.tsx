@@ -43,15 +43,19 @@ export function SimulationsView() {
   }, []);
 
   async function handleSaveProject(next: EngineeringProject) {
-    setProjects((previous) => {
-      const list = previous ?? [];
-      const exists = list.some((project) => project.id === next.id);
-      return exists
-        ? list.map((project) => (project.id === next.id ? next : project))
-        : [next, ...list];
-    });
+    const previous = (projects ?? []).find((project) => project.id === next.id) ?? null;
     try {
-      await getProjectRepository().save(next);
+      await getProjectRepository().save(
+        next,
+        previous ? { expectedUpdatedAt: previous.updatedAt } : undefined,
+      );
+      setProjects((list) => {
+        const current = list ?? [];
+        const exists = current.some((project) => project.id === next.id);
+        return exists
+          ? current.map((project) => (project.id === next.id ? next : project))
+          : [next, ...current];
+      });
       setSaveError(null);
     } catch (caught) {
       setSaveError(

@@ -56,7 +56,11 @@ function HeaderShell({ pathname }: { pathname: string }) {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur supports-[backdrop-filter]:bg-canvas/85">
       <div className="mx-auto flex w-full max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2.5" aria-label="FORGE home">
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          aria-label="FORGE home"
+        >
           <span
             aria-hidden
             className="flex h-8 w-8 items-center justify-center rounded-md border border-accent/50 bg-accent/10 font-mono text-sm font-bold text-accent"
@@ -84,7 +88,7 @@ function HeaderShell({ pathname }: { pathname: string }) {
                     href={href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex items-center gap-2 whitespace-nowrap rounded-md border px-3 py-1.5 text-sm transition-colors",
+                      "flex items-center gap-2 whitespace-nowrap rounded-md border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
                       active
                         ? "border-accent/40 bg-accent/10 text-ink"
                         : "border-transparent text-ink-muted hover:bg-surface hover:text-ink",

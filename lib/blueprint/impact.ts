@@ -268,6 +268,21 @@ export function describeProposedChange(
         summary: `Update the project requirements${parts.length > 0 ? `: ${parts.join("; ")}` : ""}. Feasibility and affected tasks will be updated.`,
       };
     }
+    case "settings": {
+      const parts: string[] = [];
+      if (change.title !== undefined && change.title !== project.title) parts.push(`title "${change.title}"`);
+      if (change.objective !== undefined && change.objective !== project.objective) parts.push("objective");
+      if (change.desiredOutcome !== undefined && change.desiredOutcome !== project.desiredOutcome) parts.push("desired outcome");
+      if (change.budget !== undefined && change.budget !== project.budget) {
+        parts.push(change.budget == null ? "budget limit removed" : `budget $${change.budget}`);
+      }
+      if (change.availableTools !== undefined) parts.push("available tools");
+      if (change.availableMaterials !== undefined) parts.push("available materials");
+      return {
+        title: "Update project settings",
+        summary: `Update ${parts.length > 0 ? parts.join(", ") : "project settings"}. Deterministic feasibility, compatibility, affected tasks, and recorded evidence will be recalculated.`,
+      };
+    }
     case "alternative": {
       const alternative = (project.alternatives ?? []).find((item) => item.id === change.alternativeId);
       return {
@@ -587,7 +602,7 @@ function classifyCompletedTask(
     };
   }
 
-  if (changeKind === "requirements") {
+  if (changeKind === "requirements" || changeKind === "settings") {
     if (oldTask.scope === "prepare" && /requirement/i.test(oldTask.title)) {
       return {
         taskId: oldTask.id,

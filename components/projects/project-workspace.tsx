@@ -52,7 +52,6 @@ import type {
 } from "@/types/workflow";
 import {
   addCatalogComponentToProject,
-  applyBlueprintToProject,
   applyComponentAlternative,
   assignComponentToSubsystem,
   getComponentDependents,
@@ -69,7 +68,11 @@ import {
   updateStageStatus,
 } from "@/lib/projects/workflow";
 import { EXPERIENCE_LEVEL_INFO } from "@/lib/engineering/disciplines";
-import { getProjectRepository, ProjectStorageError } from "@/lib/storage/project-repository";
+import {
+  getProjectRepository,
+  ProjectConflictError,
+  ProjectStorageError,
+} from "@/lib/storage/project-repository";
 import { buildProjectRoadmap } from "@/lib/workflow/roadmap";
 import { buildBlueprintGuidanceContext } from "@/lib/blueprint/ai-payload";
 import { getBlueprintProgress } from "@/lib/blueprint/progress";
@@ -92,6 +95,8 @@ import {
   upsertTroubleshootingRecord,
 } from "@/lib/blueprint/workflow";
 import type { ProjectChangePreview } from "@/lib/blueprint/workflow";
+import { applyGeneratedProjectPackage } from "@/lib/projects/package";
+import { recommendSimulationId } from "@/lib/simulation/recommendation";
 import { postJson } from "@/lib/utils/client-api";
 import { nowIso } from "@/lib/utils/id";
 import { cn, formatDate } from "@/lib/utils/format";
@@ -139,7 +144,10 @@ import { ProposalList } from "@/components/build/proposals-panel";
 import { ActivityPanel } from "@/components/workflow/activity-panel";
 import { OverviewPanel } from "@/components/workflow/overview-panel";
 import { ProjectSettings } from "@/components/workflow/project-settings";
-import type { ProjectSettingsPatch } from "@/components/workflow/project-settings";
+import type {
+  ProjectSettingsPatch,
+  ProjectSettingsSaveResult,
+} from "@/components/workflow/project-settings";
 import { RoadmapView } from "@/components/workflow/roadmap-view";
 import { StageWorkspace } from "@/components/workflow/stage-workspace";
 import type { StageToolRenderOptions } from "@/components/workflow/stage-workspace";
@@ -271,26 +279,72 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     };
   }, [projectId]);
 
+  useEffect(() => {
+    if (!pendingChange) return;
+    const panel = document.getElementById("change-impact-panel");
+    if (panel && typeof panel.scrollIntoView === "function") {
+      panel.scrollIntoView({ block: "start" });
+    }
+  }, [pendingChange]);
+
   async function persist(next: EngineeringProject): Promise<boolean> {
-    projectRef.current = next;
-    setProject(next);
+    const previous = projectRef.current;
+    const expectedUpdatedAt = previous?.updatedAt;
     try {
-      await getProjectRepository().save(next);
+      await getProjectRepository().save(
+        next,
+        expectedUpdatedAt ? { expectedUpdatedAt } : undefined,
+      );
+      projectRef.current = next;
+      setProject(next);
       setStorageError(null);
       return true;
     } catch (caught) {
+      if (caught instanceof ProjectConflictError) {
+        try {
+          const latest = await getProjectRepository().get(next.id);
+          if (latest) {
+            projectRef.current = latest;
+            setProject(latest);
+          }
+        } catch {
+          // Keep the last loaded project in memory when storage cannot be read.
+        }
+      }
       setStorageError(
         caught instanceof ProjectStorageError
           ? caught.message
-          : "FORGE could not save this change in your browser.",
+          : "FORGE could not save this change in your browser. Your previous saved version is unchanged.",
       );
       return false;
     }
   }
 
-  async function handleSaveSettings(patch: ProjectSettingsPatch): Promise<boolean> {
+  async function handleSaveSettings(
+    patch: ProjectSettingsPatch,
+  ): Promise<ProjectSettingsSaveResult> {
     const base = projectRef.current ?? project;
-    if (!base) return false;
+    if (!base) return "error";
+    if (base.buildBlueprint) {
+      const proposed: ProposedChange = {
+        kind: "settings",
+        title: patch.title,
+        objective: patch.objective,
+        desiredOutcome: patch.desiredOutcome,
+        budget: patch.budget,
+        availableTools: patch.availableTools,
+        availableMaterials: patch.availableMaterials,
+      };
+      try {
+        const preview = previewProjectChange(base, proposed, nowIso());
+        setPendingChange({ proposed, preview });
+        setPendingChangeError(null);
+        setChangeNotice(null);
+        return "pending-approval";
+      } catch {
+        return "error";
+      }
+    }
     const updated: EngineeringProject = {
       ...base,
       title: patch.title,
@@ -302,7 +356,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
       updatedAt: nowIso(),
     };
     const next = updated.blueprint ? rerunProjectCompatibility(updated, nowIso()) : updated;
-    return persist(next);
+    return (await persist(next)) ? "saved" : "error";
   }
 
   async function handleStageStatus(stageId: string, nextStatus: StageStatus) {
@@ -413,16 +467,17 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 
     setGenerating(true);
     setActionError(null);
-    const constraints = constraintsFromProject(project);
+    const base = projectRef.current ?? project;
+    const constraints = constraintsFromProject(base);
 
     try {
-      let analysis: EngineeringAnalysis | null = project.engineeringAnalysis ?? null;
+      let analysis: EngineeringAnalysis | null = base.engineeringAnalysis ?? null;
       if (!analysis) {
         setBlueprintPhase("analysis");
         const analyzed = await postJson<{ analysis: EngineeringAnalysis }>("/api/ai/analyze-idea", {
           interpretation,
           constraints,
-          clarifications: project.clarifications ?? [],
+          clarifications: base.clarifications ?? [],
         });
         analysis = analyzed.analysis;
       }
@@ -433,11 +488,16 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
           interpretation,
           constraints,
           analysis,
-          clarifications: project.clarifications ?? [],
+          clarifications: base.clarifications ?? [],
         },
       );
-      const next = applyBlueprintToProject(project, data.blueprint, {
+      const latest = projectRef.current ?? base;
+      if (latest.blueprint) {
+        throw new Error("This project already has an engineering design. Reload to continue from it.");
+      }
+      const next = applyGeneratedProjectPackage(latest, data.blueprint, {
         now: nowIso(),
+        interpretation: latest.interpretation,
         analysis,
       });
       await persist(next);
@@ -464,8 +524,10 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         constraints: constraintsFromProject(project),
         clarifications: project.clarifications ?? [],
       });
+      const latest = projectRef.current ?? project;
+      if (!latest) return;
       const next: EngineeringProject = {
-        ...project,
+        ...latest,
         engineeringAnalysis: data.analysis,
         updatedAt: nowIso(),
       };
@@ -494,7 +556,9 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
           blueprint: project.blueprint,
         },
       );
-      const next = setProjectAlternatives(project, data.alternatives ?? [], nowIso());
+      const latest = projectRef.current ?? project;
+      if (!latest) return;
+      const next = setProjectAlternatives(latest, data.alternatives ?? [], nowIso());
       await persist(next);
     } catch (caught) {
       setAlternativesError(
@@ -863,9 +927,10 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   }
 
   async function handleMessages(messages: AssistantMessage[]) {
-    if (!project) return;
+    const latest = projectRef.current ?? project;
+    if (!latest) return;
     const next: EngineeringProject = {
-      ...project,
+      ...latest,
       assistantHistory: messages,
       updatedAt: nowIso(),
     };
@@ -1480,6 +1545,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
           <SimulationLab
             projects={[project]}
             lockedProject
+            initialSimulationId={project.recommendedSimulationId ?? recommendSimulationId(project)}
             onSaveProject={(next) => {
               void persist(next);
             }}
@@ -1857,7 +1923,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 
       {storageError ? (
         <Alert tone="warn" title="Changes not saved" role="status">
-          {storageError} Your changes stay visible on this page but may be lost on refresh.
+          {storageError}
         </Alert>
       ) : null}
       {actionError ? (
@@ -1879,12 +1945,14 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
       ) : null}
 
       {pendingChange ? (
-        <ChangeImpactPanel
-          preview={pendingChange.preview}
-          busy={applyingChange}
-          onApprove={() => void handleApproveChange()}
-          onCancel={handleCancelChange}
-        />
+        <div id="change-impact-panel">
+          <ChangeImpactPanel
+            preview={pendingChange.preview}
+            busy={applyingChange}
+            onApprove={() => void handleApproveChange()}
+            onCancel={handleCancelChange}
+          />
+        </div>
       ) : null}
 
       {isPrimaryTab ? (
@@ -2420,6 +2488,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
               <SimulationLab
                 projects={[project]}
                 lockedProject
+                initialSimulationId={project.recommendedSimulationId ?? recommendSimulationId(project)}
                 onSaveProject={(next) => {
                   void persist(next);
                 }}

@@ -538,7 +538,11 @@ export function SimulationLab({
       });
       setPlayback((previous) => ({ ...previous, fraction: 1, playing: false }));
       setViewedExperimentId(experiment.id);
-      setExperimentNotice(reloaded.note);
+      setExperimentNotice(
+        experiment.invalidatedByChangeId
+          ? `${reloaded.note} ${experiment.invalidationReason ?? "This saved experiment is outdated after a design change."}`
+          : reloaded.note,
+      );
       setAiState(null);
       setAiError(null);
       setPendingPreview(null);
@@ -712,6 +716,16 @@ export function SimulationLab({
         experimentLinked = true;
       }
       onSaveProject(updatedProject);
+      const nextSubsystemId =
+        workbench.subsystemId &&
+        updatedProject.blueprint?.subsystems.some((item) => item.id === workbench.subsystemId)
+          ? workbench.subsystemId
+          : null;
+      setWorkbench(createWorkbenchState(workbench.simulationId, updatedProject, nextSubsystemId));
+      setPlayback((previous) => ({ ...previous, fraction: 1, playing: false }));
+      setExperimentNotice(
+        "Simulation reloaded with the approved project values. Earlier experiments are kept and marked outdated when their inputs changed.",
+      );
       setAppliedChange({
         title: applied.change.title,
         summary: applied.change.summary,

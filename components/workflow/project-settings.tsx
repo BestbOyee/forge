@@ -31,12 +31,14 @@ function splitList(value: string): string[] {
   );
 }
 
+export type ProjectSettingsSaveResult = "saved" | "pending-approval" | "error";
+
 export function ProjectSettings({
   project,
   onSave,
 }: {
   project: EngineeringProject;
-  onSave: (patch: ProjectSettingsPatch) => Promise<boolean>;
+  onSave: (patch: ProjectSettingsPatch) => Promise<ProjectSettingsSaveResult>;
 }) {
   const [title, setTitle] = useState(project.title);
   const [objective, setObjective] = useState(project.objective);
@@ -71,7 +73,7 @@ export function ProjectSettings({
       }
     }
     setSaving(true);
-    const ok = await onSave({
+    const result = await onSave({
       title: cleanTitle,
       objective: cleanObjective,
       desiredOutcome: desiredOutcome.trim(),
@@ -80,8 +82,15 @@ export function ProjectSettings({
       availableMaterials: splitList(materials),
     });
     setSaving(false);
-    if (ok) setNotice("Project settings saved.");
-    else setError("FORGE could not save the project settings. Check browser storage and try again.");
+    if (result === "saved") {
+      setNotice("Project settings saved.");
+    } else if (result === "pending-approval") {
+      setNotice(
+        "Review the change-impact report above. Approve it to update the project, build plan, and feasibility, or cancel to keep the current settings.",
+      );
+    } else {
+      setError("FORGE could not save the project settings. Check browser storage and try again.");
+    }
   }
 
   return (

@@ -45,6 +45,7 @@ import {
   validateTaskDependencies,
 } from "./dependencies";
 import { getBlueprintProgress, getBlueprintStageProgress } from "./progress";
+import { markOutdatedExperiments } from "@/lib/simulation/impact";
 
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                    */
@@ -524,6 +525,40 @@ function applyProposedChangeToClone(
       }
       return rerunProjectCompatibility(clone, timestamp);
     }
+    case "settings": {
+      if (change.title !== undefined) {
+        const title = change.title.trim();
+        if (title.length < 3) throw new Error("Give the project a title of at least 3 characters.");
+        clone.title = title.slice(0, 90);
+      }
+      if (change.objective !== undefined) {
+        const objective = change.objective.trim();
+        if (objective.length < 10) {
+          throw new Error("Describe the objective in at least 10 characters.");
+        }
+        clone.objective = objective.slice(0, 500);
+        clone.blueprint = { ...clone.blueprint, objective: clone.objective };
+      }
+      if (change.desiredOutcome !== undefined) {
+        clone.desiredOutcome = change.desiredOutcome.trim().slice(0, 800);
+      }
+      if (change.budget !== undefined) {
+        if (
+          change.budget != null &&
+          (typeof change.budget !== "number" || !Number.isFinite(change.budget) || change.budget < 0)
+        ) {
+          throw new Error("Budget must be a non-negative number, or empty for no budget limit.");
+        }
+        clone.budget = change.budget;
+      }
+      if (change.availableTools !== undefined) {
+        clone.availableTools = cleanResourceList(change.availableTools);
+      }
+      if (change.availableMaterials !== undefined) {
+        clone.availableMaterials = cleanResourceList(change.availableMaterials);
+      }
+      return rerunProjectCompatibility(clone, timestamp);
+    }
     case "alternative": {
       const exists = (clone.alternatives ?? []).some(
         (alternative) => alternative.id === change.alternativeId,
@@ -538,6 +573,42 @@ function applyProposedChangeToClone(
       return restoreOriginalProjectDesign(clone, timestamp);
     }
   }
+}
+
+function incompatibilityKey(result: NonNullable<EngineeringProject["compatibility"]>["results"][number]): string {
+  const components = result.components
+    .map((item) => item.id)
+    .sort()
+    .join(",");
+  return `${result.ruleId}|${components}`;
+}
+
+/**
+ * Reject changes that introduce a new known incompatibility. Existing
+ * unrelated incompatibilities (and unknown checks) are not treated as new
+ * failures; unknown compatibility is never reported as confirmed.
+ */
+function assertNoNewIncompatibility(
+  previous: EngineeringProject,
+  next: EngineeringProject,
+): void {
+  if (!next.compatibility) return;
+  const previousKeys = new Set(
+    (previous.compatibility?.results ?? [])
+      .filter((result) => result.status === "incompatible")
+      .map(incompatibilityKey),
+  );
+  const introduced = next.compatibility.results.filter(
+    (result) => result.status === "incompatible" && !previousKeys.has(incompatibilityKey(result)),
+  );
+  if (introduced.length === 0) return;
+  const details = introduced
+    .slice(0, 3)
+    .map((result) => `${result.title}: ${result.explanation || result.summary}`)
+    .join(" ");
+  throw new Error(
+    `This change is incompatible and was not applied. ${details} The original project is unchanged; choose a compatible alternative.`,
+  );
 }
 
 export interface ProjectChangePreview {
@@ -574,6 +645,7 @@ export function simulateProjectChange(
   const oldBlueprint = project.buildBlueprint ?? null;
   const clone = cloneProject(project);
   const nextProject = applyProposedChangeToClone(clone, proposed, timestamp);
+  assertNoNewIncompatibility(project, nextProject);
   const revision = (oldBlueprint?.revision ?? 0) + 1;
   const nextBlueprint = generateBuildBlueprint(nextProject, {
     now: timestamp,
@@ -722,7 +794,7 @@ export function applyApprovedProjectChange(
     feasibilitySummary: preview.report.feasibilityChange?.summary ?? null,
   };
 
-  const updatedProject: EngineeringProject = {
+  const projectWithRevision: EngineeringProject = {
     ...nextProject,
     buildBlueprint: merged.blueprint,
     blueprintVersions,
@@ -731,6 +803,13 @@ export function applyApprovedProjectChange(
     troubleshootingHistory: project.troubleshootingHistory ?? [],
     updatedAt: timestamp,
   };
+  const updatedProject = markOutdatedExperiments(
+    project,
+    projectWithRevision,
+    changeId,
+    proposed,
+    timestamp,
+  );
 
   return {
     project: updatedProject,

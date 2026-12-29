@@ -38,7 +38,6 @@ import type {
 import { DISCIPLINE_INFO, EXPERIENCE_LEVEL_INFO } from "@/lib/engineering/disciplines";
 import { computeTotalHours } from "@/lib/engineering/calculations/time";
 import {
-  applyBlueprintToProject,
   createProjectFromInterpretation,
 } from "@/lib/projects/workflow";
 import {
@@ -46,6 +45,7 @@ import {
   ProjectStorageError,
 } from "@/lib/storage/project-repository";
 import { postJson } from "@/lib/utils/client-api";
+import { applyGeneratedProjectPackage } from "@/lib/projects/package";
 import { cn, formatHours, formatUsd, parseListInput } from "@/lib/utils/format";
 import { createId } from "@/lib/utils/id";
 import { Alert } from "@/components/ui/alert";
@@ -608,7 +608,7 @@ export function NewProjectWizard() {
           clarifications,
         },
       );
-      const withBlueprint = applyBlueprintToProject(project, data.blueprint, {
+      const withBlueprint = applyGeneratedProjectPackage(project, data.blueprint, {
         interpretation: reviewed,
         analysis: analyzed.analysis,
       });
@@ -1638,11 +1638,11 @@ export function NewProjectWizard() {
                       disabled={busy || (supervisionAdvised && !supervisionAcknowledged)}
                     >
                       {pending === "blueprint" ? (
-                        "Generating blueprint…"
+                        "Generating project…"
                       ) : (
                         <>
                           <Sparkles className="h-4 w-4" aria-hidden />
-                          Generate blueprint
+                          Send brief to AI
                         </>
                       )}
                     </Button>
@@ -1655,7 +1655,7 @@ export function NewProjectWizard() {
                       <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden />
                       {blueprintPhase === "analysis"
                         ? "Step 1 of 2: defining the engineering problem and challenges. This can take about a minute."
-                        : "Step 2 of 2: building subsystems, components, and stages. FORGE then runs the deterministic feasibility check."}
+                        : "Step 2 of 2: building subsystems, components, stages, and your project-specific build plan. FORGE then runs deterministic checks."}
                     </p>
                   ) : (
                     <p className="text-right text-xs leading-relaxed text-ink-faint">

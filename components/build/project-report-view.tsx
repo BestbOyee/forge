@@ -194,8 +194,16 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
           <div className="space-y-3">
             {report.predictions.map((prediction) => (
               <div key={prediction.experimentId} className="rounded-sm border border-line bg-surface-subtle px-3 py-2.5">
-                <p className="font-medium text-ink">{prediction.experimentName} — {prediction.simulationName} (model {prediction.modelVersion})</p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="font-medium text-ink">{prediction.experimentName} — {prediction.simulationName} (model {prediction.modelVersion})</p>
+                  {prediction.outdated ? <Badge tone="warn">Outdated — design changed</Badge> : null}
+                </div>
                 <p className="mt-0.5 text-xs text-ink-faint">Saved {formatDateTime(prediction.createdAt)} · Configuration: {prediction.configSummary || "not summarized"}</p>
+                {prediction.outdated ? (
+                  <p className="mt-1 text-xs text-warn">
+                    Historical prediction: {prediction.invalidationReason ?? "The project design changed after this prediction was saved."}
+                  </p>
+                ) : null}
                 <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs">
                   {prediction.outputs.map((output) => (
                     <li key={output.id}>{output.label}: {output.value == null ? "not available" : `${output.value} ${output.unit}`}</li>

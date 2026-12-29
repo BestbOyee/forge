@@ -733,6 +733,8 @@ export interface ReportExperimentPrediction {
   warnings: string[];
   assumptions: string[];
   limitations: string[];
+  outdated: boolean;
+  invalidationReason: string | null;
 }
 
 export interface ReportComponentRow {

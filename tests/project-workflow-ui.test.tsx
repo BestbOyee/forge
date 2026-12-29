@@ -104,7 +104,7 @@ describe("Phase 7 unified project experience", () => {
       "true",
     );
     expect(await screen.findByRole("heading", { level: 2, name: "Simulate" })).toBeInTheDocument();
-    expect(screen.getByText("What you are doing")).toBeInTheDocument();
+    expect(screen.getByText(/Why this matters:/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Open Simulation Lab" }));
     expect(await screen.findByText("Interactive Engineering Simulation Lab")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Save experiment/ }).length).toBeGreaterThan(0);
@@ -120,7 +120,6 @@ describe("Phase 7 unified project experience", () => {
 
     expect(await screen.findByRole("heading", { level: 2, name: "Design" })).toBeInTheDocument();
     for (const text of [
-      "What you are doing",
       "Your next actions",
       "Visual explanation",
       "What you need",

@@ -34,6 +34,7 @@ import type {
   WorkflowToolId,
 } from "@/types/workflow";
 import { ensureBuildWorkspace } from "@/lib/build/workspace";
+import { latestTestsByIdentity } from "@/lib/workflow/roadmap";
 import { cn } from "@/lib/utils/format";
 import { formatDateTime } from "@/components/build/shared-ui";
 import { Alert } from "@/components/ui/alert";
@@ -197,13 +198,16 @@ function StageVisual({
   const compatibility = project.compatibility ?? null;
   const feasibility = project.feasibility ?? null;
   const tasks = project.buildBlueprint?.tasks ?? [];
-  const latestExperiment = [...(project.experiments ?? [])].sort(
+  const allExperiments = project.experiments ?? [];
+  const outdatedExperiments = allExperiments.filter((experiment) => experiment.invalidatedByChangeId);
+  const currentExperiments = allExperiments.filter((experiment) => !experiment.invalidatedByChangeId);
+  const latestExperiment = [...currentExperiments].sort(
     (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
   )[0];
   const latestMeasurement = [...workspace.measurements].sort(
     (a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp),
   )[0];
-  const tests = workspace.tests;
+  const tests = latestTestsByIdentity(workspace.tests);
   const passedTests = tests.filter((test) => test.result?.status === "passed").length;
   const failedTests = tests.filter((test) => test.result && test.result.status !== "passed").length;
   const openIssues = workspace.issues.filter(
@@ -324,11 +328,21 @@ function StageVisual({
     return (
       <div className="space-y-3">
         <div className="grid gap-2 sm:grid-cols-3">
-          {tile("Saved experiments", String(project.experiments?.length ?? 0), "Used as prediction baselines.")}
+          {tile(
+            "Current experiments",
+            String(currentExperiments.length),
+            outdatedExperiments.length > 0
+              ? `${outdatedExperiments.length} outdated kept as history.`
+              : "Used as prediction baselines.",
+          )}
           {tile(
             "Latest model",
-            latestExperiment?.simulationName ?? "None yet",
-            latestExperiment ? latestExperiment.modelVersion : "Open the lab to choose a model.",
+            latestExperiment?.simulationName ?? "None current",
+            latestExperiment
+              ? latestExperiment.modelVersion
+              : outdatedExperiments.length > 0
+                ? "Run a new experiment with current values."
+                : "Open the lab to choose a model.",
           )}
           {tile(
             "Latest saved",
@@ -336,6 +350,11 @@ function StageVisual({
             latestExperiment?.name,
           )}
         </div>
+        {outdatedExperiments.length > 0 ? (
+          <p className="text-xs leading-relaxed text-warn">
+            {outdatedExperiments.length} outdated saved {outdatedExperiments.length === 1 ? "experiment is" : "experiments are"} not counted as current predictions because the design changed.
+          </p>
+        ) : null}
         {latestExperiment ? (
           <div className="rounded-md border border-line bg-surface-subtle px-3 py-2.5">
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
@@ -534,6 +553,9 @@ export function StageWorkspace({
           </div>
           <h2 className="mt-2 text-xl font-semibold tracking-tight text-ink sm:text-2xl">{stage.title}</h2>
           <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-ink-muted">{stage.objective}</p>
+          <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-ink-faint">
+            <span className="font-medium text-ink-muted">Why this matters:</span> {stage.whyItMatters}
+          </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {roadmap.currentStageId !== stage.id ? (
               <Button size="sm" variant="secondary" onClick={onOpenCurrentStage}>
@@ -552,17 +574,6 @@ export function StageWorkspace({
 
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="min-w-0 space-y-4 lg:col-span-8">
-          {/* WHAT YOU ARE DOING */}
-          <Card>
-            <CardContent className="space-y-2 pt-4 sm:pt-5">
-              <SectionLabel>What you are doing</SectionLabel>
-              <p className="text-sm leading-relaxed text-ink">{stage.objective}</p>
-              <p className="text-xs leading-relaxed text-ink-muted">
-                <span className="font-medium text-ink">Why this matters:</span> {stage.whyItMatters}
-              </p>
-            </CardContent>
-          </Card>
-
           {/* YOUR NEXT ACTIONS */}
           <Card className={cn(stage.nextActions.length > 0 && "border-accent/35")}>
             <CardHeader className="pb-3 sm:pb-3">

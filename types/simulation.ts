@@ -280,6 +280,10 @@ export interface EngineeringExperiment {
   updatedAt: string;
   appliedChangeId?: string | null;
   supportingChangeIds?: string[];
+  /** Set when an approved design change made this saved prediction outdated. */
+  invalidatedByChangeId?: string | null;
+  invalidatedAt?: string | null;
+  invalidationReason?: string | null;
 }
 
 export interface ExperimentComparisonDifference {

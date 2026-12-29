@@ -1,0 +1,203 @@
+{
+  "objective": "Build and calibrate a distance-sensing module that shows readings and beeps below a set distance.",
+  "systemOverview": "An ultrasonic sensor measures distance. A microcontroller reads the sensor, prints values to a display, and switches on a buzzer below the threshold. All parts share a 5 V supply.",
+  "subsystems": [
+    {
+      "id": "sub-sensing",
+      "name": "Sensing",
+      "purpose": "Turn distance into an electrical signal the controller can read.",
+      "description": "Ultrasonic sensor and its cable.",
+      "function": "Measure distance to the nearest object.",
+      "requiredFunctions": [
+        "Emit and receive ultrasonic pulses",
+        "Report distance values to the controller"
+      ],
+      "componentIds": [
+        "comp-sensor",
+        "comp-wires"
+      ],
+      "dependencies": [],
+      "majorChallenges": [
+        "Ultrasonic readings can be noisy near soft or angled surfaces."
+      ],
+      "completionCriteria": [
+        "Readings change reliably as a hand moves closer and farther."
+      ]
+    },
+    {
+      "id": "sub-feedback",
+      "name": "Feedback",
+      "purpose": "Process sensor readings and give the student a visible and audible result.",
+      "description": "Microcontroller, display, and buzzer.",
+      "function": "Process readings, show values, and trigger the alert.",
+      "requiredFunctions": [
+        "Read sensor values",
+        "Show distance on a display",
+        "Sound a buzzer below the threshold"
+      ],
+      "componentIds": [
+        "comp-mcu"
+      ],
+      "dependencies": [
+        "sub-sensing"
+      ],
+      "majorChallenges": [
+        "Triggering the buzzer consistently at the set distance."
+      ],
+      "completionCriteria": [
+        "The display shows distance and the buzzer sounds below the threshold."
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "comp-sensor",
+      "name": "Ultrasonic distance sensor",
+      "category": "sensors",
+      "quantity": 1,
+      "purpose": "Measure distance to objects.",
+      "whyNeeded": "The microcontroller cannot measure distance without a sensor.",
+      "subsystemId": "sub-sensing",
+      "estimatedCost": 4,
+      "costBasis": "Typical low-cost educational sensor module price range; not a quote.",
+      "specifications": [
+        "3.3 V to 5 V compatible",
+        "Measures about 2 cm to 200 cm"
+      ],
+      "compatibilityRequirements": [
+        "5 V supply",
+        "Logic level compatible with the microcontroller"
+      ],
+      "supportingComponents": [
+        "Jumper wires"
+      ],
+      "verificationStatus": "ai-estimated"
+    },
+    {
+      "id": "comp-mcu",
+      "name": "Microcontroller board",
+      "category": "electronics",
+      "quantity": 1,
+      "purpose": "Read the sensor and control the display and buzzer.",
+      "whyNeeded": "It runs the distance logic and drives the display and buzzer.",
+      "subsystemId": "sub-feedback",
+      "estimatedCost": 15,
+      "costBasis": "Rough price for a common beginner board; not a quote.",
+      "specifications": [
+        "5 V logic",
+        "At least 2 digital pins"
+      ],
+      "compatibilityRequirements": [
+        "5 V USB power"
+      ],
+      "supportingComponents": [
+        "USB cable"
+      ],
+      "verificationStatus": "ai-estimated"
+    },
+    {
+      "id": "comp-wires",
+      "name": "Jumper wires",
+      "category": "electronics",
+      "quantity": 1,
+      "purpose": "Connect the components.",
+      "whyNeeded": "The sensor and board must be wired together.",
+      "subsystemId": "sub-sensing",
+      "estimatedCost": null,
+      "costBasis": null,
+      "specifications": [],
+      "compatibilityRequirements": [],
+      "supportingComponents": [],
+      "verificationStatus": "unverified"
+    }
+  ],
+  "dependencyDetails": [
+    {
+      "id": "dep-sub-feedback-sub-sensing",
+      "subsystemId": "sub-feedback",
+      "dependsOnId": "sub-sensing",
+      "description": "Distance measurements from the sensing subsystem feed the control logic.",
+      "ifUnavailable": "Without valid distance readings, the feedback subsystem cannot show values or trigger the buzzer."
+    }
+  ],
+  "requiredTools": [
+    "Multimeter",
+    "Soldering iron"
+  ],
+  "requiredMaterials": [
+    "Electrical tape"
+  ],
+  "requiredSoftware": [],
+  "requiredSkills": [
+    "Reading a simple wiring diagram",
+    "Basic programming"
+  ],
+  "stages": [
+    {
+      "id": "stage-1",
+      "title": "Test the distance sensor",
+      "description": "Connect only the sensor and print readings to check how it behaves.",
+      "prerequisites": [
+        "Basic programming"
+      ],
+      "requiredComponents": [
+        "comp-sensor"
+      ],
+      "completionCriteria": [
+        "Readings change when a hand moves closer and farther."
+      ],
+      "expectedResult": "Stable distance readings at three known distances.",
+      "estimatedDuration": "2-3 hours",
+      "estimatedDurationHours": 2.5,
+      "phase": "testing",
+      "status": "not-started"
+    },
+    {
+      "id": "stage-2",
+      "title": "Assemble the complete prototype",
+      "description": "Add the microcontroller, display, and buzzer, then set the alert threshold.",
+      "prerequisites": [
+        "Test the distance sensor"
+      ],
+      "requiredComponents": [
+        "comp-sensor",
+        "comp-mcu",
+        "comp-wires"
+      ],
+      "completionCriteria": [
+        "The buzzer sounds below the set distance."
+      ],
+      "expectedResult": "A working distance alert prototype.",
+      "estimatedDuration": "4-6 hours",
+      "estimatedDurationHours": 5,
+      "phase": "integration",
+      "status": "not-started"
+    }
+  ],
+  "estimatedDifficulty": "low",
+  "technicalRisks": [
+    {
+      "title": "Noisy sensor readings",
+      "description": "Ultrasonic readings may jump near soft or angled surfaces.",
+      "severity": "medium",
+      "mitigation": "Take several readings and use the median value."
+    }
+  ],
+  "testingObjectives": [
+    "Compare displayed readings with a ruler at 10 cm, 50 cm, and 100 cm.",
+    "Check that the buzzer triggers consistently at the threshold distance."
+  ],
+  "safetyNotes": [
+    "Use only a low-voltage supply and keep liquids away from the circuit."
+  ],
+  "safetyStatus": "standard",
+  "assumptions": [
+    "The student has access to a computer for programming.",
+    "Blueprint details are AI preliminary estimates. Component prices, specifications, durations, and availability are not verified."
+  ],
+  "unverifiedItems": [
+    "Exact sensor model and price are not verified.",
+    "Component prices, specifications, availability, and compatibility are unverified AI estimates."
+  ],
+  "estimatedTotalHours": 7.5
+}

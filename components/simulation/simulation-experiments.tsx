@@ -269,6 +269,9 @@ export function SimulationExperimentsPanel({
                           <div className="mt-1 flex flex-wrap items-center gap-1.5">
                             <Badge tone="info">{experiment.simulationName}</Badge>
                             <Badge tone="neutral">{experiment.modelVersion}</Badge>
+                            {experiment.invalidatedByChangeId ? (
+                              <Badge tone="warn">Outdated — design changed</Badge>
+                            ) : null}
                             {experiment.appliedChangeId || (experiment.supportingChangeIds ?? []).length > 0 ? (
                               <Badge tone="ok">Supporting design evidence</Badge>
                             ) : null}
@@ -309,6 +312,13 @@ export function SimulationExperimentsPanel({
                         </div>
                       </div>
                       <div className="mt-2 grid gap-1 text-xs leading-relaxed text-ink-muted">
+                        {experiment.invalidatedByChangeId ? (
+                          <p className="text-warn">
+                            <span className="font-medium">Outdated:</span>{" "}
+                            {experiment.invalidationReason ??
+                              "The project design changed after this experiment was saved. Run a new experiment with current project values."}
+                          </p>
+                        ) : null}
                         {experiment.hypothesis ? (
                           <p>
                             <span className="font-medium text-ink">Hypothesis:</span> {experiment.hypothesis}

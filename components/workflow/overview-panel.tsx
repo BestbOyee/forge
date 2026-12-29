@@ -14,7 +14,6 @@ import type { ProjectRoadmap, WorkflowAction, WorkflowAttentionItem } from "@/ty
 import type { WorkflowStageId } from "@/types/workflow";
 import { cn } from "@/lib/utils/format";
 import { formatDateTime } from "@/components/build/shared-ui";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, SectionLabel } from "@/components/ui/card";
@@ -62,7 +61,7 @@ export function OverviewPanel({
 
   return (
     <div className="grid gap-4 lg:grid-cols-12">
-      <div className="space-y-4 lg:col-span-8">
+      <div className="min-w-0 space-y-4 lg:col-span-8">
         {/* Continue your project */}
         <Card className="border-accent/35">
           <div className="p-4 sm:p-5">
@@ -120,10 +119,6 @@ export function OverviewPanel({
                 <span className="font-mono text-ink-faint">{roadmap.overallProgressPercent}%</span>
               </div>
               <Progress value={roadmap.overallProgressPercent} label="Overall project progress" />
-              <p className="text-[11px] leading-relaxed text-ink-faint">
-                Overall progress is the average of each stage&apos;s progress, calculated from recorded
-                requirements, checks, experiments, tasks, tests, and issues.
-              </p>
             </div>
           </div>
         </Card>
@@ -227,7 +222,7 @@ export function OverviewPanel({
         </Card>
       </div>
 
-      <aside className="space-y-4 lg:col-span-4">
+      <aside className="min-w-0 space-y-4 lg:col-span-4">
         <Card>
           <CardHeader className="pb-3 sm:pb-3">
             <div>
@@ -259,12 +254,6 @@ export function OverviewPanel({
             )}
           </CardContent>
         </Card>
-
-        <Alert tone="info" title="How FORGE guides you">
-          FORGE orders actions from real project records. Compatibility conflicts, feasibility limits,
-          failed tests, and blockers come before routine next steps. AI may explain an action, but it
-          never marks work complete or overrides an engineering check.
-        </Alert>
       </aside>
     </div>
   );

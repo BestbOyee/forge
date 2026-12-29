@@ -153,7 +153,7 @@ describe("NewProjectWizard (Idea Studio)", () => {
       },
     ]);
 
-    await user.click(screen.getByRole("button", { name: /Generate blueprint/i }));
+    await user.click(screen.getByRole("button", { name: /Send brief to AI/i }));
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledTimes(1));
     const target = pushMock.mock.calls[0][0] as string;
@@ -177,6 +177,13 @@ describe("NewProjectWizard (Idea Studio)", () => {
     expect(project.blueprint?.components).toHaveLength(3);
     expect(project.blueprint?.stages).toHaveLength(2);
     expect(project.status).toBe("blueprint-ready");
+    // The generated project includes a connected visual build plan, not only a blueprint.
+    expect(project.buildBlueprint).toBeTruthy();
+    expect(project.buildBlueprint?.projectId).toBe(project.id);
+    expect(project.buildBlueprint?.tasks.length).toBeGreaterThan(0);
+    expect(project.buildBlueprint?.stages.length).toBeGreaterThan(0);
+    expect(project.buildBlueprint?.taskDependencies.length).toBeGreaterThan(0);
+    expect(project.recommendedSimulationId).toBeTruthy();
 
     // Feasibility was computed deterministically on the client before saving.
     expect(project.feasibility).not.toBeNull();
@@ -279,7 +286,7 @@ describe("NewProjectWizard (Idea Studio)", () => {
     const titleField = await screen.findByLabelText(/project title/i);
     expect(titleField).toHaveValue("Desk Distance Alert");
 
-    await user.click(screen.getByRole("button", { name: /Generate blueprint/i }));
+    await user.click(screen.getByRole("button", { name: /Send brief to AI/i }));
     await waitFor(() => expect(pushMock).toHaveBeenCalledTimes(1));
 
     const saved = await getProjectRepository().list();

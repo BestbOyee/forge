@@ -102,11 +102,13 @@ export function AssistantView() {
       assistantHistory: messages,
       updatedAt: nowIso(),
     };
-    setProjects((previous) =>
-      previous.map((project) => (project.id === updated.id ? updated : project)),
-    );
     try {
-      await getProjectRepository().save(updated);
+      await getProjectRepository().save(updated, {
+        expectedUpdatedAt: selected.updatedAt,
+      });
+      setProjects((previous) =>
+        previous.map((project) => (project.id === updated.id ? updated : project)),
+      );
       setSaveError(null);
     } catch (caught) {
       setSaveError(
@@ -151,7 +153,7 @@ export function AssistantView() {
         <div className="space-y-4">
           {saveError ? (
             <Alert tone="warn" title="Conversation not saved">
-              {saveError} The latest messages are still visible on this page.
+              {saveError} Your existing saved project conversation is unchanged.
             </Alert>
           ) : null}
 

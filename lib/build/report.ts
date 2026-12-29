@@ -466,6 +466,8 @@ export function buildProjectReport(project: EngineeringProject, now?: string): P
     warnings: experiment.result?.warnings ?? [],
     assumptions: experiment.assumptions ?? experiment.result?.assumptions ?? [],
     limitations: experiment.limitations ?? experiment.result?.limitations ?? [],
+    outdated: Boolean(experiment.invalidatedByChangeId),
+    invalidationReason: experiment.invalidationReason ?? null,
   }));
 
   const componentRows: ReportComponentRow[] = workspace.inventory.components.map((item) => ({

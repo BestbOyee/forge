@@ -67,7 +67,7 @@ function plural(count: number, singular: string, pluralForm = `${singular}s`): s
   return count === 1 ? singular : pluralForm;
 }
 
-function latestTestsByIdentity(allTests: ReadonlyArray<PhysicalTest>): PhysicalTest[] {
+export function latestTestsByIdentity(allTests: ReadonlyArray<PhysicalTest>): PhysicalTest[] {
   const byId = new Map(allTests.map((test) => [test.id, test]));
   const latestByRoot = new Map<string, PhysicalTest>();
   for (const test of allTests) {
@@ -252,6 +252,7 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
   const workspaceIssues = workspace.issues;
   const workspaceProposals = workspace.proposals;
   const experiments = project.experiments ?? [];
+  const currentExperiments = experiments.filter((experiment) => !experiment.invalidatedByChangeId);
 
   const subsystemsAll = (blueprint?.subsystems ?? []).map((item) => item.name);
   const componentsAll = blueprint?.components ?? [];
@@ -617,14 +618,17 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
   };
 
   /* Simulate -------------------------------------------------------------- */
-  const simulateCriteria = ["At least one simulation experiment is saved for this project."];
-  const simulateMet = [experiments.length > 0];
-  if (experiments.length === 0) {
+  const simulateCriteria = ["At least one up-to-date simulation experiment is saved for this project."];
+  const simulateMet = [currentExperiments.length > 0];
+  if (currentExperiments.length === 0) {
     actions.push(
       action({
         id: "simulate-run-experiment",
         title: "Run a simulation and save an experiment",
-        description: "Use a model to predict behavior under your project conditions, then save the run with a hypothesis.",
+        description:
+          experiments.length > 0
+            ? "Earlier experiments are outdated because the design changed. Run a new simulation with the current project values."
+            : "Use a model to predict behavior under your project conditions, then save the run with a hypothesis.",
         whyItMatters: "Saved predictions give you a baseline for comparing real measurements later.",
         stageId: "simulate",
         tool: "simulation",

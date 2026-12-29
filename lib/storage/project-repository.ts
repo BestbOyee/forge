@@ -7,10 +7,15 @@ import type { EngineeringProject } from "@/types/project";
  * (PostgreSQL) implements this same async interface, so pages and workflow
  * code do not need to change.
  */
+export interface SaveProjectOptions {
+  /** Reject the write when the stored project changed since this timestamp. */
+  expectedUpdatedAt?: string;
+}
+
 export interface ProjectRepository {
   list(): Promise<EngineeringProject[]>;
   get(id: string): Promise<EngineeringProject | null>;
-  save(project: EngineeringProject): Promise<EngineeringProject>;
+  save(project: EngineeringProject, options?: SaveProjectOptions): Promise<EngineeringProject>;
   delete(id: string): Promise<void>;
 }
 
@@ -21,6 +26,16 @@ export class ProjectStorageError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);
     this.name = "ProjectStorageError";
+  }
+}
+
+/** A newer version of the project is already stored; nothing was overwritten. */
+export class ProjectConflictError extends ProjectStorageError {
+  constructor() {
+    super(
+      "This project was changed in another tab or window. Your latest change was not overwritten. Reload the project to get the newer version, then try again.",
+    );
+    this.name = "ProjectConflictError";
   }
 }
 
@@ -106,9 +121,19 @@ export class LocalStorageProjectRepository implements ProjectRepository {
     return this.readAll().find((project) => project.id === id) ?? null;
   }
 
-  async save(project: EngineeringProject): Promise<EngineeringProject> {
+  async save(
+    project: EngineeringProject,
+    options?: SaveProjectOptions,
+  ): Promise<EngineeringProject> {
     const projects = this.readAll();
     const index = projects.findIndex((item) => item.id === project.id);
+    if (
+      index >= 0 &&
+      options?.expectedUpdatedAt != null &&
+      projects[index].updatedAt !== options.expectedUpdatedAt
+    ) {
+      throw new ProjectConflictError();
+    }
     if (index >= 0) {
       projects[index] = project;
     } else {
@@ -142,7 +167,18 @@ export class MemoryProjectRepository implements ProjectRepository {
     return this.projects.get(id) ?? null;
   }
 
-  async save(project: EngineeringProject): Promise<EngineeringProject> {
+  async save(
+    project: EngineeringProject,
+    options?: SaveProjectOptions,
+  ): Promise<EngineeringProject> {
+    const existing = this.projects.get(project.id);
+    if (
+      existing &&
+      options?.expectedUpdatedAt != null &&
+      existing.updatedAt !== options.expectedUpdatedAt
+    ) {
+      throw new ProjectConflictError();
+    }
     this.projects.set(project.id, project);
     return project;
   }

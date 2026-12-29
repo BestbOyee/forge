@@ -1,0 +1,20 @@
+{
+  "needsClarification": true,
+  "summary": "The idea is clear about distance sensing but does not say what the module should do when an object is close.",
+  "questions": [
+    {
+      "id": "alert-behavior",
+      "question": "What should the module do when an object is close?",
+      "whyItMatters": "The answer decides whether the design needs a buzzer, a display, or both.",
+      "required": true,
+      "hint": "For example: show the distance and beep below 30 cm."
+    },
+    {
+      "id": "distance-range",
+      "question": "What distance range do you need to measure?",
+      "whyItMatters": "The range affects which sensor is suitable and how readings should be calibrated.",
+      "required": false,
+      "hint": "For example: 5 cm to 100 cm."
+    }
+  ]
+}

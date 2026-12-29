@@ -10,7 +10,7 @@ import {
   DisciplineBadge,
   ProjectStatusBadge,
 } from "@/components/engineering/badges";
-import { getProjectProgress } from "@/lib/projects/workflow";
+import { buildProjectRoadmap } from "@/lib/workflow/roadmap";
 import { formatDate } from "@/lib/utils/format";
 
 export function ProjectCard({
@@ -20,7 +20,15 @@ export function ProjectCard({
   project: EngineeringProject;
   actions?: ReactNode;
 }) {
-  const progress = getProjectProgress(project);
+  const roadmap = buildProjectRoadmap(project);
+  const progress = project.blueprint
+    ? {
+        hasBlueprint: true,
+        completedStages: roadmap.completedStages,
+        totalStages: roadmap.totalStages,
+        percent: roadmap.overallProgressPercent,
+      }
+    : { hasBlueprint: false, completedStages: 0, totalStages: 0, percent: 0 };
 
   return (
     <Card className="flex h-full flex-col">
@@ -35,7 +43,10 @@ export function ProjectCard({
 
         <div>
           <h3 className="text-base font-semibold tracking-tight text-ink">
-            <Link href={`/projects/${project.id}`} className="hover:text-accent">
+            <Link
+              href={`/projects/${project.id}`}
+              className="rounded-sm hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            >
               {project.title}
             </Link>
           </h3>

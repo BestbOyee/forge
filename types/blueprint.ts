@@ -407,6 +407,15 @@ export type ProposedChange =
       desiredOutcome?: string;
     }
   | {
+      kind: "settings";
+      title?: string;
+      objective?: string;
+      desiredOutcome?: string;
+      budget?: number | null;
+      availableTools?: string[];
+      availableMaterials?: string[];
+    }
+  | {
       kind: "alternative";
       alternativeId: string;
       reason?: string;

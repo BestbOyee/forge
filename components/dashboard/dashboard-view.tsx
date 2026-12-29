@@ -12,7 +12,7 @@ import { ProjectCard } from "@/components/projects/project-card";
 import { SuggestedIdeaCard } from "@/components/dashboard/suggested-idea-card";
 import { getProjectRepository } from "@/lib/storage/project-repository";
 import { SUGGESTED_IDEAS } from "@/lib/projects/suggested-ideas";
-import { getProjectProgress } from "@/lib/projects/workflow";
+import { buildProjectRoadmap } from "@/lib/workflow/roadmap";
 
 function DashboardSkeleton() {
   return (
@@ -87,10 +87,11 @@ export function DashboardView() {
   ).length;
   const progressTotals = (projects ?? []).reduce(
     (totals, project) => {
-      const progress = getProjectProgress(project);
+      if (!project.blueprint) return totals;
+      const roadmap = buildProjectRoadmap(project);
       return {
-        completed: totals.completed + progress.completedStages,
-        total: totals.total + progress.totalStages,
+        completed: totals.completed + roadmap.completedStages,
+        total: totals.total + roadmap.totalStages,
       };
     },
     { completed: 0, total: 0 },

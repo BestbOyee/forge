@@ -1,0 +1,98 @@
+{
+  "requirements": {
+    "problemStatement": "A student needs a low-cost way to measure distance and get a clear alert when an object comes too close.",
+    "objective": "Build and calibrate a distance-sensing module that reports readings and activates a buzzer below a set distance.",
+    "expectedCapabilities": [
+      "Measure distance in front of the sensor",
+      "Show distance readings on a display",
+      "Sound a buzzer below a set threshold"
+    ],
+    "operatingEnvironment": "A dry indoor desk or classroom table, powered by a low-voltage supply.",
+    "performanceRequirements": [
+      "Reliable readings across the student's chosen distance range",
+      "Buzzer triggers below the chosen threshold"
+    ],
+    "knownConstraints": [
+      "Budget of USD 50",
+      "12 hours available over 3 weeks",
+      "Beginner experience with a multimeter and electrical tape only"
+    ],
+    "technicalUncertainties": [
+      "Actual sensor accuracy and noise near soft or angled surfaces",
+      "Exact threshold distance that gives reliable alerts"
+    ],
+    "items": [
+      {
+        "id": "req-objective",
+        "text": "Build a calibrated distance-sensing module with a display and buzzer alert.",
+        "source": "student"
+      },
+      {
+        "id": "req-budget",
+        "text": "Keep the total cost within the USD 50 budget.",
+        "source": "student"
+      },
+      {
+        "id": "req-range",
+        "text": "The module will measure distances from about 10 cm to 100 cm.",
+        "source": "assumption"
+      },
+      {
+        "id": "req-threshold",
+        "text": "The exact alarm threshold distance still needs to be chosen.",
+        "source": "needs-clarification"
+      }
+    ]
+  },
+  "disciplines": [
+    {
+      "discipline": "robotics-electronics",
+      "role": "Sensor integration, circuit wiring, and microcontroller control",
+      "whyRelevant": "The module depends on an ultrasonic sensor, a microcontroller, and a buzzer working together on a low-voltage circuit."
+    },
+    {
+      "discipline": "mechanical",
+      "role": "Sensor mounting and enclosure",
+      "whyRelevant": "The ultrasonic sensor must face the target squarely and stay at a stable height for readings to be consistent."
+    }
+  ],
+  "challenges": [
+    {
+      "id": "challenge-noise",
+      "title": "Noisy distance readings",
+      "description": "Ultrasonic sensors can report jumping values when the target is soft, angled, or moving, so raw readings may be unreliable.",
+      "whyItMatters": "Unstable readings would make the buzzer trigger at the wrong time.",
+      "subsystem": "Sensing",
+      "whatToLearn": [
+        "Averaging repeated readings",
+        "Testing how surfaces affect readings"
+      ],
+      "approaches": [
+        "Take several readings and use the median value",
+        "Test at three fixed distances with a ruler"
+      ]
+    },
+    {
+      "id": "challenge-threshold",
+      "title": "Reliable alert threshold",
+      "description": "Choosing and calibrating the distance at which the buzzer turns on requires repeatable test measurements.",
+      "whyItMatters": "A threshold that is too high or too low makes the alert unreliable.",
+      "subsystem": "Feedback",
+      "whatToLearn": [
+        "Simple calibration",
+        "Recording test measurements"
+      ],
+      "approaches": [
+        "Measure the actual trigger distance at several trials",
+        "Adjust the threshold in code after each test"
+      ]
+    }
+  ],
+  "assumptions": [
+    "The module will be used indoors on a desk at low voltage.",
+    "The student can use a computer to program the microcontroller."
+  ],
+  "missingInformation": [
+    "The preferred alarm threshold distance."
+  ]
+}
