@@ -13,6 +13,7 @@ import {
   updateIssueStatus,
 } from "@/lib/build/issues";
 import { nowIso } from "@/lib/utils/id";
+import { commitProjectChange, type ProjectChangeHandler } from "@/lib/utils/project-change";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,7 +30,7 @@ import {
 
 export interface IssuesSectionProps {
   project: EngineeringProject;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }
 
@@ -41,7 +42,7 @@ function IssueCard({
 }: {
   project: EngineeringProject;
   issue: EngineeringIssue;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }) {
   const workspace = ensureBuildWorkspace(project);
@@ -56,11 +57,15 @@ function IssueCard({
   const [resolution, setResolution] = useState("");
   const [showAi, setShowAi] = useState(false);
 
-  function run(action: () => EngineeringProject, message: string) {
+  async function run(action: () => EngineeringProject, message: string) {
     setError(null);
     setNotice(null);
     try {
-      onProjectChange(action());
+      const saved = await commitProjectChange(onProjectChange, action());
+      if (!saved) {
+        setError("FORGE could not save this issue update in your browser. Your previous saved version is unchanged.");
+        return false;
+      }
       setNotice(message);
       onNotice?.(message);
       return true;
@@ -134,7 +139,7 @@ function IssueCard({
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => run(() => updateIssueStatus(project, issue.id, "investigating", nowIso()).project, "Issue reopened for investigation.")}
+              onClick={() => void run(() => updateIssueStatus(project, issue.id, "investigating", nowIso()).project, "Issue reopened for investigation.")}
             >
               Reopen issue
             </Button>
@@ -154,8 +159,8 @@ function IssueCard({
               size="sm"
               variant="secondary"
               className="mt-2"
-              onClick={() => {
-                if (run(() => addIssueAttempt(project, issue.id, { text: attemptText, outcome: attemptOutcome }, nowIso()).project, "Troubleshooting attempt added.")) {
+              onClick={async () => {
+                if (await run(() => addIssueAttempt(project, issue.id, { text: attemptText, outcome: attemptOutcome }, nowIso()).project, "Troubleshooting attempt added.")) {
                   setAttemptText("");
                   setAttemptOutcome("");
                 }
@@ -172,15 +177,15 @@ function IssueCard({
             <div className="mt-2 flex flex-wrap gap-2">
               <Button
                 size="sm"
-                onClick={() => {
-                  if (run(() => resolveEngineeringIssue(project, issue.id, resolution, nowIso()).project, "Issue marked resolved.")) {
+                onClick={async () => {
+                  if (await run(() => resolveEngineeringIssue(project, issue.id, resolution, nowIso()).project, "Issue marked resolved.")) {
                     setResolution("");
                   }
                 }}
               >
                 Mark resolved
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => run(() => updateIssueStatus(project, issue.id, "deferred", nowIso()).project, "Issue deferred.")}>
+              <Button size="sm" variant="ghost" onClick={() => void run(() => updateIssueStatus(project, issue.id, "deferred", nowIso()).project, "Issue deferred.")}>
                 Defer
               </Button>
             </div>
@@ -201,7 +206,10 @@ function IssueCard({
             buttonLabel="Ask for diagnostic help"
             onAnalysis={(analysis) => {
               try {
-                onProjectChange(attachIssueAiAnalysis(project, issue.id, analysis, nowIso()));
+                void commitProjectChange(
+                  onProjectChange,
+                  attachIssueAiAnalysis(project, issue.id, analysis, nowIso()),
+                );
               } catch {
                 // Keep the analysis visible even if saving fails.
               }
@@ -232,7 +240,7 @@ export function IssuesSection({ project, onProjectChange, onNotice }: IssuesSect
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  function handleCreate(event: React.FormEvent) {
+  async function handleCreate(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     setNotice(null);
@@ -254,7 +262,11 @@ export function IssuesSection({ project, onProjectChange, onNotice }: IssuesSect
         },
         nowIso(),
       );
-      onProjectChange(result.project);
+      const saved = await commitProjectChange(onProjectChange, result.project);
+      if (!saved) {
+        setError("FORGE could not save the new issue in your browser. Your previous saved version is unchanged.");
+        return;
+      }
       const message = `Issue reported: ${result.issue.title}.`;
       setNotice(message);
       onNotice?.(message);
@@ -292,7 +304,7 @@ export function IssuesSection({ project, onProjectChange, onNotice }: IssuesSect
           </div>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleCreate} className="space-y-4">
+          <form onSubmit={(event) => void handleCreate(event)} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Issue title" htmlFor="issue-title">
                 <Input id="issue-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Left motor does not turn" />

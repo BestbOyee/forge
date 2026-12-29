@@ -167,6 +167,17 @@ describe("SimulationLab UI", () => {
     expect(screen.getByRole("button", { name: /Save experiment/ })).toBeEnabled();
   });
 
+  it("shows a save error and no success message when experiment persistence fails", async () => {
+    const project = makeLinkedProject();
+    const user = userEvent.setup();
+    render(<SimulationLab projects={[project]} lockedProject onSaveProject={() => false} />);
+    await user.type(screen.getByLabelText(/Experiment name/), "Unsaved run");
+    await user.click(screen.getByRole("button", { name: /Save experiment/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not save the experiment in your browser/i);
+    expect(screen.queryByText("Experiment saved")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Experiment name/)).toHaveValue("Unsaved run");
+  });
+
   it("loads project values, re-runs on valid edits, rejects invalid values without clamping, resets, and switches simulations", async () => {
     const project = makeLinkedProject();
     const loaded = loadSimulationParametersFromProject("dc-motor", project, null);

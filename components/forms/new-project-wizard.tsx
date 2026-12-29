@@ -598,6 +598,9 @@ export function NewProjectWizard() {
         constraints,
         clarifications,
       });
+      if (!analyzed?.analysis || typeof analyzed.analysis !== "object") {
+        throw new Error("FORGE received an incomplete engineering analysis. Your original brief is preserved; please try again.");
+      }
       setBlueprintPhase("blueprint");
       const data = await postJson<{ blueprint: EngineeringBlueprint }>(
         "/api/ai/generate-blueprint",

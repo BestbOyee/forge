@@ -62,6 +62,30 @@ afterEach(() => {
 });
 
 describe("Phase 6 Build Workspace UI", () => {
+  it("does not claim a measurement was recorded when browser storage rejects the save", async () => {
+    await getProjectRepository().save(generateProjectBuildBlueprint(makeProject(), FIXED_TIME));
+    const user = userEvent.setup();
+    render(<ProjectWorkspace projectId="proj-1" />);
+    await screen.findByRole("heading", { level: 1, name: "Obstacle-aware distance sensing module" });
+    await openAdvancedTool(user, /^Build Workspace/);
+    await openAdvancedTool(user, /^Measurements/);
+    await user.type(screen.getByLabelText("Measurement name"), "Unsaved voltage");
+    await user.type(screen.getByLabelText("Value"), "5.9");
+
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    await user.click(screen.getByRole("button", { name: "Save measurement" }));
+    spy.mockRestore();
+
+    expect(
+      await screen.findByText(/could not save this measurement in your browser/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Recorded Unsaved voltage/)).not.toBeInTheDocument();
+    expect(await screen.findByText("Changes not saved")).toBeInTheDocument();
+    expect((await savedProject()).buildWorkspace?.measurements ?? []).toHaveLength(0);
+  });
+
   it("opens the workspace, shows all sections, records a measurement and test, and preserves progress", async () => {
     await getProjectRepository().save(generateProjectBuildBlueprint(makeProject(), FIXED_TIME));
     const user = userEvent.setup();

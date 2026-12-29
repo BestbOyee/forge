@@ -40,7 +40,9 @@ import {
 import { evaluateFeasibility } from "@/lib/engineering/feasibility/evaluate";
 import { buildFeasibilityInputFromBlueprint } from "@/lib/engineering/feasibility/inputs";
 import { buildBuildPlanAssistantContext } from "@/lib/blueprint/assistant-context";
+import { isTaskCompletionValid } from "@/lib/blueprint/dependencies";
 import { ensureBuildWorkspace } from "@/lib/build/workspace";
+import { recommendSimulationId } from "@/lib/simulation/recommendation";
 
 /* -------------------------------------------------------------------------- */
 /* Project creation and updates                                               */
@@ -146,9 +148,25 @@ export function applyBlueprintToProject(
   return { ...next, status: refreshProjectStatus(next) };
 }
 
-/** Derive the project status from blueprint and stage states. */
+/**
+ * Derive the project status from the active work. When an adaptive build plan
+ * exists, its real task progress is authoritative so the project badge cannot
+ * stay "blueprint-ready" after a student has started or finished build work.
+ */
 export function refreshProjectStatus(project: EngineeringProject): ProjectStatus {
   if (!project.blueprint) return "interpreted";
+  const tasks = (project.buildBlueprint?.tasks ?? []).filter(
+    (task) => task.completedValidity !== "no-longer-relevant",
+  );
+  if (tasks.length > 0) {
+    if (tasks.every((task) => task.status === "completed" && isTaskCompletionValid(task))) {
+      return "completed";
+    }
+    if (tasks.some((task) => task.status !== "not-started")) {
+      return "in-progress";
+    }
+    return "blueprint-ready";
+  }
   const stages = project.blueprint.stages;
   if (stages.length === 0) return "blueprint-ready";
   if (stages.every((stage) => stage.status === "completed")) return "completed";
@@ -300,7 +318,9 @@ export function selectProjectAlternative(
     compatibility: null,
     updatedAt: timestamp,
   };
-  return recomputeProjectEngineering(base, timestamp);
+  const next = recomputeProjectEngineering(base, timestamp);
+  assertNoIntroducedIncompatibility(project, next, "alternative");
+  return next;
 }
 
 /** Switch back from an alternative to the preserved original blueprint. */
@@ -330,6 +350,43 @@ function catalogById(catalogComponentId: string | null | undefined): CatalogComp
   return CATALOG_COMPONENTS.find((component) => component.id === catalogComponentId) ?? null;
 }
 
+function incompatibilityKey(result: NonNullable<EngineeringProject["compatibility"]>["results"][number]): string {
+  const components = result.components
+    .map((item) => item.id)
+    .sort()
+    .join(",");
+  return `${result.ruleId}|${components}`;
+}
+
+/**
+ * Reject an update that introduces a known incompatibility which was not
+ * already present in the previous compatibility report. Existing unrelated
+ * conflicts and unknown checks are not treated as new failures.
+ */
+export function assertNoIntroducedIncompatibility(
+  previous: EngineeringProject,
+  next: EngineeringProject,
+  subject = "change",
+): void {
+  if (!next.compatibility) return;
+  const previousKeys = new Set(
+    (previous.compatibility?.results ?? [])
+      .filter((result) => result.status === "incompatible")
+      .map(incompatibilityKey),
+  );
+  const introduced = next.compatibility.results.filter(
+    (result) => result.status === "incompatible" && !previousKeys.has(incompatibilityKey(result)),
+  );
+  if (introduced.length === 0) return;
+  const details = introduced
+    .slice(0, 3)
+    .map((result) => `${result.title}: ${result.explanation || result.summary}`)
+    .join(" ");
+  throw new Error(
+    `This ${subject} is incompatible and was not applied. ${details} The original project is unchanged; choose a compatible option.`,
+  );
+}
+
 /** Recompute compatibility and feasibility after a component or blueprint change. */
 function recomputeProjectEngineering(project: EngineeringProject, timestamp: string): EngineeringProject {
   if (!project.blueprint) {
@@ -341,6 +398,7 @@ function recomputeProjectEngineering(project: EngineeringProject, timestamp: str
   const next: EngineeringProject = {
     ...withCompatibility,
     feasibility,
+    recommendedSimulationId: recommendSimulationId(withCompatibility),
     updatedAt: timestamp,
   };
   return { ...next, status: refreshProjectStatus(next) };

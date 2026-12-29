@@ -17,6 +17,7 @@ import { addMeasurement, deleteMeasurement } from "@/lib/build/measurements";
 import { formatMeasurementValue, unitsForMeasurementKind, buildMeasurementTrends } from "@/lib/build/units";
 import { ensureBuildWorkspace } from "@/lib/build/workspace";
 import { nowIso } from "@/lib/utils/id";
+import { commitProjectChange, type ProjectChangeHandler } from "@/lib/utils/project-change";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,7 +26,7 @@ import { InlineError, InlineNotice, MiniLineChart, SectionIntro, formatDateTime 
 
 export interface MeasurementsSectionProps {
   project: EngineeringProject;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }
 
@@ -59,7 +60,7 @@ export function MeasurementsSection({ project, onProjectChange, onNotice }: Meas
     setUnit(options[0] ?? "");
   }
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     setNotice(null);
@@ -84,7 +85,11 @@ export function MeasurementsSection({ project, onProjectChange, onNotice }: Meas
         },
         nowIso(),
       );
-      onProjectChange(result.project);
+      const saved = await commitProjectChange(onProjectChange, result.project);
+      if (!saved) {
+        setError("FORGE could not save this measurement in your browser. Your previous saved version is unchanged.");
+        return;
+      }
       const message = `Recorded ${result.measurement.name}: ${formatMeasurementValue(result.measurement.value, result.measurement.unit)}.`;
       setNotice(message);
       onNotice?.(message);
@@ -98,10 +103,15 @@ export function MeasurementsSection({ project, onProjectChange, onNotice }: Meas
     }
   }
 
-  function handleDelete(id: string) {
+  async function handleDelete(id: string) {
     setError(null);
+    setNotice(null);
     try {
-      onProjectChange(deleteMeasurement(project, id, nowIso()));
+      const saved = await commitProjectChange(onProjectChange, deleteMeasurement(project, id, nowIso()));
+      if (!saved) {
+        setError("FORGE could not save the deletion in your browser. The measurement is still saved.");
+        return;
+      }
       setNotice("Measurement deleted. Linked records no longer reference it.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "FORGE could not delete the measurement.");
@@ -128,7 +138,7 @@ export function MeasurementsSection({ project, onProjectChange, onNotice }: Meas
           </div>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Measurement name" htmlFor="measure-name">
                 <Input id="measure-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Motor shaft speed at 6 V" />
@@ -257,7 +267,7 @@ export function MeasurementsSection({ project, onProjectChange, onNotice }: Meas
                       </div>
                       <div className="flex items-center gap-1.5">
                         <Badge tone={item.valueKind === "measured" ? "ok" : "warn"}>{item.valueKind}</Badge>
-                        <Button size="sm" variant="ghost" aria-label={`Delete measurement ${item.name}`} onClick={() => handleDelete(item.id)}>
+                        <Button size="sm" variant="ghost" aria-label={`Delete measurement ${item.name}`} onClick={() => void handleDelete(item.id)}>
                           <Trash2 className="h-3.5 w-3.5" aria-hidden />
                         </Button>
                       </div>

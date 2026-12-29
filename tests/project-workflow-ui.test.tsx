@@ -196,6 +196,28 @@ describe("Phase 7 unified project experience", () => {
     expect(screen.getByText("Measurements", { selector: "button" })).toBeInTheDocument();
   });
 
+  it("surfaces the real storage error and does not claim settings were saved", async () => {
+    await getProjectRepository().save(makeProject());
+    const user = userEvent.setup();
+    render(<ProjectWorkspace projectId="proj-1" />);
+    await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
+    await user.click(screen.getByRole("tab", { name: /^Project Settings/ }));
+    const titleInput = screen.getByLabelText("Project title");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Unsaved settings title");
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    spy.mockRestore();
+
+    expect(
+      (await screen.findAllByText(/Browser storage may be full or turned off/i)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText("Project settings saved.")).not.toBeInTheDocument();
+    expect((await getProjectRepository().get("proj-1"))?.title).toBe(validInterpretation.title);
+  });
+
   it("validates and saves project settings, rechecks engineering state, and persists after remount", async () => {
     await getProjectRepository().save(makeProject());
     const user = userEvent.setup();

@@ -97,6 +97,49 @@ export class LocalStorageProjectRepository implements ProjectRepository {
     }
   }
 
+  /**
+   * Read stored records for a write without silently discarding damaged data.
+   * Listing may show an empty list for corrupt storage, but saving must never
+   * overwrite records that FORGE could not understand.
+   */
+  private readAllForWrite(): EngineeringProject[] {
+    const storage = this.getStorage();
+    if (!storage) {
+      throw new ProjectStorageError(
+        "FORGE cannot access browser storage. Turn on site storage and try again.",
+      );
+    }
+    let raw: string | null;
+    try {
+      raw = storage.getItem(this.key);
+    } catch {
+      throw new ProjectStorageError(
+        "FORGE could not read the saved projects in this browser, so nothing was overwritten. Reload and try again.",
+      );
+    }
+    if (!raw) return [];
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) {
+        throw new ProjectStorageError(
+          "FORGE could not read the saved projects in this browser, so nothing was overwritten. Reload and try again.",
+        );
+      }
+      const valid = parsed.filter(isStoredProject);
+      if (valid.length !== parsed.length) {
+        throw new ProjectStorageError(
+          "Some saved project records could not be read, so FORGE did not overwrite them. Reload and try again.",
+        );
+      }
+      return valid;
+    } catch (caught) {
+      if (caught instanceof ProjectStorageError) throw caught;
+      throw new ProjectStorageError(
+        "FORGE could not read the saved projects in this browser, so nothing was overwritten. Reload and try again.",
+      );
+    }
+  }
+
   private writeAll(projects: EngineeringProject[]): void {
     const storage = this.getStorage();
     if (!storage) {
@@ -125,7 +168,7 @@ export class LocalStorageProjectRepository implements ProjectRepository {
     project: EngineeringProject,
     options?: SaveProjectOptions,
   ): Promise<EngineeringProject> {
-    const projects = this.readAll();
+    const projects = this.readAllForWrite();
     const index = projects.findIndex((item) => item.id === project.id);
     if (
       index >= 0 &&
@@ -144,7 +187,7 @@ export class LocalStorageProjectRepository implements ProjectRepository {
   }
 
   async delete(id: string): Promise<void> {
-    const projects = this.readAll().filter((project) => project.id !== id);
+    const projects = this.readAllForWrite().filter((project) => project.id !== id);
     this.writeAll(projects);
   }
 }

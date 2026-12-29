@@ -284,35 +284,60 @@ export async function generateBlueprint(
     analysis: input.analysis,
     clarifications: input.clarifications ?? input.constraints.clarifications,
   });
-  const draft = await generateStructured({
-    operation: "generate-blueprint",
-    systemInstruction: prompt.systemInstruction,
-    userPrompt: prompt.userPrompt,
-    schema: blueprintDraftSchema,
-    temperature: 0.3,
-    maxOutputTokens: 8192,
-  });
 
-  if (draft.safetyStatus === "restricted") {
-    throw new AiError(
-      "AI_SAFETY_BLOCKED",
-      "FORGE cannot generate build steps for this idea. It involves weapons, harmful devices, or dangerous construction.",
-    );
+  // Large structured blueprint responses occasionally come back truncated or
+  // internally inconsistent. Retry once with a short completeness reminder
+  // before reporting a generation failure. Safety blocks are never retried.
+  let lastError: AiError | null = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const draft = await generateStructured({
+        operation: "generate-blueprint",
+        systemInstruction: prompt.systemInstruction,
+        userPrompt:
+          attempt === 0
+            ? prompt.userPrompt
+            : `${prompt.userPrompt}\n\nImportant: Return one complete blueprint. Include at least one subsystem, one component, and one stage, and link every stage's required components to existing component ids.`,
+        schema: blueprintDraftSchema,
+        temperature: attempt === 0 ? 0.3 : 0.25,
+        maxOutputTokens: 8192,
+      });
+
+      if (draft.safetyStatus === "restricted") {
+        throw new AiError(
+          "AI_SAFETY_BLOCKED",
+          "FORGE cannot generate build steps for this idea. It involves weapons, harmful devices, or dangerous construction.",
+        );
+      }
+
+      const blueprint = normalizeBlueprintDraft(draft);
+      const issues = validateBlueprintIntegrity(blueprint);
+      if (issues.length > 0) {
+        const error = new AiError(
+          "AI_INVALID_RESPONSE",
+          "The AI returned a blueprint with missing or broken data. Please try again.",
+          { cause: new Error(`Blueprint integrity issues: ${issues.map((issue) => issue.code).join(", ")}`) },
+        );
+        logAiError(error, "generate-blueprint");
+        lastError = error;
+        continue;
+      }
+
+      return blueprint;
+    } catch (error) {
+      if (error instanceof AiError && error.code === "AI_SAFETY_BLOCKED") throw error;
+      if (!(error instanceof AiError) || error.code !== "AI_INVALID_RESPONSE") throw error;
+      lastError = error;
+    }
   }
 
-  const blueprint = normalizeBlueprintDraft(draft);
-  const issues = validateBlueprintIntegrity(blueprint);
-  if (issues.length > 0) {
-    const error = new AiError(
+  throw (
+    lastError ??
+    new AiError(
       "AI_INVALID_RESPONSE",
       "The AI returned a blueprint with missing or broken data. Please try again.",
-      { cause: new Error(`Blueprint integrity issues: ${issues.map((issue) => issue.code).join(", ")}`) },
-    );
-    logAiError(error, "generate-blueprint");
-    throw error;
-  }
-
-  return blueprint;
+    )
+  );
 }
 
 /* -------------------------------------------------------------------------- */

@@ -19,6 +19,7 @@ import { ensureBuildWorkspace } from "@/lib/build/workspace";
 import { deriveConstructionStages } from "@/lib/build/stages";
 import { getBuildOverview } from "@/lib/build/report";
 import { cn } from "@/lib/utils/format";
+import { commitProjectChange, type ProjectChangeHandler } from "@/lib/utils/project-change";
 import { OverviewSection } from "./overview-section";
 import { StagesSection } from "./stages-section";
 import { InstructionsSection } from "./instructions-section";
@@ -50,7 +51,7 @@ const BUILD_SECTIONS: {
 
 export interface BuildWorkspaceProps {
   project: EngineeringProject;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   /** Initial section when embedded in a roadmap stage. */
   initialSection?: BuildSectionId;
   /** Initial task when opened from a next action. */
@@ -81,9 +82,10 @@ export function BuildWorkspace({
     setActiveSection(section);
   }
 
-  function handleProjectChange(next: EngineeringProject, message?: string) {
-    if (message) setNotice(message);
-    onProjectChange(next);
+  async function handleProjectChange(next: EngineeringProject, message?: string) {
+    const saved = await commitProjectChange(onProjectChange, next);
+    if (saved && message) setNotice(message);
+    return saved;
   }
 
   function sectionCount(id: BuildSectionId): string | null {
@@ -168,27 +170,27 @@ export function BuildWorkspace({
             project={project}
             selectedTaskId={selectedTaskId}
             onSelectTask={setSelectedTaskId}
-            onProjectChange={(next) => handleProjectChange(next)}
+            onProjectChange={handleProjectChange}
             onNotice={setNotice}
           />
         ) : null}
         {activeSection === "resources" ? (
-          <ResourcesSection project={project} onProjectChange={(next) => handleProjectChange(next)} onNotice={setNotice} />
+          <ResourcesSection project={project} onProjectChange={handleProjectChange} onNotice={setNotice} />
         ) : null}
         {activeSection === "measurements" ? (
-          <MeasurementsSection project={project} onProjectChange={(next) => handleProjectChange(next)} onNotice={setNotice} />
+          <MeasurementsSection project={project} onProjectChange={handleProjectChange} onNotice={setNotice} />
         ) : null}
         {activeSection === "log" ? (
-          <LogSection project={project} onProjectChange={(next) => handleProjectChange(next)} onNotice={setNotice} />
+          <LogSection project={project} onProjectChange={handleProjectChange} onNotice={setNotice} />
         ) : null}
         {activeSection === "tests" ? (
-          <TestsSection project={project} onProjectChange={(next) => handleProjectChange(next)} onNotice={setNotice} />
+          <TestsSection project={project} onProjectChange={handleProjectChange} onNotice={setNotice} />
         ) : null}
         {activeSection === "comparisons" ? (
-          <ComparisonsSection project={project} onProjectChange={(next) => handleProjectChange(next)} onNotice={setNotice} />
+          <ComparisonsSection project={project} onProjectChange={handleProjectChange} onNotice={setNotice} />
         ) : null}
         {activeSection === "issues" ? (
-          <IssuesSection project={project} onProjectChange={(next) => handleProjectChange(next)} onNotice={setNotice} />
+          <IssuesSection project={project} onProjectChange={handleProjectChange} onNotice={setNotice} />
         ) : null}
         {activeSection === "history" ? <HistorySection project={project} notice={notice} /> : null}
       </div>

@@ -32,13 +32,19 @@ function splitList(value: string): string[] {
 }
 
 export type ProjectSettingsSaveResult = "saved" | "pending-approval" | "error";
+export interface ProjectSettingsSaveOutcome {
+  status: ProjectSettingsSaveResult;
+  error?: string;
+}
 
 export function ProjectSettings({
   project,
   onSave,
 }: {
   project: EngineeringProject;
-  onSave: (patch: ProjectSettingsPatch) => Promise<ProjectSettingsSaveResult>;
+  onSave: (
+    patch: ProjectSettingsPatch,
+  ) => Promise<ProjectSettingsSaveResult | ProjectSettingsSaveOutcome>;
 }) {
   const [title, setTitle] = useState(project.title);
   const [objective, setObjective] = useState(project.objective);
@@ -73,23 +79,40 @@ export function ProjectSettings({
       }
     }
     setSaving(true);
-    const result = await onSave({
-      title: cleanTitle,
-      objective: cleanObjective,
-      desiredOutcome: desiredOutcome.trim(),
-      budget: parsedBudget,
-      availableTools: splitList(tools),
-      availableMaterials: splitList(materials),
-    });
-    setSaving(false);
-    if (result === "saved") {
+    let outcome: ProjectSettingsSaveOutcome;
+    try {
+      const result = await onSave({
+        title: cleanTitle,
+        objective: cleanObjective,
+        desiredOutcome: desiredOutcome.trim(),
+        budget: parsedBudget,
+        availableTools: splitList(tools),
+        availableMaterials: splitList(materials),
+      });
+      outcome =
+        typeof result === "string" ? { status: result } : result;
+    } catch (caught) {
+      outcome = {
+        status: "error",
+        error:
+          caught instanceof Error && caught.message
+            ? caught.message
+            : "FORGE could not save the project settings. Check browser storage and try again.",
+      };
+    } finally {
+      setSaving(false);
+    }
+    if (outcome.status === "saved") {
       setNotice("Project settings saved.");
-    } else if (result === "pending-approval") {
+    } else if (outcome.status === "pending-approval") {
       setNotice(
         "Review the change-impact report above. Approve it to update the project, build plan, and feasibility, or cancel to keep the current settings.",
       );
     } else {
-      setError("FORGE could not save the project settings. Check browser storage and try again.");
+      setError(
+        outcome.error ??
+          "FORGE could not save the project settings. Check browser storage and try again.",
+      );
     }
   }
 

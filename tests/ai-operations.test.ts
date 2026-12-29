@@ -230,6 +230,20 @@ describe("generateBlueprint", () => {
       generateBlueprint({ interpretation: validInterpretation, constraints: validConstraints }),
     ).rejects.toMatchObject({ code: "AI_INVALID_RESPONSE" });
   });
+
+  it("retries once after an invalid AI blueprint response and returns the complete retry", async () => {
+    generateStructuredMock
+      .mockRejectedValueOnce(new AiError("AI_INVALID_RESPONSE", "Malformed structured output."))
+      .mockResolvedValueOnce(structuredClone(validBlueprintDraft));
+    const blueprint = await generateBlueprint({
+      interpretation: validInterpretation,
+      constraints: validConstraints,
+    });
+    expect(blueprint.components).toHaveLength(3);
+    expect(generateStructuredMock).toHaveBeenCalledTimes(2);
+    const retryPrompt = generateStructuredMock.mock.calls[1][0].userPrompt as string;
+    expect(retryPrompt).toMatch(/Return one complete blueprint/i);
+  });
 });
 
 describe("generateAlternatives", () => {

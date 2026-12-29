@@ -14,6 +14,7 @@ import {
   validateBuildLogAttachment,
 } from "@/lib/build/log";
 import { nowIso } from "@/lib/utils/id";
+import { commitProjectChange, type ProjectChangeHandler } from "@/lib/utils/project-change";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,7 @@ interface PendingAttachment {
 
 export interface LogSectionProps {
   project: EngineeringProject;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }
 
@@ -98,7 +99,7 @@ export function LogSection({ project, onProjectChange, onNotice }: LogSectionPro
     setAttachments(next);
   }
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     setNotice(null);
@@ -122,7 +123,11 @@ export function LogSection({ project, onProjectChange, onNotice }: LogSectionPro
         },
         nowIso(),
       );
-      onProjectChange(result.project);
+      const saved = await commitProjectChange(onProjectChange, result.project);
+      if (!saved) {
+        setError("FORGE could not save this build log entry in your browser. Your previous saved version is unchanged.");
+        return;
+      }
       const message = "Build log entry saved.";
       setNotice(message);
       onNotice?.(message);
@@ -141,10 +146,15 @@ export function LogSection({ project, onProjectChange, onNotice }: LogSectionPro
     }
   }
 
-  function handleDelete(id: string) {
+  async function handleDelete(id: string) {
     setError(null);
+    setNotice(null);
     try {
-      onProjectChange(deleteBuildLogEntry(project, id, nowIso()));
+      const saved = await commitProjectChange(onProjectChange, deleteBuildLogEntry(project, id, nowIso()));
+      if (!saved) {
+        setError("FORGE could not save the deletion in your browser. The build log entry is still saved.");
+        return;
+      }
       setNotice("Build log entry deleted.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "FORGE could not delete the build log entry.");
@@ -171,7 +181,7 @@ export function LogSection({ project, onProjectChange, onNotice }: LogSectionPro
           </div>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Date and time" htmlFor="log-occurred" optional>
                 <Input id="log-occurred" type="datetime-local" value={occurredAt} onChange={(event) => setOccurredAt(event.target.value)} />
@@ -305,7 +315,7 @@ export function LogSection({ project, onProjectChange, onNotice }: LogSectionPro
                     {entry.subsystemName ? <Badge tone="outline">{entry.subsystemName}</Badge> : null}
                   </div>
                 </div>
-                <Button size="sm" variant="ghost" aria-label="Delete build log entry" onClick={() => handleDelete(entry.id)}>
+                <Button size="sm" variant="ghost" aria-label="Delete build log entry" onClick={() => void handleDelete(entry.id)}>
                   <Trash2 className="h-3.5 w-3.5" aria-hidden />
                 </Button>
               </div>

@@ -48,6 +48,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, SectionLabel } from "@/components/ui/card";
 import { postJson } from "@/lib/utils/client-api";
 import { nowIso } from "@/lib/utils/id";
+import { commitProjectChange, type ProjectChangeHandler } from "@/lib/utils/project-change";
 import { SimulationExperimentsPanel } from "./simulation-experiments";
 import { SimulationParametersPanel } from "./simulation-parameters";
 import { SimulationResultsPanel } from "./simulation-results";
@@ -178,7 +179,7 @@ export interface SimulationLabProps {
   initialProjectId?: string | null;
   initialSimulationId?: string | null;
   initialSubsystemId?: string | null;
-  onSaveProject?: (project: EngineeringProject) => void;
+  onSaveProject?: ProjectChangeHandler;
 }
 
 export function SimulationLab({
@@ -452,7 +453,7 @@ export function SimulationLab({
   }
 
   /* ---------------------------- experiments -------------------------------- */
-  function handleSaveExperiment() {
+  async function handleSaveExperiment() {
     if (!project) {
       setSaveError("Select a project before saving an experiment.");
       return;
@@ -487,7 +488,11 @@ export function SimulationLab({
         taskTitle: task?.title ?? null,
       });
       const updatedProject = saveExperimentToProject(project, experiment);
-      onSaveProject(updatedProject);
+      const saved = await commitProjectChange(onSaveProject, updatedProject);
+      if (!saved) {
+        setSaveError("FORGE could not save the experiment in your browser. Your previous saved version is unchanged.");
+        return;
+      }
       setViewedExperimentId(experiment.id);
       setExperimentNotice(null);
       setExperimentError(null);
@@ -553,18 +558,28 @@ export function SimulationLab({
     }
   }
 
-  function handleDeleteExperiment(experimentId: string) {
+  async function handleDeleteExperiment(experimentId: string) {
     if (!project || !onSaveProject) return;
+    setSaveError(null);
+    setSaveMessage(null);
     const target = experiments.find((experiment) => experiment.id === experimentId);
-    const updated = removeExperimentFromProject(project, experimentId);
-    onSaveProject(updated);
-    setCompareIds((previous) => previous.filter((id) => id !== experimentId));
-    if (viewedExperimentId === experimentId) {
-      setViewedExperimentId(null);
-      setExperimentNotice(null);
-    }
-    if (target) {
-      setSaveMessage(`Removed experiment "${target.name}" from the project. Its record is no longer stored.`);
+    try {
+      const updated = removeExperimentFromProject(project, experimentId);
+      const saved = await commitProjectChange(onSaveProject, updated);
+      if (!saved) {
+        setSaveError("FORGE could not save the deletion in your browser. The experiment is still saved.");
+        return;
+      }
+      setCompareIds((previous) => previous.filter((id) => id !== experimentId));
+      if (viewedExperimentId === experimentId) {
+        setViewedExperimentId(null);
+        setExperimentNotice(null);
+      }
+      if (target) {
+        setSaveMessage(`Removed experiment "${target.name}" from the project. Its record is no longer stored.`);
+      }
+    } catch (error) {
+      setSaveError(errorMessage(error));
     }
   }
 
@@ -692,7 +707,7 @@ export function SimulationLab({
     }
   }
 
-  function handleApproveChange() {
+  async function handleApproveChange() {
     if (!pendingPreview || !project) return;
     if (!onSaveProject) {
       setProposalError("This view cannot write project changes.");
@@ -715,7 +730,11 @@ export function SimulationLab({
         updatedProject = linkExperimentToChange(updatedProject, viewedExperimentId, applied.change.id);
         experimentLinked = true;
       }
-      onSaveProject(updatedProject);
+      const saved = await commitProjectChange(onSaveProject, updatedProject);
+      if (!saved) {
+        setProposalError("FORGE could not save the approved change in your browser. Nothing was applied.");
+        return;
+      }
       const nextSubsystemId =
         workbench.subsystemId &&
         updatedProject.blueprint?.subsystems.some((item) => item.id === workbench.subsystemId)

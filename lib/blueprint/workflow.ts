@@ -25,11 +25,13 @@ import {
   assignComponentToSubsystem,
   removeProjectComponent,
   rerunProjectCompatibility,
+  refreshProjectStatus,
   restoreComponentHistory,
   restoreOriginalProjectDesign,
   selectCatalogComponentForProject,
   selectProjectAlternative,
 } from "@/lib/projects/workflow";
+import { recommendSimulationId } from "@/lib/simulation/recommendation";
 import { createId } from "@/lib/utils/id";
 import { generateBuildBlueprint } from "./generate";
 import {
@@ -194,12 +196,13 @@ function writeTasks(
     tasks,
     taskDependencies: tasksToDependencies(tasks, blueprint.taskDependencies),
   };
-  return {
+  const nextProject: EngineeringProject = {
     ...project,
     buildBlueprint: nextBlueprint,
     taskHistory: sliceFromEnd([...(project.taskHistory ?? []), ...historyEntries], 300),
     updatedAt: timestamp,
   };
+  return { ...nextProject, status: refreshProjectStatus(nextProject) };
 }
 
 /** Move a ready task into the in-progress state. Never touches completed tasks. */
@@ -801,8 +804,10 @@ export function applyApprovedProjectChange(
     projectChanges: sliceFromEnd([...(project.projectChanges ?? []), projectChange], 30),
     taskHistory: sliceFromEnd([...(project.taskHistory ?? []), ...historyEntries], 300),
     troubleshootingHistory: project.troubleshootingHistory ?? [],
+    recommendedSimulationId: recommendSimulationId(nextProject),
     updatedAt: timestamp,
   };
+  projectWithRevision.status = refreshProjectStatus(projectWithRevision);
   const updatedProject = markOutdatedExperiments(
     project,
     projectWithRevision,

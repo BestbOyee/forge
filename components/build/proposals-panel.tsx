@@ -15,6 +15,7 @@ import {
 import { CATALOG_COMPONENTS, getCatalogComponent } from "@/lib/catalog/data";
 import { uniqueStrings } from "@/lib/build/shared";
 import { nowIso } from "@/lib/utils/id";
+import { commitProjectChange, type ProjectChangeHandler } from "@/lib/utils/project-change";
 import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,7 @@ export function ProposalStatusBadge({ status }: { status: DesignImprovementPropo
 export interface ProposalFormProps {
   project: EngineeringProject;
   source?: { testId?: string | null; issueId?: string | null; comparisonId?: string | null };
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
   defaultTitle?: string;
   defaultProblem?: string;
@@ -77,7 +78,7 @@ export function ProposalForm({
     ).slice(0, 40);
   }, [selectedComponent]);
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     let proposedChange: ProposedChange | null = null;
@@ -123,7 +124,11 @@ export function ProposalForm({
         },
         nowIso(),
       );
-      onProjectChange(result.project);
+      const saved = await commitProjectChange(onProjectChange, result.project);
+      if (!saved) {
+        setError("FORGE could not save the proposal in your browser. Nothing was changed.");
+        return;
+      }
       onNotice?.("Design improvement proposal created. Preview its impact and approve it before anything changes in the project.");
       setTitle("");
       setProblemSummary("");
@@ -151,7 +156,7 @@ export function ProposalForm({
         </div>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
           <Field label="Proposal title" htmlFor="proposal-title">
             <Input id="proposal-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Improve motor coupling and repeat test" />
           </Field>
@@ -243,7 +248,7 @@ function ProposalCard({
 }: {
   project: EngineeringProject;
   proposal: DesignImprovementProposal;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }) {
   const [preview, setPreview] = useState<ProjectChangePreview | null>(null);
@@ -259,12 +264,16 @@ function ProposalCard({
     }
   }
 
-  function handleApprove() {
+  async function handleApprove() {
     setBusy(true);
     setError(null);
     try {
       const result = approveDesignImprovement(project, proposal.id, {}, nowIso());
-      onProjectChange(result.project);
+      const saved = await commitProjectChange(onProjectChange, result.project);
+      if (!saved) {
+        setError("FORGE could not save the approved change in your browser. The proposal and project are unchanged.");
+        return;
+      }
       setPreview(null);
       const affected = result.applied?.report.affected.tasks.length ?? proposal.affectedTaskIds.length;
       onNotice?.(
@@ -277,11 +286,18 @@ function ProposalCard({
     }
   }
 
-  function handleReject() {
+  async function handleReject() {
     setBusy(true);
     setError(null);
     try {
-      onProjectChange(rejectDesignImprovement(project, proposal.id, "Rejected by student", nowIso()));
+      const saved = await commitProjectChange(
+        onProjectChange,
+        rejectDesignImprovement(project, proposal.id, "Rejected by student", nowIso()),
+      );
+      if (!saved) {
+        setError("FORGE could not save the rejection in your browser. The proposal is still awaiting a decision.");
+        return;
+      }
       setPreview(null);
       onNotice?.(`Rejected "${proposal.title}". The project design was not changed.`);
     } catch (caught) {
@@ -361,11 +377,11 @@ function ProposalCard({
                 Preview impact & approve
               </Button>
             ) : (
-              <Button size="sm" onClick={handleApprove} loading={busy}>
+              <Button size="sm" onClick={() => void handleApprove()} loading={busy}>
                 Approve advisory improvement
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={handleReject} disabled={busy}>
+            <Button size="sm" variant="ghost" onClick={() => void handleReject()} disabled={busy}>
               Reject
             </Button>
           </div>
@@ -399,7 +415,7 @@ export function ProposalList({
 }: {
   project: EngineeringProject;
   proposals: DesignImprovementProposal[];
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
   emptyText?: string;
 }) {

@@ -18,6 +18,7 @@ import {
   startBuildTask,
 } from "@/lib/blueprint/workflow";
 import { nowIso } from "@/lib/utils/id";
+import { commitProjectChange, type ProjectChangeHandler } from "@/lib/utils/project-change";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,7 @@ export interface InstructionsSectionProps {
   project: EngineeringProject;
   selectedTaskId: string | null;
   onSelectTask: (taskId: string) => void;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }
 
@@ -74,12 +75,16 @@ export function InstructionsSection({
       .filter((item): item is NonNullable<typeof item> => item != null),
   }));
 
-  function run(action: () => EngineeringProject, message: string) {
+  async function run(action: () => EngineeringProject, message: string) {
     setError(null);
     setNotice(null);
     try {
       const next = action();
-      onProjectChange(next);
+      const saved = await commitProjectChange(onProjectChange, next);
+      if (!saved) {
+        setError("FORGE could not save this task update in your browser. Your previous saved version is unchanged.");
+        return false;
+      }
       setNotice(message);
       onNotice?.(message);
       return true;
@@ -334,7 +339,7 @@ export function InstructionsSection({
                       size="sm"
                       variant="secondary"
                       onClick={() =>
-                        run(
+                        void run(
                           () => unblockBuildTask(project, task.id, nowIso()),
                           "Blocker cleared. Prerequisites decide whether the task is ready again.",
                         )
@@ -362,7 +367,7 @@ export function InstructionsSection({
                     size="sm"
                     disabled={task.status === "not-started"}
                     onClick={() =>
-                      run(
+                      void run(
                         () => startBuildTask(project, task.id, nowIso()),
                         task.status === "needs-revision" ? "Revision started." : "Task started.",
                       )
@@ -380,9 +385,9 @@ export function InstructionsSection({
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          run(
+                          await run(
                             () => reopenBuildTask(project, task.id, reopenNote.trim() || "Reopened by student", nowIso()),
                             "Task reopened. Previous completion stays in task history.",
                           )
@@ -414,9 +419,9 @@ export function InstructionsSection({
                       size="sm"
                       variant="secondary"
                       className="mt-2"
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          run(
+                          await run(
                             () => recordBuildTaskProgress(project, task.id, { percent: Number(progressPercent), note: progressNote }, nowIso()),
                             "Progress recorded.",
                           )
@@ -448,10 +453,10 @@ export function InstructionsSection({
                       size="sm"
                       className="mt-2"
                       disabled={!completeConfirm || task.status === "blocked" || task.status === "not-started"}
-                      onClick={() => {
+                      onClick={async () => {
                         if (!completeConfirm) return;
                         if (
-                          run(
+                          await run(
                             () => completeBuildTask(project, task.id, { confirm: true, note: completeNote.trim() || undefined }, nowIso()),
                             "Task marked complete.",
                           )
@@ -478,9 +483,9 @@ export function InstructionsSection({
                       size="sm"
                       variant="secondary"
                       className="mt-2"
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          run(
+                          await run(
                             () => blockBuildTask(project, task.id, blockReason, nowIso()),
                             "Task marked blocked.",
                           )
@@ -500,9 +505,9 @@ export function InstructionsSection({
                       size="sm"
                       variant="secondary"
                       className="mt-2"
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          run(
+                          await run(
                             () => markBuildTaskNeedsRevision(project, task.id, revisionReason, nowIso()),
                             "Task marked as needing revision.",
                           )
@@ -522,9 +527,9 @@ export function InstructionsSection({
                       size="sm"
                       variant="secondary"
                       className="mt-2"
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          run(
+                          await run(
                             () => addBuildTaskNote(project, task.id, { kind: "note", text: noteText }, nowIso()),
                             "Note added to task history.",
                           )

@@ -14,6 +14,7 @@ import {
 } from "@/lib/build/tests";
 import { possibleCausesForTest } from "@/lib/build/proposals";
 import { nowIso } from "@/lib/utils/id";
+import { commitProjectChange, type ProjectChangeHandler } from "@/lib/utils/project-change";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,7 +24,7 @@ import { ProposalForm, ProposalList } from "./proposals-panel";
 
 export interface TestsSectionProps {
   project: EngineeringProject;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }
 
@@ -35,7 +36,7 @@ function TestCard({
 }: {
   project: EngineeringProject;
   test: PhysicalTest;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }) {
   const workspace = ensureBuildWorkspace(project);
@@ -50,11 +51,15 @@ function TestCard({
   const [showProposal, setShowProposal] = useState(false);
   const [showAi, setShowAi] = useState(false);
 
-  function run(action: () => EngineeringProject, message: string) {
+  async function run(action: () => EngineeringProject, message: string) {
     setError(null);
     setNotice(null);
     try {
-      onProjectChange(action());
+      const saved = await commitProjectChange(onProjectChange, action());
+      if (!saved) {
+        setError("FORGE could not save this test update in your browser. Your previous saved version is unchanged.");
+        return false;
+      }
       setNotice(message);
       onNotice?.(message);
       return true;
@@ -95,10 +100,16 @@ function TestCard({
             size="sm"
             variant="ghost"
             aria-label={`Delete test ${test.name}`}
-            onClick={() => {
+            onClick={async () => {
               setError(null);
+              setNotice(null);
               try {
-                onProjectChange(deletePhysicalTest(project, test.id, nowIso()));
+                const saved = await commitProjectChange(onProjectChange, deletePhysicalTest(project, test.id, nowIso()));
+                if (!saved) {
+                  setError("FORGE could not save the deletion in your browser. The test is still saved.");
+                  return;
+                }
+                setNotice("Test deleted.");
                 onNotice?.("Test deleted.");
               } catch (caught) {
                 setError(caught instanceof Error ? caught.message : "FORGE could not delete the test.");
@@ -154,7 +165,7 @@ function TestCard({
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => run(() => repeatPhysicalTest(project, test.id, nowIso()).project, "New test iteration created. Earlier result is preserved.")}
+              onClick={() => void run(() => repeatPhysicalTest(project, test.id, nowIso()).project, "New test iteration created. Earlier result is preserved.")}
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden />
               Repeat test (new iteration)
@@ -174,7 +185,7 @@ function TestCard({
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => run(() => schedulePhysicalTest(project, test.id, scheduleValue ? new Date(scheduleValue).toISOString() : null, nowIso()).project, scheduleValue ? "Test scheduled." : "Test kept as draft.")}
+                onClick={() => void run(() => schedulePhysicalTest(project, test.id, scheduleValue ? new Date(scheduleValue).toISOString() : null, nowIso()).project, scheduleValue ? "Test scheduled." : "Test kept as draft.")}
               >
                 Save schedule
               </Button>
@@ -221,9 +232,9 @@ function TestCard({
           </div>
           <Button
             size="sm"
-            onClick={() => {
+            onClick={async () => {
               if (
-                run(
+                await run(
                   () =>
                     recordTestResult(
                       project,
@@ -302,7 +313,7 @@ export function TestsSection({ project, onProjectChange, onNotice }: TestsSectio
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  function handleCreate(event: React.FormEvent) {
+  async function handleCreate(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     setNotice(null);
@@ -326,7 +337,11 @@ export function TestsSection({ project, onProjectChange, onNotice }: TestsSectio
         },
         nowIso(),
       );
-      onProjectChange(result.project);
+      const saved = await commitProjectChange(onProjectChange, result.project);
+      if (!saved) {
+        setError("FORGE could not save the new test in your browser. Your previous saved version is unchanged.");
+        return;
+      }
       const message = `Physical test created: ${result.test.name}.`;
       setNotice(message);
       onNotice?.(message);
@@ -366,7 +381,7 @@ export function TestsSection({ project, onProjectChange, onNotice }: TestsSectio
           </div>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleCreate} className="space-y-4">
+          <form onSubmit={(event) => void handleCreate(event)} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Test name" htmlFor="test-name">
                 <Input id="test-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Motor speed at 6 V under load" />

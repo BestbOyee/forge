@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
 import analysisData from "./fixtures/analysis.json";
+import blueprintData from "./fixtures/blueprint.json";
+import clarificationData from "./fixtures/clarification.json";
+import interpretationData from "./fixtures/interpretation.json";
 import {
   STORAGE_KEY,
   approveMotorReplacement,
@@ -453,6 +456,150 @@ test.describe("FORGE Phase 8 browser workflows", () => {
     saved = (await readProjects(page))[0];
     expect(saved.buildBlueprint!.tasks[0].status).toBe("completed");
     expect(saved.experiments).toHaveLength(1);
+  });
+
+  test("TEST 11 — wizard recovers from a failed save and regenerates a fresh blueprint and build plan", async ({
+    page,
+  }) => {
+    let blueprintCalls = 0;
+    await page.route("**/api/ai/**", async (route) => {
+      const url = route.request().url();
+      if (url.endsWith("/api/ai/clarify-idea")) {
+        await route.fulfill({ json: { clarification: clarificationData } });
+        return;
+      }
+      if (url.endsWith("/api/ai/interpret-idea")) {
+        await route.fulfill({ json: { interpretation: interpretationData } });
+        return;
+      }
+      if (url.endsWith("/api/ai/analyze-idea")) {
+        await route.fulfill({ json: { analysis: analysisData } });
+        return;
+      }
+      if (url.endsWith("/api/ai/generate-blueprint")) {
+        blueprintCalls += 1;
+        const payload = structuredClone(blueprintData) as {
+          components: Array<{ name: string }>;
+        };
+        if (blueprintCalls >= 2) {
+          payload.components[0].name = "Updated ultrasonic sensor";
+        }
+        await route.fulfill({ json: { blueprint: payload } });
+        return;
+      }
+      await route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: url } } });
+    });
+
+    await page.goto("/projects/new");
+    await page.getByLabel(/Project name/i).fill("E2E Recovery Project");
+    await page
+      .getByLabel(/Your engineering idea/i)
+      .fill("I want to build a small distance-sensing module that beeps when something gets close.");
+    await page.getByRole("radio", { name: /Robotics & Electronics/i }).check({ force: true });
+    await page.getByRole("button", { name: /^Continue$/ }).click();
+    await page.getByLabel(/Available budget/i).fill("50");
+    await page.getByLabel(/Hours per week/i).fill("4");
+    await page.getByLabel(/Number of weeks/i).fill("3");
+    await page.getByRole("button", { name: /^Continue$/ }).click();
+    await page.getByLabel(/Tools you can use/i).fill("Multimeter");
+    await page.getByLabel(/Materials you already have/i).fill("Electrical tape");
+    await page.getByRole("button", { name: /^Continue$/ }).click();
+    await page
+      .getByLabel(/What should the module do when an object is close\?/i)
+      .fill("Beep below 30 cm and show the distance.");
+    await page.getByRole("button", { name: /Continue to review/i }).click();
+    await page.getByRole("button", { name: /Interpret my idea/i }).click();
+    await expect(page.getByLabel(/Project title/i)).toBeVisible();
+
+    // The first blueprint is generated but cannot be saved.
+    await page.evaluate(() => {
+      const original = Storage.prototype.setItem;
+      (window as unknown as { __forgeSetItem?: typeof original }).__forgeSetItem = original;
+      Storage.prototype.setItem = function () {
+        throw new DOMException("QuotaExceededError");
+      };
+    });
+    await page.getByRole("button", { name: /Send brief to AI/i }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: /could not save the project in this browser/i }),
+    ).toBeVisible();
+    expect(await readProjects(page)).toHaveLength(1);
+    expect((await readProjects(page))[0].blueprint).toBeNull();
+
+    // Restore storage and retry: the second AI response replaces the stale unsaved design.
+    await page.evaluate(() => {
+      const original = (
+        window as unknown as {
+          __forgeSetItem?: (this: Storage, key: string, value: string) => void;
+        }
+      ).__forgeSetItem;
+      if (original) Storage.prototype.setItem = original;
+    });
+    await page.getByRole("button", { name: /Send brief to AI/i }).click();
+    await page.waitForURL(/\/projects\/proj_/);
+    await expect(page.getByRole("heading", { level: 1, name: "E2E Recovery Project" })).toBeVisible();
+
+    expect(blueprintCalls).toBe(2);
+    const projects = await readProjects(page);
+    expect(projects).toHaveLength(1);
+    const saved = projects[0];
+    expect(saved.blueprint?.components[0].name).toBe("Updated ultrasonic sensor");
+    expect(saved.buildBlueprint).toBeTruthy();
+    expect(saved.buildBlueprint!.revision).toBe(1);
+    expect(saved.blueprintVersions).toHaveLength(1);
+    expect(
+      saved.buildBlueprint!.tasks.some((task) =>
+        `${task.title} ${task.description}`.includes("Updated ultrasonic sensor"),
+      ),
+    ).toBe(true);
+
+    // The saved package is complete and survives a reload.
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "E2E Recovery Project" })).toBeVisible();
+    await page.getByRole("tab", { name: /^Roadmap/ }).click();
+    await expect(page.getByRole("heading", { level: 3, name: "Build" })).toBeVisible();
+  });
+
+  test("TEST 12 — a failed build save reports the real error, leaves data unchanged, and persists on retry", async ({
+    page,
+  }) => {
+    await seedProjects(page, [linkedProject]);
+    await page.goto("/projects/proj-1");
+    await openAdvancedTab(page, /^Build Workspace/);
+    await openAdvancedTab(page, /^Measurements/);
+    await page.getByLabel("Measurement name").fill("Recovered voltage");
+    await page.getByLabel("Value", { exact: true }).fill("5.4");
+
+    await page.evaluate(() => {
+      const original = Storage.prototype.setItem;
+      (window as unknown as { __forgeSetItem?: typeof original }).__forgeSetItem = original;
+      Storage.prototype.setItem = function () {
+        throw new DOMException("QuotaExceededError");
+      };
+    });
+    await page.getByRole("button", { name: "Save measurement" }).click();
+    await expect(page.getByText(/could not save this measurement in your browser/i)).toBeVisible();
+    await expect(page.getByText(/Recorded Recovered voltage/)).toHaveCount(0);
+    expect((await readProjects(page))[0].buildWorkspace?.measurements ?? []).toHaveLength(0);
+    await page.evaluate(() => {
+      const original = (
+        window as unknown as {
+          __forgeSetItem?: (this: Storage, key: string, value: string) => void;
+        }
+      ).__forgeSetItem;
+      if (original) Storage.prototype.setItem = original;
+    });
+
+    // The form still holds the student's input, and retrying now saves it.
+    await page.getByRole("button", { name: "Save measurement" }).click();
+    await expect(page.getByText(/Recorded Recovered voltage/)).toBeVisible();
+    expect((await readProjects(page))[0].buildWorkspace?.measurements ?? []).toHaveLength(1);
+
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await openAdvancedTab(page, /^Build Workspace/);
+    await openAdvancedTab(page, /^Measurements/);
+    await expect(page.getByText(/Recovered voltage/).first()).toBeVisible();
   });
 });
 

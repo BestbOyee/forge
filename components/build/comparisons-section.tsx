@@ -7,7 +7,7 @@ import type { MeasurementComparisonEntry, SimulationComparison } from "@/types/b
 
 export interface ComparisonsSectionProps {
   project: EngineeringProject;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }
 import { ensureBuildWorkspace } from "@/lib/build/workspace";
@@ -18,6 +18,7 @@ import {
 } from "@/lib/build/comparisons";
 import { formatMeasurementValue } from "@/lib/build/units";
 import { nowIso } from "@/lib/utils/id";
+import { commitProjectChange, type ProjectChangeHandler } from "@/lib/utils/project-change";
 import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -124,7 +125,7 @@ function ComparisonCard({
 }: {
   project: EngineeringProject;
   comparison: SimulationComparison;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -134,10 +135,19 @@ function ComparisonCard({
   const allEntries = comparison.comparisons.flatMap((experiment) => experiment.entries);
   const uniqueEntries = allEntries;
 
-  function handleDelete() {
+  async function handleDelete() {
     setError(null);
+    setNotice(null);
     try {
-      onProjectChange(deleteSimulationComparison(project, comparison.id, nowIso()));
+      const saved = await commitProjectChange(
+        onProjectChange,
+        deleteSimulationComparison(project, comparison.id, nowIso()),
+      );
+      if (!saved) {
+        setError("FORGE could not save the deletion in your browser. The comparison is still saved.");
+        return;
+      }
+      setNotice("Simulation comparison deleted. Original saved experiments remain untouched.");
       onNotice?.("Simulation comparison deleted. Original saved experiments remain untouched.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "FORGE could not delete the comparison.");
@@ -161,7 +171,7 @@ function ComparisonCard({
             Conditions: {comparison.conditionsEquivalent}
           </Badge>
           <Badge tone={comparison.status === "ready" ? "ok" : "warn"}>{comparison.status.replace(/-/g, " ")}</Badge>
-          <Button size="sm" variant="ghost" aria-label="Delete simulation comparison" onClick={handleDelete}>
+          <Button size="sm" variant="ghost" aria-label="Delete simulation comparison" onClick={() => void handleDelete()}>
             <Trash2 className="h-3.5 w-3.5" aria-hidden />
           </Button>
         </div>
@@ -259,7 +269,10 @@ function ComparisonCard({
             buttonLabel="Explain differences"
             onAnalysis={(analysis) => {
               try {
-                onProjectChange(attachComparisonAiAnalysis(project, comparison.id, analysis, nowIso()));
+                void commitProjectChange(
+                  onProjectChange,
+                  attachComparisonAiAnalysis(project, comparison.id, analysis, nowIso()),
+                );
               } catch {
                 // Display only; the analysis remains visible even if saving fails.
               }
@@ -303,7 +316,7 @@ export function ComparisonsSection({ project, onProjectChange, onNotice }: Compa
     setter(list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
   }
 
-  function handleCreate(event: React.FormEvent) {
+  async function handleCreate(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     setNotice(null);
@@ -313,7 +326,11 @@ export function ComparisonsSection({ project, onProjectChange, onNotice }: Compa
         { experimentIds: selectedExperiments, measurementIds: selectedMeasurements, conditionsEquivalent, conditionNotes },
         nowIso(),
       );
-      onProjectChange(result.project);
+      const saved = await commitProjectChange(onProjectChange, result.project);
+      if (!saved) {
+        setError("FORGE could not save the comparison in your browser. Your previous saved version is unchanged.");
+        return;
+      }
       const message = `Simulation comparison created. ${result.comparison.cautionNotes[0] ?? "Review the comparability status of each entry."}`;
       setNotice(message);
       onNotice?.(message);
@@ -356,7 +373,7 @@ export function ComparisonsSection({ project, onProjectChange, onNotice }: Compa
               Record a measurement in Measurements and Observations first, then compare it with a saved simulation experiment.
             </Alert>
           ) : (
-            <form onSubmit={handleCreate} className="space-y-4">
+            <form onSubmit={(event) => void handleCreate(event)} className="space-y-4">
               <fieldset>
                 <legend className="text-sm font-medium text-ink">Saved simulation experiments (up to 4)</legend>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">

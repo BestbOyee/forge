@@ -42,7 +42,7 @@ export function SimulationsView() {
     };
   }, []);
 
-  async function handleSaveProject(next: EngineeringProject) {
+  async function handleSaveProject(next: EngineeringProject): Promise<boolean> {
     const previous = (projects ?? []).find((project) => project.id === next.id) ?? null;
     try {
       await getProjectRepository().save(
@@ -57,12 +57,14 @@ export function SimulationsView() {
           : [next, ...current];
       });
       setSaveError(null);
+      return true;
     } catch (caught) {
       setSaveError(
         caught instanceof ProjectStorageError
           ? caught.message
           : "FORGE could not save the experiment or design change in this browser.",
       );
+      return false;
     }
   }
 
@@ -92,7 +94,7 @@ export function SimulationsView() {
       {projects === null ? (
         <SimulationsSkeleton />
       ) : (
-        <SimulationLab projects={projects} onSaveProject={(next) => void handleSaveProject(next)} />
+        <SimulationLab projects={projects} onSaveProject={handleSaveProject} />
       )}
     </div>
   );

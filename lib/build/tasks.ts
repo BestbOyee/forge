@@ -9,6 +9,7 @@
 import type { EngineeringProject } from "@/types/project";
 import type { BuildTask, TaskHistoryEntry, TaskHistoryEventType } from "@/types/blueprint";
 import { computeTaskStatuses, getTaskBlockers, tasksToDependencies } from "@/lib/blueprint/dependencies";
+import { refreshProjectStatus } from "@/lib/projects/workflow";
 import { createId } from "@/lib/utils/id";
 import { cleanText } from "./shared";
 
@@ -45,7 +46,7 @@ function writeUpdatedTasks(
     note: historyInput.note.slice(0, 500),
     revision: blueprint.revision,
   };
-  return {
+  const nextProject: EngineeringProject = {
     ...project,
     buildBlueprint: {
       ...blueprint,
@@ -55,6 +56,7 @@ function writeUpdatedTasks(
     taskHistory: [...(project.taskHistory ?? []), entry].slice(-300),
     updatedAt: timestamp,
   };
+  return { ...nextProject, status: refreshProjectStatus(nextProject) };
 }
 
 /** Record partial progress (1-99%) on a ready, in-progress, or needs-revision task. */

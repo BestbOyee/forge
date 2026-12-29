@@ -28,11 +28,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/form";
+import { commitProjectChange, type ProjectChangeHandler } from "@/lib/utils/project-change";
 import { ProposalList } from "./proposals-panel";
 
 export interface ResourcesSectionProps {
   project: EngineeringProject;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }
 
@@ -50,7 +51,7 @@ function ComponentRow({
 }: {
   project: EngineeringProject;
   item: ComponentInventoryItem;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }) {
   const [acquired, setAcquired] = useState(String(item.quantityAcquired));
@@ -58,7 +59,7 @@ function ComponentRow({
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<ResourceSubstitutionReport | null>(null);
 
-  function handleSave() {
+  async function handleSave() {
     setError(null);
     try {
       const workspace = ensureBuildWorkspace(project);
@@ -68,7 +69,11 @@ function ComponentRow({
         { quantityAcquired: Number(acquired), quantityInstalled: Number(installed) },
         nowIso(),
       );
-      onProjectChange(persistInventory(project, inventory));
+      const saved = await commitProjectChange(onProjectChange, persistInventory(project, inventory));
+      if (!saved) {
+        setError("FORGE could not save the inventory update in your browser. Your previous saved version is unchanged.");
+        return;
+      }
       onNotice?.(`Updated inventory for ${item.name}.`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "FORGE could not update this component.");
@@ -84,7 +89,7 @@ function ComponentRow({
     }
   }
 
-  function proposeOption(index: number) {
+  async function proposeOption(index: number) {
     if (!report) return;
     const option = report.options[index];
     if (!option) return;
@@ -102,7 +107,11 @@ function ComponentRow({
         },
         nowIso(),
       );
-      onProjectChange(result.project);
+      const saved = await commitProjectChange(onProjectChange, result.project);
+      if (!saved) {
+        setError("FORGE could not save the substitution proposal in your browser. Nothing was changed.");
+        return;
+      }
       onNotice?.(`Substitution proposal created for ${option.title}. Preview and approve it in the proposals list below. Nothing changed yet.`);
       setReport(null);
     } catch (caught) {
@@ -136,7 +145,7 @@ function ComponentRow({
         <Field label="Installed" htmlFor={`comp-inst-${item.componentId}`}>
           <Input id={`comp-inst-${item.componentId}`} type="number" min={0} max={item.quantityRequired} value={installed} onChange={(event) => setInstalled(event.target.value)} className="w-20" />
         </Field>
-        <Button size="sm" variant="secondary" onClick={handleSave}>
+        <Button size="sm" variant="secondary" onClick={() => void handleSave()}>
           Save quantities
         </Button>
         <Button size="sm" variant="outline" onClick={handleAlternatives}>
@@ -171,7 +180,7 @@ function ComponentRow({
                       <li key={tradeoff}>{tradeoff}</li>
                     ))}
                   </ul>
-                  <Button size="sm" className="mt-2" onClick={() => proposeOption(index)}>
+                  <Button size="sm" className="mt-2" onClick={() => void proposeOption(index)}>
                     Create proposal for approval
                   </Button>
                 </li>
@@ -196,7 +205,7 @@ function MaterialRow({
 }: {
   project: EngineeringProject;
   item: MaterialInventoryItem;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }) {
   const [required, setRequired] = useState(String(item.quantityRequired));
@@ -207,7 +216,7 @@ function MaterialRow({
   const [error, setError] = useState<string | null>(null);
   const affected = affectedByResource(project, { kind: "material", name: item.name });
 
-  function handleSave() {
+  async function handleSave() {
     setError(null);
     try {
       const workspace = ensureBuildWorkspace(project);
@@ -217,14 +226,18 @@ function MaterialRow({
         { quantityRequired: Number(required), quantityAvailable: Number(available), unit, alternativeAcceptable },
         nowIso(),
       );
-      onProjectChange(persistInventory(project, inventory));
+      const saved = await commitProjectChange(onProjectChange, persistInventory(project, inventory));
+      if (!saved) {
+        setError("FORGE could not save the material update in your browser. Your previous saved version is unchanged.");
+        return;
+      }
       onNotice?.(`Updated material ${item.name}.`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "FORGE could not update this material.");
     }
   }
 
-  function handleProposeSubstitute() {
+  async function handleProposeSubstitute() {
     setError(null);
     try {
       const option = buildMaterialSubstitutionOption(project, item.id, substitute);
@@ -240,7 +253,11 @@ function MaterialRow({
         },
         nowIso(),
       );
-      onProjectChange(result.project);
+      const saved = await commitProjectChange(onProjectChange, result.project);
+      if (!saved) {
+        setError("FORGE could not save the material substitution proposal in your browser. Nothing was changed.");
+        return;
+      }
       onNotice?.(`Material substitution proposal created for ${option.title}. Preview and approve it below.`);
       setSubstitute("");
     } catch (caught) {
@@ -273,19 +290,23 @@ function MaterialRow({
           <input type="checkbox" checked={alternativeAcceptable} onChange={(event) => setAlternativeAcceptable(event.target.checked)} className="accent-accent" />
           Alternative acceptable
         </label>
-        <Button size="sm" variant="secondary" onClick={handleSave}>
+        <Button size="sm" variant="secondary" onClick={() => void handleSave()}>
           Save
         </Button>
         <Button
           size="sm"
           variant="ghost"
-          onClick={() => {
-            setAvailable("0");
+          onClick={async () => {
             setError(null);
             try {
               const workspace = ensureBuildWorkspace(project);
               const inventory = updateMaterialInventory(workspace.inventory, item.id, { quantityAvailable: 0 }, nowIso());
-              onProjectChange(persistInventory(project, inventory));
+              const saved = await commitProjectChange(onProjectChange, persistInventory(project, inventory));
+              if (!saved) {
+                setError("FORGE could not mark the material unavailable in your browser. Your previous saved version is unchanged.");
+                return;
+              }
+              setAvailable("0");
               onNotice?.(`${item.name} marked unavailable. Review affected tasks and approve a substitute before using one.`);
             } catch (caught) {
               setError(caught instanceof Error ? caught.message : "FORGE could not mark this material unavailable.");
@@ -299,7 +320,7 @@ function MaterialRow({
         <Field label="Suggested substitute material" htmlFor={`mat-sub-${item.id}`} optional className="min-w-[220px] flex-1">
           <Input id={`mat-sub-${item.id}`} value={substitute} onChange={(event) => setSubstitute(event.target.value)} placeholder="Enter an alternative material" />
         </Field>
-        <Button size="sm" variant="outline" onClick={handleProposeSubstitute}>
+        <Button size="sm" variant="outline" onClick={() => void handleProposeSubstitute()}>
           Propose substitute
         </Button>
       </div>
@@ -316,7 +337,7 @@ function ToolRow({
 }: {
   project: EngineeringProject;
   item: ToolInventoryItem;
-  onProjectChange: (next: EngineeringProject) => void;
+  onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
 }) {
   const [available, setAvailable] = useState(item.available);
@@ -325,19 +346,23 @@ function ToolRow({
   const [error, setError] = useState<string | null>(null);
   const affected = affectedByResource(project, { kind: "tool", name: item.name });
 
-  function handleSave() {
+  async function handleSave() {
     setError(null);
     try {
       const workspace = ensureBuildWorkspace(project);
       const inventory = updateToolInventory(workspace.inventory, item.id, { available, alternativeToolSuitable }, nowIso());
-      onProjectChange(persistInventory(project, inventory));
+      const saved = await commitProjectChange(onProjectChange, persistInventory(project, inventory));
+      if (!saved) {
+        setError("FORGE could not save the tool update in your browser. Your previous saved version is unchanged.");
+        return;
+      }
       onNotice?.(`Updated tool ${item.name}.`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "FORGE could not update this tool.");
     }
   }
 
-  function handleProposeSubstitute() {
+  async function handleProposeSubstitute() {
     setError(null);
     try {
       const option = buildToolSubstitutionOption(project, item.id, substitute);
@@ -353,7 +378,11 @@ function ToolRow({
         },
         nowIso(),
       );
-      onProjectChange(result.project);
+      const saved = await commitProjectChange(onProjectChange, result.project);
+      if (!saved) {
+        setError("FORGE could not save the tool substitution proposal in your browser. Nothing was changed.");
+        return;
+      }
       onNotice?.(`Tool substitution proposal created for ${option.title}. Preview and approve it below.`);
       setSubstitute("");
     } catch (caught) {
@@ -381,7 +410,7 @@ function ToolRow({
           <input type="checkbox" checked={alternativeToolSuitable} onChange={(event) => setAlternativeToolSuitable(event.target.checked)} className="accent-accent" />
           Alternative tool suitable
         </label>
-        <Button size="sm" variant="secondary" onClick={handleSave}>
+        <Button size="sm" variant="secondary" onClick={() => void handleSave()}>
           Save
         </Button>
       </div>
@@ -389,7 +418,7 @@ function ToolRow({
         <Field label="Suggested substitute tool" htmlFor={`tool-sub-${item.id}`} optional className="min-w-[220px] flex-1">
           <Input id={`tool-sub-${item.id}`} value={substitute} onChange={(event) => setSubstitute(event.target.value)} placeholder="Enter an alternative tool" />
         </Field>
-        <Button size="sm" variant="outline" onClick={handleProposeSubstitute}>
+        <Button size="sm" variant="outline" onClick={() => void handleProposeSubstitute()}>
           Propose substitute
         </Button>
       </div>
@@ -500,9 +529,9 @@ export function ResourcesSection({ project, onProjectChange, onNotice }: Resourc
           <ProposalList
             project={project}
             proposals={proposals}
-            onProjectChange={(next) => {
+            onProjectChange={async (next) => {
               setNotice(null);
-              onProjectChange(next);
+              return onProjectChange(next);
             }}
             onNotice={handleNotice}
             emptyText="No resource or design proposals yet. Use Find alternatives or Propose substitute to create one."
