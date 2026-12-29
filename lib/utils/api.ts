@@ -5,6 +5,7 @@ import { AiError, logAiError } from "@/lib/ai/errors";
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
 const MAX_JSON_BODY_BYTES = 200_000;
+export const MAX_PROJECT_BODY_BYTES = 2_500_000;
 
 export function jsonOk<T extends Record<string, unknown>>(body: T, status = 200): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
@@ -24,9 +25,11 @@ export function jsonError(
 
 export async function readJsonBody(
   request: Request,
+  options: { maxBytes?: number } = {},
 ): Promise<{ ok: true; body: unknown } | { ok: false; response: NextResponse }> {
+  const maxBytes = options.maxBytes ?? MAX_JSON_BODY_BYTES;
   const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > MAX_JSON_BODY_BYTES) {
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
     return {
       ok: false,
       response: jsonError(413, "VALIDATION_ERROR", "The request body is too large."),

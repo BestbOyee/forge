@@ -53,6 +53,14 @@ results; approval-gated design-improvement proposals that reuse Adaptive Enginee
 organized project report that separates predictions, measurements, verified results, estimates,
 and unresolved issues; and a printable report view (Print / Save as PDF).
 
+Phase 13 adds **accounts and cloud persistence**: an explicit Guest mode that keeps using the
+existing browser `localStorage` repository, plus optional Registered accounts using Supabase Auth
+(email and password) and Supabase PostgreSQL for registered projects. The existing
+`ProjectRepository` interface is preserved with a Supabase-backed adapter behind server-validated
+API routes. Registered users get persistent cookie sessions, password reset, optional email
+verification, row-level security, and an optional verified import of guest projects. Guest mode
+stays available when Supabase is not configured or unreachable.
+
 Supported disciplines (extensible): Robotics & Electronics, Aerospace, Mechanical, Environmental.
 
 ## Stack
@@ -63,7 +71,7 @@ Supported disciplines (extensible): Robotics & Electronics, Aerospace, Mechanica
 - Google Gen AI SDK (`@google/genai`, server-only) for Gemini
 - Zod for runtime validation of input and AI output
 - Vitest and React Testing Library
-- Planned persistence: Supabase (PostgreSQL). Current phases use browser `localStorage` for projects, results, and history; the component catalog is static local data.
+- Persistence: Supabase Auth + PostgreSQL for registered accounts (via `@supabase/ssr` and `@supabase/supabase-js`), and browser `localStorage` for Guest mode. The component catalog is static local data.
 
 ## Run locally
 
@@ -73,24 +81,28 @@ Requirements: Node.js 20+ (tested on Node 24) and npm.
 npm install
 cp .env.example .env.local
 # Edit .env.local and set GEMINI_API_KEY=<your key>
+# Optional: also set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY for accounts
 npm run dev
 ```
 
-Open http://localhost:3000. Then choose **Start a new project**, or pick a starter idea from
-**Explore**.
+Open http://localhost:3000. Then choose **Start a new project**, **Continue as guest**, or sign in
+from the **Account** entry point. Guests keep projects in this browser only.
 
 If `GEMINI_API_KEY` is missing, the app still runs and shows a clear error when an AI action is
-started. Nothing crashes.
+started. Nothing crashes. If Supabase variables are missing or the account service is unreachable,
+Guest mode still works and shows why account actions are unavailable.
 
 ## Environment variables
 
-| Variable         | Required | Description |
-| ---------------- | -------- | ----------- |
-| `GEMINI_API_KEY` | Yes      | Server-side Gemini API key. Never use `NEXT_PUBLIC_` with it. |
-| `GEMINI_MODEL`   | No       | Gemini model ID. Defaults to `gemini-3.5-flash-lite` (verified live). An explicit value is never silently replaced. |
+| Variable                        | Required | Description |
+| ------------------------------- | -------- | ----------- |
+| `GEMINI_API_KEY`                | Yes      | Server-side Gemini API key. Never use `NEXT_PUBLIC_` with it. |
+| `GEMINI_MODEL`                  | No       | Gemini model ID. Defaults to `gemini-3.5-flash-lite` (verified live). An explicit value is never silently replaced. |
+| `NEXT_PUBLIC_SUPABASE_URL`      | No       | Supabase project URL for accounts and cloud projects. Leave empty for guest-only mode. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No       | Supabase anon (publishable) key. Public by design; RLS protects rows. Never use a service-role key here. |
 
-`.env.local` is ignored by git. Only the server-side AI modules read these values; no key is ever
-sent to the browser or written to logs.
+`.env.local` is ignored by git. Only the server-side AI modules read the Gemini key; it is never
+sent to the browser or written to logs. FORGE does not use or require a Supabase service-role key.
 
 ### AI health check
 
@@ -580,8 +592,101 @@ subsystem; it connects the existing Phase 1–6 features through one determinist
 - `tests/project-workflow-ui.test.tsx` covers the unified header, five-section navigation,
   Advanced tools, overview priorities, next-action execution, roadmap stage selection, embedded
   Simulation Lab, progressive disclosure, activity navigation, settings validation/save/reload.
-- All workflow state is derived from the existing `EngineeringProject` record in browser
-  `localStorage`. No duplicate status store is introduced.
+- All workflow state is derived from the existing `EngineeringProject` record. Guest projects use
+  browser `localStorage`; registered projects use the same record shape in Supabase PostgreSQL.
+  No duplicate status store is introduced.
+
+## Accounts and cloud persistence (Phase 13)
+
+FORGE supports two account modes without changing the engineering workflow.
+
+### Guest mode
+
+- Enter FORGE without registering (landing page, header Guest menu, or Account page).
+- Guest projects use the existing `LocalStorageProjectRepository` (`forge.projects.v1`), so all
+  project data, roadmaps, completed tasks, measurements, experiments, and history persist between
+  sessions on the same browser. They do not sync to other devices or browsers.
+- The header shows a visible **Guest** indicator and the Account menu offers **Continue as guest**,
+  **Sign in**, and **Create account**. Dashboard and Projects pages show a guest-mode notice.
+- Creating an account can import guest projects after the student confirms; local data is removed
+  only after the server verifies each imported project.
+
+### Registered accounts
+
+- Supabase Auth with email and password: account creation, sign-in, sign-out, password reset, and
+  email verification when confirmation is enabled in Supabase.
+- Persistent cookie sessions use `@supabase/ssr`. `proxy.ts` refreshes page sessions, server API
+  routes validate with `auth.getUser()`, and `/auth/callback` (also `/auth/confirm`) completes
+  email verification and recovery links.
+- No social login, team accounts, or profile pages. The header shows the signed-in email, a
+  sign-out action, and an expired-session notice with a sign-in-again link.
+
+### Cloud project persistence
+
+- `SupabaseProjectRepository` implements the existing `ProjectRepository` interface and calls
+  FORGE's own API routes: `GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/[projectId]`,
+  and `POST /api/projects/import`.
+- Each route validates the session on the server and uses the authenticated user id as the owner.
+  Client-supplied user or owner ids are ignored and removed. Every row stores the full
+  `EngineeringProject` in a `data` JSONB column, so engineering plans, roadmap progress, build
+  tasks, measurements, tests, experiments, issues, proposals, and history persist together.
+- Row Level Security policies allow authenticated users to select, insert, update, and delete
+  only rows where `auth.uid() = user_id`. The browser uses only the public project URL and anon
+  key; no service-role key is used anywhere.
+- Expected-timestamp conflict checks, expired sessions, validation errors, network failures, and
+  unavailable storage return clear messages without overwriting saved data.
+
+### Guest-to-account import
+
+- After sign-in or account creation, FORGE checks for guest projects in this browser and asks
+  whether to import them. Students can also import later from the Account page.
+- The import endpoint skips identical duplicates, keeps local copies that conflict with a
+  different cloud project using the same id, and reads inserted rows back before reporting them as
+  verified. The browser clears only verified local copies.
+- If the request or verification fails, guest data stays in this browser and the student can retry.
+  Users who already have cloud projects keep them; nothing is overwritten.
+
+### Supabase setup (manual)
+
+1. Create a Supabase project at https://supabase.com/dashboard.
+2. In **Authentication -> Providers**, keep **Email** enabled. Enable **Confirm email** if you want
+   verification links; otherwise sign-up signs the student in immediately.
+3. In **Authentication -> URL Configuration**, set the Site URL (for example
+   `http://localhost:3000`) and add redirect URLs for every environment:
+   - `http://localhost:3000/auth/callback` (production: `https://your-domain/auth/callback`)
+   - `http://localhost:3000/auth/confirm` (optional custom email template endpoint)
+   Include your production URL too. The callback accepts a safe `next` path.
+4. Apply the database migration. Either run `supabase db push` with the Supabase CLI, or paste
+   `supabase/migrations/20261229000000_account_projects.sql` into the Supabase SQL Editor and run
+   it. The migration is idempotent, upgrades the earlier planned table, stores the full project in
+   `data`, and installs the RLS policies and grants.
+5. Add these values to `.env.local` (and your hosting environment):
+   - `NEXT_PUBLIC_SUPABASE_URL` — Project Settings -> API -> Project URL
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Project Settings -> API -> anon / publishable key
+   Do not add a service-role key to browser code or any `NEXT_PUBLIC_` variable.
+6. Optional for cross-device email links: in **Authentication -> Email Templates**, point
+   verification links at `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/projects`
+   and recovery links at
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/account?mode=new-password`.
+   The default PKCE callback flow works when the link opens in the same browser.
+7. Restart the dev server or redeploy. Without Supabase variables, FORGE stays in guest mode and
+   the Account page explains that accounts are not configured.
+
+### Phase 13 tests
+
+- `tests/accounts.test.ts` covers input validation, error mapping, cookie scope selection, guest
+  persistence, cloud repository behavior, and import success/failure recovery.
+- `tests/account-actions.test.ts` covers sign-in, sign-up, duplicate email, verification resend,
+  password reset, password update, and sign-out with mocked Supabase Auth responses.
+- `tests/accounts-api.test.ts` covers server session validation, full project round-trip,
+  optimistic concurrency, user isolation, validation, import deduplication/verification/failure,
+  and auth callback redirects using an in-memory RLS test double.
+- `tests/accounts-ui.test.tsx` and `tests/auth-provider.test.tsx` cover the Guest/account menu,
+  forms, errors, migration prompt, retry, decline, and session restoration.
+- `e2e/phase13.spec.ts` covers guest entry, guest persistence across reloads, account entry points,
+  phone-width layout, and guest operation while Supabase requests are blocked.
+- Live Supabase registration, email delivery, and cross-device sessions require the manual
+  Supabase setup above; automated tests mock Supabase Auth and PostgreSQL.
 
 ## Scripts
 
@@ -601,7 +706,7 @@ subsystem; it connects the existing Phase 1–6 features through one determinist
 app/
   page.tsx                     Landing page
   dashboard/page.tsx           Welcome, recent projects, progress, suggested ideas
-  projects/page.tsx            All projects saved in this browser
+  projects/page.tsx            Guest projects in this browser or registered cloud projects
   projects/new/page.tsx        Idea Studio (5-step guided project creation)
   projects/[projectId]/page.tsx Tabbed project workspace
   simulations/page.tsx         Interactive Engineering Simulation Lab
@@ -610,6 +715,13 @@ app/
   components/[componentId]/page.tsx  Component detail page
   components/compare/page.tsx  Side-by-side comparison and project fit
   assistant/page.tsx           Full-page contextual assistant
+  account/page.tsx             Guest, sign-in, account creation, reset, and new-password forms
+  auth/callback/route.ts       Supabase Auth PKCE and email-link callback
+  auth/confirm/route.ts        Optional token_hash email-link endpoint
+  api/projects/
+    route.ts                   GET list for the signed-in user
+    [projectId]/route.ts       GET, PUT, DELETE owned project
+    import/route.ts            POST verified guest-project import
   api/ai/
     clarify-idea/route.ts          POST -> ClarifyingQuestionsResult (max 4 questions)
     interpret-idea/route.ts        POST -> validated IdeaInterpretation
@@ -622,6 +734,7 @@ app/
     simulation-analysis/route.ts   POST -> validated AI simulation interpretation (explains actual results only)
   api/engineering/feasibility/route.ts POST -> deterministic FeasibilityReport (no AI)
 components/
+  auth/          Account menu, Account page forms, guest notice, migration prompt, auth provider
   layout/ dashboard/ projects/ forms/ engineering/ assistant/ catalog/ blueprint/ simulation/ ui/
 lib/
   ai/            Server-only Gemini client, model config, prompts, schemas, operations
@@ -634,11 +747,16 @@ lib/
                  project context, experiments, design changes, AI payloads, visualization
   catalog/       Typed catalog records, categories, search, formatting, project linking
   projects/      Project workflow, status, next-step logic, starter ideas
-  storage/       ProjectRepository interface + localStorage adapter (Supabase-ready boundary)
-  validation/    Zod schemas for user input and assistant context
+  storage/       ProjectRepository interface, localStorage adapter, Supabase API adapter,
+                 scoped repository (guest vs registered)
+  auth/          Auth validation/error mapping, browser/SSR clients, session scope,
+                 account actions, guest import, callback helper
+  migration/     Guest-project import helper and per-user migration decisions
+  validation/    Zod schemas for user input, project records, and assistant context
   utils/         Formatting, IDs, client fetch helper, API route helpers
 types/           Engineering, AI, and project domain types
-supabase/        Planned PostgreSQL schema (not used in Phase 1)
+proxy.ts         Supabase SSR session refresh (guest requests skip Supabase)
+supabase/        PostgreSQL migration, RLS policies, and schema reference
 tests/           Vitest unit, route, workflow, and React Testing Library tests
 ```
 
@@ -664,9 +782,13 @@ Separation of concerns:
 - **Workflow** (`lib/projects`): creates projects from interpretations (including Phase 2 fields),
   attaches blueprints and analysis, computes feasibility, stores/selects/restores alternatives,
   updates stage status, and derives "what to do next".
-- **Persistence** (`lib/storage`): an async `ProjectRepository` interface. Phase 1 ships
-  `LocalStorageProjectRepository` (key `forge.projects.v1`). A Supabase adapter can implement the
-  same interface later without rewriting the workflow or pages.
+- **Persistence** (`lib/storage`): an async `ProjectRepository` interface. Guest mode uses
+  `LocalStorageProjectRepository` (key `forge.projects.v1`). Registered accounts use
+  `SupabaseProjectRepository`, which calls server-validated project API routes; `ScopedProjectRepository`
+  selects the adapter from the validated session scope. Pages and workflow code are unchanged.
+- **Accounts** (`lib/auth`, `lib/supabase`, `components/auth`): Supabase Auth email/password with
+  SSR cookie sessions, server-side session validation, clear error mapping, and a verified
+  guest-to-account import. The browser never chooses an owner id and never receives a service-role key.
 
 ## AI and safety behavior
 
@@ -796,21 +918,28 @@ schema, but stalled on schema-constrained structured output, which is why it is 
 
 ## Data and privacy notes
 
-- All project data, compatibility results, component history, build plans, blueprint versions,
-  project changes, task history, troubleshooting records, simulation experiments, and Phase 6
-  Build Workspace records (inventory, build logs and images, measurements, tests, issues,
-  proposals, comparisons, revisions, history) stay in this browser only (`localStorage`, key
-  `forge.projects.v1`). This is **not** a multi-user database and does not
-  sync across devices or browsers. The catalog is static local data in the application.
+- **Guest mode:** all project data (compatibility results, component history, build plans,
+  blueprint versions, project changes, task history, troubleshooting records, simulation
+  experiments, and Build Workspace records) stays in this browser only (`localStorage`, key
+  `forge.projects.v1`). It does not sync across devices or browsers, and clearing browser data
+  removes it. Import into an account is optional and only happens after confirmation and verified
+  transfer.
+- **Registered accounts:** projects are stored in Supabase PostgreSQL, scoped to the signed-in
+  user id with Row Level Security. Supabase Auth email/password sessions use persistent cookies;
+  passwords and account emails are handled by Supabase. The browser uses only the public project
+  URL and anon key. No service-role key is used by the app.
 - The browser sends project data to FORGE's own API routes; those routes send the needed context
-  to Gemini from the server. The API key stays on the server.
-- `supabase/schema.sql` is a planned schema only. It is not executed or connected in Phase 1.
+  to Gemini from the server. The Gemini API key stays on the server.
+- `supabase/migrations/20261229000000_account_projects.sql` creates or upgrades the `projects`
+  table and RLS policies. `supabase/schema.sql` is a reference copy of the final schema.
 
 ## Known limitations
 
-- Local-only persistence; clearing browser data removes projects. Build log images are stored
-  as data URLs inside browser storage, so large attachments can hit the browser storage quota;
-  validation caps images at 4 per entry and 1.5 MB each.
+- Guest persistence is local to one browser; clearing browser data removes guest projects. Guest
+  projects never sync automatically. Registered accounts need network access to Supabase and do
+  not provide offline editing. Build log images are stored as data URLs inside browser storage
+  for guests (and in project JSON for accounts), so large attachments can hit the guest browser
+  storage quota; validation caps images at 4 per entry and 1.5 MB each.
 - Phase 6 stages are derived from the build blueprint; if a project has no build blueprint yet,
   the Build Workspace prompts the student to generate one in Build Plan. Build log entries can be
   deleted, and deleting measurements removes their links from logs, tests, and issues; earlier
@@ -818,7 +947,8 @@ schema, but stalled on schema-constrained structured output, which is why it is 
 - AI build guidance is explanatory only; all measurements, conversions, differences, task
   dependencies, progress, and test status are deterministic. Possible causes from AI are never
   confirmed, and AI guidance is not certification.
-- No authentication or collaboration.
+- No social login, team accounts, profile pages, or collaboration. Account roles are simple:
+  guest or registered project owner.
 - Compatibility checks only cover catalog-linked components and the documented deterministic
   rules. Unlinked components, missing specs, mechanical/electrical details not in the catalog,
   and conditions outside those rules remain `unknown`. This is not a safety certification.

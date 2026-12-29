@@ -26,6 +26,7 @@ import type {
   WorkflowStage,
   WorkflowStageId,
   WorkflowStageStatus,
+  WorkflowStageStep,
   WorkflowStageVisual,
   WorkflowToolId,
 } from "@/types/workflow";
@@ -108,6 +109,7 @@ interface StageDraft {
   materials: string[];
   completionCriteria: string[];
   met: boolean[];
+  steps: WorkflowStageStep[];
   primaryTool: WorkflowToolId;
   relatedTools: WorkflowToolId[];
   blockerTitles: string[];
@@ -253,6 +255,10 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
   const workspaceProposals = workspace.proposals;
   const experiments = project.experiments ?? [];
   const currentExperiments = experiments.filter((experiment) => !experiment.invalidatedByChangeId);
+  const outdatedExperiments = experiments.filter((experiment) => experiment.invalidatedByChangeId);
+  const latestExperiment = [...currentExperiments].sort(
+    (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
+  )[0];
 
   const subsystemsAll = (blueprint?.subsystems ?? []).map((item) => item.name);
   const componentsAll = blueprint?.components ?? [];
@@ -301,6 +307,9 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
   const missingResourceCount = missingResourceNames.length;
 
   const latestTests = latestTestsByIdentity(workspaceTests);
+  const latestMeasurement = [...workspaceMeasurements].sort(
+    (a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp),
+  )[0];
   const latestTestsWithResults = latestTests.filter((test) => test.result != null);
   const latestFailedTests = latestTestsWithResults.filter((test) => test.result?.status !== "passed");
   const latestPendingTests = latestTests.filter((test) => test.result == null);
@@ -395,6 +404,33 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     materials: [],
     completionCriteria: defineCriteria,
     met: defineMet,
+    steps: [
+      {
+        id: "define-objective",
+        label: "Write the project objective and desired outcome",
+        done: defineMet[0],
+        detail: defineMet[0]
+          ? "Objective and desired outcome recorded."
+          : "State what the project should do and what success looks like.",
+      },
+      {
+        id: "define-requirements",
+        label: "Define the engineering requirements",
+        done: defineMet[1],
+        detail: analysis
+          ? `${analysis.requirements.performanceRequirements.length} performance requirements recorded for ${project.title}.`
+          : "Analyze the idea to record disciplines and technical challenges.",
+      },
+      {
+        id: "define-architecture",
+        label: "Record the system architecture",
+        done: defineMet[2],
+        detail:
+          subsystemsAll.length > 0
+            ? `${subsystemsAll.length} subsystems: ${subsystemsAll.slice(0, 3).join(", ")}${subsystemsAll.length > 3 ? ", +" + (subsystemsAll.length - 3) + " more" : ""}.`
+            : "Add subsystems to turn the requirements into building blocks.",
+      },
+    ],
     primaryTool: "requirements",
     relatedTools: ["requirements", "architecture"],
     blockerTitles: [],
@@ -512,6 +548,38 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     materials: [],
     completionCriteria: designCriteria,
     met: designMet,
+    steps: [
+      {
+        id: "design-parts",
+        label: "Confirm the architecture and selected components",
+        done: designMet[0],
+        detail:
+          componentsAll.length > 0
+            ? `${componentsAll.length} components across ${subsystemsAll.length} subsystems.`
+            : "Choose components for each subsystem.",
+      },
+      {
+        id: "design-compatibility",
+        label: "Run compatibility checks",
+        done: designMet[1],
+        detail: compatibilityHasRun
+          ? `${checksTotal} deterministic checks saved.`
+          : `Check the ${componentsAll.length} selected ${plural(componentsAll.length, "component")} before building.`,
+      },
+      {
+        id: "design-resolve-conflicts",
+        label: "Resolve incompatible component checks",
+        done: designMet[2],
+        detail:
+          incompatibleCount > 0
+            ? `${incompatibleCount} incompatible: ${incompatibleResults.slice(0, 2).map((result) => result.title).join("; ")}`
+            : conditionalCount > 0
+              ? `No incompatible checks; ${conditionalCount} conditional ${plural(conditionalCount, "check")} to review.`
+              : compatibilityHasRun
+                ? "No incompatible checks remain."
+                : "Run checks to confirm the selected parts work together.",
+      },
+    ],
     primaryTool:
       incompatibleCount > 0 || !compatibilityHasRun || checksTotal === 0
         ? "compatibility"
@@ -612,6 +680,33 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     materials: unique(blueprint?.requiredMaterials ?? []).slice(0, 10),
     completionCriteria: validateCriteria,
     met: validateMet,
+    steps: [
+      {
+        id: "validate-feasibility",
+        label: "Run the feasibility check",
+        done: validateMet[0],
+        detail: hasFeasibility
+          ? `Feasibility report saved: ${feasibilityStatus?.replace(/-/g, " ")}.`
+          : "Check the design against budget, tools, materials, time, and skills.",
+      },
+      {
+        id: "validate-constraints",
+        label: "Confirm budget, tools, materials, and time fit",
+        done: validateMet[1],
+        detail: hasFeasibility
+          ? effectiveFeasibility?.overallAssessment.summary ?? "Review the feasibility findings."
+          : "Run the check first so FORGE can assess your constraints.",
+      },
+      {
+        id: "validate-compatibility",
+        label: "Confirm compatibility has no conflicts",
+        done: validateMet[2],
+        detail:
+          checksTotal > 0 && incompatibleCount === 0
+            ? "No incompatible component checks."
+            : "Resolve compatibility before validation can finish.",
+      },
+    ],
     primaryTool: "feasibility",
     relatedTools: ["feasibility", "alternatives", "compatibility"],
     blockerTitles: validateBlockers,
@@ -654,6 +749,18 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     materials: [],
     completionCriteria: simulateCriteria,
     met: simulateMet,
+    steps: [
+      {
+        id: "simulate-run",
+        label: `Run and save a simulation for ${project.title}`,
+        done: simulateMet[0],
+        detail: latestExperiment
+          ? `${latestExperiment.simulationName}: ${latestExperiment.name}`
+          : outdatedExperiments.length > 0
+            ? "Earlier experiments are outdated after a design change."
+            : "Choose a model, check the inputs, and save the experiment.",
+      },
+    ],
     primaryTool: "simulation",
     relatedTools: ["simulation"],
     blockerTitles: [],
@@ -727,6 +834,62 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     buildPlanExists && missingResourceCount === 0,
     buildPlanExists && blockedTasks.length === 0 && revisionTasks.length === 0,
   ];
+  const buildSteps: WorkflowStageStep[] = buildPlanExists
+    ? [
+        {
+          id: "build-resources",
+          label: "Gather the required components, tools, and materials",
+          done: missingResourceCount === 0,
+          detail:
+            missingResourceCount > 0
+              ? `Missing: ${missingResourceNames.slice(0, 4).join(", ")}${missingResourceCount > 4 ? `, +${missingResourceCount - 4} more` : ""}`
+              : "All listed resources are available.",
+        },
+        ...tasks.slice(0, 6).map((task) => ({
+          id: `build-task-${task.id}`,
+          label: task.title,
+          done: task.status === "completed" && isTaskCompletionValid(task),
+          detail:
+            task.status === "completed"
+              ? isTaskCompletionValid(task)
+                ? "Completed."
+                : "Completed work needs verification after a change."
+              : task.status === "blocked"
+                ? task.blockedReason || "Blocked by a prerequisite."
+                : task.status === "needs-revision"
+                  ? task.revisionReason || "Needs revision after new evidence."
+                  : task.status === "in-progress"
+                    ? task.progressNote || "In progress."
+                    : `${task.estimatedDuration}${task.subsystemName ? ` · ${task.subsystemName}` : ""}.`,
+        })),
+        ...(tasks.length > 6
+          ? [
+              {
+                id: "build-more-tasks",
+                label: `Complete the remaining ${tasks.length - 6} build ${plural(tasks.length - 6, "task")}`,
+                done: tasks.slice(6).every((task) => task.status === "completed" && isTaskCompletionValid(task)),
+                detail: "Use the task list in Build Workspace below.",
+              },
+            ]
+          : []),
+        {
+          id: "build-final-check",
+          label: "Check the required connections before power-on",
+          done: tasks.length > 0 && validCompletedTasks === tasks.length && missingResourceCount === 0,
+          detail:
+            blueprint?.safetyNotes[0] ??
+            buildBlueprint?.finalIntegration.verificationRequirements[0] ??
+            "Confirm each connection against your component documentation.",
+        },
+      ]
+    : [
+        {
+          id: "build-generate-plan",
+          label: "Generate the build plan from the current design",
+          done: false,
+          detail: `${componentsAll.length} components and ${subsystemsAll.length} subsystems are ready to turn into ordered tasks.`,
+        },
+      ];
   const buildDraft: StageDraft = {
     id: "build",
     objective: "Assemble the project safely, following project-specific instructions and recording what you do.",
@@ -743,8 +906,9 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     materials: unique(blueprint?.requiredMaterials ?? []).slice(0, 10),
     completionCriteria: buildCriteria,
     met: buildMet,
-    primaryTool: "build-workspace",
-    relatedTools: ["build-workspace", "build-plan", "learning"],
+    steps: buildSteps,
+    primaryTool: buildPlanExists ? "build-workspace" : "build-plan",
+    relatedTools: ["build-workspace", "build-plan", "architecture", "learning"],
     blockerTitles: buildBlockers,
   };
 
@@ -892,6 +1056,49 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     materials: [],
     completionCriteria: testCriteria,
     met: testMet,
+    steps: [
+      {
+        id: "test-measurement",
+        label: "Record a physical measurement",
+        done: testMet[0],
+        detail: latestMeasurement
+          ? `${latestMeasurement.name}: ${latestMeasurement.value} ${latestMeasurement.unit}.`
+          : "Use a real instrument and record the conditions.",
+      },
+      {
+        id: "test-result",
+        label: "Run a physical test and record its result",
+        done: testMet[1],
+        detail:
+          latestPendingTests.length > 0
+            ? `Pending: ${latestPendingTests.slice(0, 2).map((test) => test.name).join(", ")}`
+            : latestTestsWithResults.length > 0
+              ? `${latestTestsWithResults.length} ${plural(latestTestsWithResults.length, "result")} recorded.`
+              : "No test results recorded yet.",
+      },
+      {
+        id: "test-comparison",
+        label: "Compare a measurement with a simulation prediction",
+        done: testMet[3],
+        detail:
+          readyComparisons.length > 0
+            ? `${readyComparisons.length} comparisons ready.`
+            : currentExperiments.length > 0
+              ? "Link a measured value to a saved experiment."
+              : "Save a simulation experiment first.",
+      },
+      {
+        id: "test-resolve-failures",
+        label: "Resolve failed or inconclusive tests",
+        done: testMet[2],
+        detail:
+          latestFailedTests.length > 0
+            ? latestFailedTests.slice(0, 2).map((test) => test.name).join("; ")
+            : latestTests.length === 0
+              ? "No physical tests yet."
+              : "Every latest test passes.",
+      },
+    ],
     primaryTool: "build-workspace",
     relatedTools: ["build-workspace", "simulation"],
     blockerTitles: testBlockers,
@@ -1012,6 +1219,37 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     materials: [],
     completionCriteria: improveCriteria,
     met: improveMet,
+    steps: [
+      {
+        id: "improve-problems",
+        label: "Resolve open issues and troubleshooting records",
+        done: improveMet[0],
+        detail:
+          openIssues.length > 0 || openTroubleshooting.length > 0
+            ? [...openIssues.map((issue) => issue.title), ...openTroubleshooting.map((record) => record.problem)]
+                .slice(0, 3)
+                .join("; ")
+            : "No open issues or troubleshooting records.",
+      },
+      {
+        id: "improve-proposals",
+        label: "Decide pending design improvement proposals",
+        done: improveMet[1],
+        detail:
+          proposedProposals.length > 0
+            ? proposedProposals.slice(0, 3).map((proposal) => proposal.title).join("; ")
+            : "No proposals waiting for a decision.",
+      },
+      {
+        id: "improve-retest",
+        label: "Resolve failed or inconclusive tests",
+        done: improveMet[2],
+        detail:
+          latestFailedTests.length > 0
+            ? latestFailedTests.slice(0, 2).map((test) => test.name).join("; ")
+            : "No failed tests remain.",
+      },
+    ],
     primaryTool: proposedProposals.length > 0 ? "proposals" : "build-workspace",
     relatedTools: ["proposals", "troubleshooting", "build-workspace", "report"],
     blockerTitles: improveBlockers,
@@ -1091,6 +1329,7 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
       tools: draft.tools,
       materials: draft.materials,
       completionCriteria: draft.completionCriteria,
+      steps: draft.steps,
       criteria: draft.completionCriteria.map((label, criterionIndex) => ({
         label,
         met: Boolean(draft.met[criterionIndex]),

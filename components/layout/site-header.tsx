@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils/format";
+import { AccountMenu } from "@/components/auth/account-menu";
 
 interface NavItem {
   href: string;
@@ -106,6 +107,8 @@ function HeaderShell({ pathname }: { pathname: string }) {
             })}
           </ul>
         </nav>
+
+        <AccountMenu />
       </div>
     </header>
   );

@@ -69,12 +69,11 @@ test.describe("FORGE Phase 8 browser workflows", () => {
     await seedProjects(page, [linkedProject]);
     await page.goto("/projects/proj-1");
     await page.getByRole("tab", { name: /^Current Stage/ }).click();
-    await expect(page.getByRole("heading", { level: 2, name: "Build" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Build", exact: true })).toBeVisible();
 
     // A blocked task cannot be completed prematurely.
-    await page.getByRole("button", { name: /Advanced engineering details/i }).click();
-    const toolGroup = page.getByRole("group", { name: "Stage tools" });
-    await toolGroup.getByRole("button", { name: /^Build Plan$/ }).click();
+    const toolGroup = page.getByRole("group", { name: "Stage work tools" });
+    await toolGroup.getByRole("button", { name: /^Build plan$/i }).click();
     await page
       .getByRole("button", { name: /Open task Inspect and organize components/ })
       .first()
@@ -82,9 +81,9 @@ test.describe("FORGE Phase 8 browser workflows", () => {
     await expect(page.getByText("Blocked by prerequisites", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Mark task complete" })).toHaveCount(0);
 
-    // Start and complete the ready prerequisite task.
-    await page.getByRole("button", { name: "Start task" }).first().click();
-    await page.getByRole("button", { name: "Start task" }).last().click();
+    // Start and complete the ready prerequisite task in the same stage workspace.
+    await toolGroup.getByRole("button", { name: "Build workspace" }).click();
+    await page.getByRole("button", { name: "Start task" }).click();
     await page.getByLabel(/I completed this task and checked/i).check();
     await page.getByRole("button", { name: "Mark complete", exact: true }).click();
     await expect(page.getByText("Task marked complete.").first()).toBeVisible();
@@ -417,8 +416,7 @@ test.describe("FORGE Phase 8 browser workflows", () => {
     await seedProjects(page, [linkedProject]);
     await page.goto("/projects/proj-1");
     await page.getByRole("tab", { name: /^Current Stage/ }).click();
-    await page.getByRole("button", { name: "Start task" }).first().click();
-    await page.getByRole("button", { name: "Start task" }).last().click();
+    await page.getByRole("button", { name: "Start task" }).click();
     await page.getByLabel(/I completed this task and checked/i).check();
     await page.getByRole("button", { name: "Mark complete", exact: true }).click();
     await expect(page.getByText("Task marked complete.").first()).toBeVisible();

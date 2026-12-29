@@ -5,6 +5,7 @@ import type { EngineeringProject } from "@/types/project";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/layout/page-header";
 import { SimulationLab } from "@/components/simulation/simulation-lab";
+import { useAuthRevision } from "@/components/auth/auth-context";
 import {
   getProjectRepository,
   ProjectStorageError,
@@ -20,6 +21,11 @@ function SimulationsSkeleton() {
 }
 
 export function SimulationsView() {
+  const authRevision = useAuthRevision();
+  return <SimulationsViewContent key={authRevision} />;
+}
+
+function SimulationsViewContent() {
   const [projects, setProjects] = useState<EngineeringProject[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);

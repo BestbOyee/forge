@@ -18,6 +18,7 @@ import {
 import { formatMeasurementValue } from "@/lib/build/units";
 import { EVIDENCE_CONFIDENCE_LABELS } from "@/lib/engineering/labels";
 import { getProjectRepository, ProjectStorageError } from "@/lib/storage/project-repository";
+import { useAuthRevision } from "@/components/auth/auth-context";
 import { formatDate, formatUsd } from "@/lib/utils/format";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -851,6 +852,11 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
 }
 
 export function ProjectReportView({ projectId }: { projectId: string }) {
+  const authRevision = useAuthRevision();
+  return <ProjectReportViewContent key={authRevision} projectId={projectId} />;
+}
+
+function ProjectReportViewContent({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<EngineeringProject | null>(null);
   const [error, setError] = useState<string | null>(null);
 

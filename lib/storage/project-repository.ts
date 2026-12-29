@@ -1,61 +1,27 @@
 import type { EngineeringProject } from "@/types/project";
+import {
+  PROJECTS_STORAGE_KEY,
+  ProjectConflictError,
+  ProjectSessionExpiredError,
+  ProjectStorageError,
+  isStoredProject,
+  type ProjectRepository,
+  type SaveProjectOptions,
+} from "./contract";
+import { SupabaseProjectRepository } from "./supabase-project-repository";
+import { getProjectStorageScope } from "@/lib/auth/session-scope";
 
-/**
- * Persistence boundary for FORGE projects.
- *
- * Phase 1 ships a browser localStorage adapter. A future Supabase adapter
- * (PostgreSQL) implements this same async interface, so pages and workflow
- * code do not need to change.
- */
-export interface SaveProjectOptions {
-  /** Reject the write when the stored project changed since this timestamp. */
-  expectedUpdatedAt?: string;
-}
-
-export interface ProjectRepository {
-  list(): Promise<EngineeringProject[]>;
-  get(id: string): Promise<EngineeringProject | null>;
-  save(project: EngineeringProject, options?: SaveProjectOptions): Promise<EngineeringProject>;
-  delete(id: string): Promise<void>;
-}
-
-export const PROJECTS_STORAGE_KEY = "forge.projects.v1";
-
-/** A user-facing persistence failure (for example, browser storage is full). */
-export class ProjectStorageError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
-    super(message, options);
-    this.name = "ProjectStorageError";
-  }
-}
-
-/** A newer version of the project is already stored; nothing was overwritten. */
-export class ProjectConflictError extends ProjectStorageError {
-  constructor() {
-    super(
-      "This project was changed in another tab or window. Your latest change was not overwritten. Reload the project to get the newer version, then try again.",
-    );
-    this.name = "ProjectConflictError";
-  }
-}
+export {
+  PROJECTS_STORAGE_KEY,
+  ProjectConflictError,
+  ProjectSessionExpiredError,
+  ProjectStorageError,
+  isStoredProject,
+};
+export type { ProjectRepository, SaveProjectOptions };
 
 function sortByUpdatedAt(projects: EngineeringProject[]): EngineeringProject[] {
   return [...projects].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
-}
-
-function isStoredProject(value: unknown): value is EngineeringProject {
-  if (!value || typeof value !== "object") return false;
-  const record = value as Record<string, unknown>;
-  return (
-    typeof record.id === "string" &&
-    record.id.length > 0 &&
-    typeof record.title === "string" &&
-    typeof record.discipline === "string" &&
-    typeof record.status === "string" &&
-    typeof record.createdAt === "string" &&
-    typeof record.updatedAt === "string" &&
-    typeof record.originalIdea === "string"
-  );
 }
 
 /**
@@ -231,7 +197,44 @@ export class MemoryProjectRepository implements ProjectRepository {
   }
 }
 
-/** Browser repository singleton. Safe to call during server rendering (returns null data). */
+/**
+ * Routes each operation to guest storage (localStorage) or registered cloud
+ * storage (Supabase through authenticated API routes). The choice is made per
+ * call from the session cookie, so sign-in and sign-out take effect at once.
+ */
+export class ScopedProjectRepository implements ProjectRepository {
+  private readonly local = new LocalStorageProjectRepository();
+  private readonly cloud = new SupabaseProjectRepository();
+
+  private active(): ProjectRepository {
+    return getProjectStorageScope() === "cloud" ? this.cloud : this.local;
+  }
+
+  list(): Promise<EngineeringProject[]> {
+    return this.active().list();
+  }
+
+  get(id: string): Promise<EngineeringProject | null> {
+    return this.active().get(id);
+  }
+
+  save(project: EngineeringProject, options?: SaveProjectOptions): Promise<EngineeringProject> {
+    return this.active().save(project, options);
+  }
+
+  delete(id: string): Promise<void> {
+    return this.active().delete(id);
+  }
+}
+
+let defaultRepository: ProjectRepository | null = null;
+
+/**
+ * Browser repository singleton.
+ * Guest mode -> localStorage (existing behavior).
+ * Registered account -> Supabase-backed repository with server validation.
+ */
 export function getProjectRepository(): ProjectRepository {
-  return new LocalStorageProjectRepository();
+  if (!defaultRepository) defaultRepository = new ScopedProjectRepository();
+  return defaultRepository;
 }

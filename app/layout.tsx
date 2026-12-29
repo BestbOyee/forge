@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { SiteHeader, SiteHeaderFallback } from "@/components/layout/site-header";
+import { AuthProvider } from "@/components/auth/auth-provider";
+import { MigrationGate } from "@/components/auth/migration-gate";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -35,24 +37,27 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to content
         </a>
-        <Suspense fallback={<SiteHeaderFallback />}>
-          <SiteHeader />
-        </Suspense>
-        <main
-          id="main-content"
-          className="mx-auto w-full max-w-[1240px] flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8"
-        >
-          {children}
-        </main>
-        <footer className="border-t border-line">
-          <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-2 px-4 py-6 text-xs leading-relaxed text-ink-faint sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-            <p>FORGE — From imagination to engineering.</p>
-            <p className="max-w-xl sm:text-right">
-              Educational planning tool. AI output is preliminary and must be verified. Projects are
-              stored in this browser only.
-            </p>
-          </div>
-        </footer>
+        <AuthProvider>
+          <Suspense fallback={<SiteHeaderFallback />}>
+            <SiteHeader />
+          </Suspense>
+          <main
+            id="main-content"
+            className="mx-auto w-full max-w-[1240px] flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8"
+          >
+            {children}
+          </main>
+          <footer className="border-t border-line">
+            <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-2 px-4 py-6 text-xs leading-relaxed text-ink-faint sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+              <p>FORGE — From imagination to engineering.</p>
+              <p className="max-w-xl sm:text-right">
+                Educational planning tool. AI output is preliminary and must be verified. Guest
+                projects stay in this browser only. Registered projects are saved to your account.
+              </p>
+            </div>
+          </footer>
+          <MigrationGate />
+        </AuthProvider>
       </body>
     </html>
   );

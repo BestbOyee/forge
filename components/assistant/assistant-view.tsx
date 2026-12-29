@@ -20,6 +20,7 @@ import {
 } from "@/components/engineering/badges";
 import { AssistantPanel } from "@/components/assistant/assistant-panel";
 import { getProjectRepository, ProjectStorageError } from "@/lib/storage/project-repository";
+import { useAuthRevision } from "@/components/auth/auth-context";
 import { nowIso } from "@/lib/utils/id";
 import { cn, formatDate } from "@/lib/utils/format";
 
@@ -51,6 +52,11 @@ function buildSuggestions(project: EngineeringProject): string[] {
 }
 
 export function AssistantView() {
+  const authRevision = useAuthRevision();
+  return <AssistantViewContent key={authRevision} />;
+}
+
+function AssistantViewContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedProjectId = searchParams.get("project");

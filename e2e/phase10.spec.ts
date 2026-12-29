@@ -25,9 +25,9 @@ test.describe("FORGE Phase 10 visual roadmap and project blueprint", () => {
       "aria-expanded",
       "true",
     );
-    await expect(page.getByText("Task checklist & instructions")).toBeVisible();
-    await expect(page.getByText("Understand the project requirements")).toBeVisible();
-    await expect(page.getByText("What you need")).toBeVisible();
+    await expect(page.getByText("Do it here").first()).toBeVisible();
+    await expect(page.getByText("Understand the project requirements").first()).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Materials & Tools/ })).toBeVisible();
     await expect(page.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -57,7 +57,7 @@ test.describe("FORGE Phase 10 visual roadmap and project blueprint", () => {
       "aria-expanded",
       "true",
     );
-    await expect(page.getByText("Task checklist & instructions")).toBeVisible();
+    await expect(page.getByText("Do it here").first()).toBeVisible();
   });
 
   test("updating a component refreshes the blueprint and roadmap data", async ({ page }) => {
@@ -73,6 +73,10 @@ test.describe("FORGE Phase 10 visual roadmap and project blueprint", () => {
     if ((await designButton.getAttribute("aria-expanded")) !== "true") {
       await designButton.click();
     }
+    await page
+      .getByRole("group", { name: "Stage work tools" })
+      .getByRole("button", { name: "Components" })
+      .click();
     await expect(page.getByText(/100:1 Gear Ratio/).first()).toBeVisible();
   });
 
@@ -86,7 +90,7 @@ test.describe("FORGE Phase 10 visual roadmap and project blueprint", () => {
     if ((await buildButton.getAttribute("aria-expanded")) !== "true") {
       await buildButton.click();
     }
-    await expect(page.getByText("Task checklist & instructions")).toBeVisible();
+    await expect(page.getByText("Do it here").first()).toBeVisible();
     const roadmapOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );

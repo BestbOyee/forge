@@ -13,6 +13,7 @@ import { buildSpecRows, CATALOG_VERIFICATION_LABELS } from "@/lib/catalog/format
 import { computeProjectCompatibility } from "@/lib/projects/workflow";
 import { applyAlternativeOperations, evaluateCompatibilityCore } from "@/lib/engineering/compatibility";
 import { getProjectRepository } from "@/lib/storage/project-repository";
+import { useAuthRevision } from "@/components/auth/auth-context";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
@@ -178,6 +179,15 @@ function compareTuples(a: number[], b: number[]): number {
 }
 
 export function ComponentComparison({ catalog = CATALOG_COMPONENTS }: { catalog?: CatalogComponent[] }) {
+  const authRevision = useAuthRevision();
+  return <ComponentComparisonContent key={authRevision} catalog={catalog} />;
+}
+
+function ComponentComparisonContent({
+  catalog = CATALOG_COMPONENTS,
+}: {
+  catalog?: CatalogComponent[];
+}) {
   const searchParams = useSearchParams();
   const catalogMap = useMemo(() => new Map(catalog.map((component) => [component.id, component])), [catalog]);
   const initialIds = useMemo(() => {

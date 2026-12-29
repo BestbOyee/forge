@@ -83,13 +83,8 @@ export function OverviewPanel({
             <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-muted">
               {topAction
                 ? topAction.description
-                : "Your project has no open actions. Review the report and note any remaining limitations."}
+                : "All stages are complete. Review the report and note any remaining limitations."}
             </p>
-            {topAction ? (
-              <p className="mt-2 text-xs leading-relaxed text-ink-faint">
-                <span className="font-medium text-ink-muted">Why this is next:</span> {topAction.whyItMatters}
-              </p>
-            ) : null}
 
             <div className="mt-4 flex flex-wrap gap-2">
               {topAction ? (
@@ -165,9 +160,8 @@ export function OverviewPanel({
               ))}
             </div>
             {upcomingStages.length > 0 && currentStage ? (
-              <p className="mt-2 text-[11px] leading-relaxed text-ink-faint">
-                Next after {currentStage.title}: {upcomingStages[0].title}. Each stage uses the project&apos;s
-                real records.
+              <p className="mt-2 text-[11px] text-ink-faint">
+                Next after {currentStage.title}: {upcomingStages[0].title}.
               </p>
             ) : null}
           </CardContent>
@@ -178,9 +172,7 @@ export function OverviewPanel({
           <CardHeader className="pb-3 sm:pb-3">
             <div>
               <CardTitle>Attention required</CardTitle>
-              <p className="mt-1 text-xs text-ink-muted">
-                Important blockers and decisions from compatibility, feasibility, build tasks, tests, and issues.
-              </p>
+              <p className="mt-1 text-xs text-ink-muted">Blockers and decisions that need attention.</p>
             </div>
             <Badge tone={roadmap.attention.some((item) => item.severity === "critical") ? "danger" : "neutral"}>
               {roadmap.attention.length} {roadmap.attention.length === 1 ? "item" : "items"}
@@ -227,7 +219,7 @@ export function OverviewPanel({
           <CardHeader className="pb-3 sm:pb-3">
             <div>
               <CardTitle>Recent activity</CardTitle>
-              <p className="mt-1 text-xs text-ink-muted">The latest meaningful project events.</p>
+              <p className="mt-1 text-xs text-ink-muted">Latest saved events.</p>
             </div>
             <Button size="sm" variant="ghost" onClick={onOpenActivity}>
               All activity

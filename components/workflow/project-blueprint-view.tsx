@@ -305,7 +305,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
                             {component.purpose}
                           </p>
                         </div>
-                        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 sm:ml-auto sm:justify-end">
                           <EvidenceLabelBadge
                             label={evidence}
                             detail={

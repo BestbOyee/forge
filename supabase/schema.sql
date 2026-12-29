@@ -1,25 +1,26 @@
--- FORGE — planned Supabase / PostgreSQL schema.
+-- FORGE — Supabase / PostgreSQL schema for registered accounts.
 --
--- NOT used in Phase 1. Phase 1 persists projects in browser localStorage behind the
--- ProjectRepository interface (lib/storage/project-repository.ts). Apply this file only
--- when a Supabase adapter replaces LocalStorageProjectRepository.
+-- Apply the migration instead of running this file by hand:
+--   supabase/migrations/20261229000000_account_projects.sql
 --
--- Access model: each signed-in user owns only their own project rows (row level security
--- below). The application server (or an authenticated client) reads and writes rows keyed
--- by auth.users.id.
+-- The migration is idempotent and upgrades an earlier table created from this
+-- file. The complete EngineeringProject record is stored in `data` (jsonb),
+-- every row is owned by auth.users.id, and row level security restricts access
+-- to the row owner.
+--
+-- Guest mode does not use Supabase. Guest projects stay in browser localStorage.
 
 create table if not exists public.projects (
-  id text primary key,
+  id text not null,
   user_id uuid not null references auth.users (id) on delete cascade,
 
-  -- Core project fields (mirrors EngineeringProject in types/project.ts)
-  title text not null,
+  title text not null default '',
   description text not null default '',
-  discipline text not null
+  discipline text not null default 'robotics-electronics'
     check (discipline in ('robotics-electronics', 'aerospace', 'mechanical', 'environmental')),
-  original_idea text not null,
+  original_idea text not null default '',
   objective text not null default '',
-  experience_level text not null
+  experience_level text not null default 'beginner'
     check (experience_level in ('beginner', 'intermediate', 'advanced')),
   budget numeric(12, 2) check (budget is null or budget >= 0),
   available_tools jsonb not null default '[]'::jsonb,
@@ -31,21 +32,20 @@ create table if not exists public.projects (
   status text not null default 'interpreted'
     check (status in ('interpreted', 'blueprint-ready', 'in-progress', 'completed')),
 
-  -- Structured snapshots. These match IdeaInterpretation, EngineeringBlueprint,
-  -- FeasibilityReport, and AssistantMessage[] from types/ai.ts and types/engineering.ts.
   interpretation jsonb,
   blueprint jsonb,
   feasibility jsonb,
   assistant_history jsonb not null default '[]'::jsonb,
+  data jsonb not null default '{}'::jsonb,
 
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
 );
 
 create index if not exists projects_user_updated_idx
   on public.projects (user_id, updated_at desc);
 
--- Keep updated_at current on every update.
 create or replace function public.set_project_updated_at()
 returns trigger
 language plpgsql
@@ -62,26 +62,32 @@ create trigger projects_set_updated_at
   for each row
   execute function public.set_project_updated_at();
 
--- Row level security: users can only read and change their own projects.
 alter table public.projects enable row level security;
 
 drop policy if exists "projects_select_own" on public.projects;
 create policy "projects_select_own"
   on public.projects for select
+  to authenticated
   using (auth.uid() = user_id);
 
 drop policy if exists "projects_insert_own" on public.projects;
 create policy "projects_insert_own"
   on public.projects for insert
+  to authenticated
   with check (auth.uid() = user_id);
 
 drop policy if exists "projects_update_own" on public.projects;
 create policy "projects_update_own"
   on public.projects for update
+  to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
 drop policy if exists "projects_delete_own" on public.projects;
 create policy "projects_delete_own"
   on public.projects for delete
+  to authenticated
   using (auth.uid() = user_id);
+
+revoke all on table public.projects from anon;
+grant select, insert, update, delete on table public.projects to authenticated;

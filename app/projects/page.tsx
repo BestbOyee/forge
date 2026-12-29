@@ -4,7 +4,7 @@ import { ProjectsView } from "@/components/projects/projects-view";
 
 export const metadata: Metadata = {
   title: "My Projects",
-  description: "Engineering projects saved in this browser.",
+  description: "Guest projects saved in this browser and registered cloud projects.",
 };
 
 export default function ProjectsPage() {

@@ -10,6 +10,8 @@ import { buttonClasses } from "@/components/ui/button";
 import { Card, SectionLabel } from "@/components/ui/card";
 import { ProjectCard } from "@/components/projects/project-card";
 import { SuggestedIdeaCard } from "@/components/dashboard/suggested-idea-card";
+import { AccountModeNotice } from "@/components/auth/account-mode-notice";
+import { useAuth, useAuthRevision } from "@/components/auth/auth-context";
 import { getProjectRepository } from "@/lib/storage/project-repository";
 import { SUGGESTED_IDEAS } from "@/lib/projects/suggested-ideas";
 import { buildProjectRoadmap } from "@/lib/workflow/roadmap";
@@ -63,8 +65,14 @@ const HOW_FORGE_WORKS = [
 ];
 
 export function DashboardView() {
+  const authRevision = useAuthRevision();
+  return <DashboardViewContent key={authRevision} />;
+}
+
+function DashboardViewContent() {
   const [projects, setProjects] = useState<EngineeringProject[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
 
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +119,8 @@ export function DashboardView() {
         }
       />
 
+      <AccountModeNotice className="mb-6" />
+
       {error ? (
         <Alert tone="danger" title="Projects could not be loaded" className="mb-6">
           {error}
@@ -152,7 +162,7 @@ export function DashboardView() {
                 <StatTile
                   label="Projects"
                   value={String(projects.length)}
-                  hint="Saved in this browser only."
+                  hint={user ? "Saved to your account." : "Saved in this browser only."}
                 />
                 <StatTile
                   label="Active"

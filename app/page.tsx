@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Bot, Compass, Gauge, Plus, Wrench } from "lucide-react";
+import { ArrowRight, Bot, Compass, Gauge, Plus, UserRound, Wrench } from "lucide-react";
 import { ENGINEERING_DISCIPLINES } from "@/types/engineering";
 import { DISCIPLINE_INFO } from "@/lib/engineering/disciplines";
 import { buttonClasses } from "@/components/ui/button";
@@ -67,9 +67,29 @@ export default function HomePage() {
               href="/dashboard"
               className={buttonClasses({ variant: "secondary", size: "lg" })}
             >
-              Open dashboard
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <UserRound className="h-4 w-4" aria-hidden />
+              Continue as guest
             </Link>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
+              Account
+            </span>
+            <Link
+              href="/account?mode=signin"
+              className="font-medium text-accent underline-offset-2 hover:underline"
+            >
+              Sign in
+            </Link>
+            <span aria-hidden>·</span>
+            <Link
+              href="/account?mode=signup"
+              className="font-medium text-accent underline-offset-2 hover:underline"
+            >
+              Create account
+            </Link>
+            <span aria-hidden>·</span>
+            <span>Guest projects stay in this browser only.</span>
           </div>
           <div className="mt-7 flex flex-wrap items-center gap-x-3 gap-y-2">
             <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">

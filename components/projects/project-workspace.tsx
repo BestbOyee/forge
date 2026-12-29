@@ -152,6 +152,7 @@ import type {
 import { RoadmapView } from "@/components/workflow/roadmap-view";
 import { StageWorkspace } from "@/components/workflow/stage-workspace";
 import type { StageToolRenderOptions } from "@/components/workflow/stage-workspace";
+import { useAuthRevision } from "@/components/auth/auth-context";
 
 type PrimaryTabId = "blueprint" | "roadmap" | "current-stage" | "activity" | "settings";
 type LegacyTabId = Exclude<WorkflowToolId, "report">;
@@ -208,6 +209,11 @@ function constraintsFromProject(project: EngineeringProject, titleOverride?: str
 }
 
 export function ProjectWorkspace({ projectId }: { projectId: string }) {
+  const authRevision = useAuthRevision();
+  return <ProjectWorkspaceContent key={authRevision} projectId={projectId} />;
+}
+
+function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<EngineeringProject | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [activeTab, setActiveTab] = useState<TabId>("roadmap");
@@ -215,6 +221,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [expandedStageOverride, setExpandedStageOverride] = useState<
     WorkflowStageId | null | "default"
   >("default");
+  const expandedStageOverrideRef = useRef<WorkflowStageId | null | "default">("default");
   // Phase 7: the selected roadmap stage and optional tool/section focus inside it.
   const [selectedStageId, setSelectedStageId] = useState<WorkflowStageId | null>(null);
   const [stageToolFocus, setStageToolFocus] = useState<WorkflowToolId | null>(null);
@@ -303,6 +310,18 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
       );
       projectRef.current = next;
       setProject(next);
+      const focusedStage = expandedStageOverrideRef.current;
+      if (previous && focusedStage !== "default" && focusedStage != null) {
+        const previousCurrent = buildProjectRoadmap(previous).currentStageId;
+        const nextCurrent = buildProjectRoadmap(next).currentStageId;
+        if (previousCurrent === focusedStage && nextCurrent !== previousCurrent) {
+          expandedStageOverrideRef.current = "default";
+          setExpandedStageOverride("default");
+          setStageToolFocus(null);
+          setStageBuildSection(null);
+          setStageTaskId(null);
+        }
+      }
       setStorageError(null);
       return { saved: true, error: null };
     } catch (caught) {
@@ -984,8 +1003,13 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   function handleToggleStage(stageId: WorkflowStageId) {
     setExpandedStageOverride((current) => {
       const active = current === "default" ? roadmap.currentStageId : current;
-      return active === stageId ? null : stageId;
+      const next = active === stageId ? null : stageId;
+      expandedStageOverrideRef.current = next;
+      return next;
     });
+    setStageToolFocus(null);
+    setStageBuildSection(null);
+    setStageTaskId(null);
   }
 
   function openPrimaryTab(tab: PrimaryTabId) {
@@ -1025,12 +1049,14 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     taskId: string | null = null,
   ) {
     setSelectedStageId(stageId);
+    expandedStageOverrideRef.current = stageId;
+    setExpandedStageOverride(stageId);
     setStageToolFocus(tool);
     setStageBuildSection(buildSection);
     setStageTaskId(taskId);
     setStageNonce((value) => value + 1);
     setAdvancedOpen(false);
-    setActiveTab("current-stage");
+    setActiveTab("roadmap");
   }
 
   function handleWorkflowAction(action: WorkflowAction) {
@@ -1280,6 +1306,8 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
       setStageToolFocus("learning");
       setStageBuildSection(null);
       setStageNonce((value) => value + 1);
+    } else if (activeTab === "roadmap") {
+      openStageFocus("build", "learning");
     } else {
       openLegacyTool("learning");
     }
@@ -1291,6 +1319,8 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
       if (taskId) setStageTaskId(taskId);
       setStageBuildSection(null);
       setStageNonce((value) => value + 1);
+    } else if (activeTab === "roadmap") {
+      openStageFocus("improve", "troubleshooting", null, taskId ?? null);
     } else {
       if (taskId) handleSelectTask(taskId);
       openLegacyTool("troubleshooting");
@@ -1387,7 +1417,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         <BuildPlanEmptyState
           generating={generatingBuildPlan}
           error={buildPlanError}
-          onGenerate={() => void handleGenerateBuildPlan(activeTab === "current-stage")}
+          onGenerate={() => void handleGenerateBuildPlan(activeTab === "current-stage" || activeTab === "roadmap")}
         />
       );
     }
@@ -1652,7 +1682,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
               description="The learning pathway is generated from this project's actual build tasks, architecture, and challenges. Generate the adaptive build plan first, then return here to study the concepts tied to each task."
               action={
                 <Button
-                  onClick={() => void handleGenerateBuildPlan(activeTab === "current-stage")}
+                  onClick={() => void handleGenerateBuildPlan(activeTab === "current-stage" || activeTab === "roadmap")}
                   loading={generatingBuildPlan}
                 >
                   {generatingBuildPlan ? "Building your plan…" : "Generate build plan"}
@@ -2015,12 +2045,15 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
               project={project}
               roadmap={roadmap}
               expandedStageId={expandedStageId}
+              focusTool={stageToolFocus}
+              focusBuildSection={stageBuildSection}
+              focusTaskId={stageTaskId}
+              focusNonce={stageNonce}
               onToggleStage={handleToggleStage}
               onAction={handleWorkflowAction}
-              onOpenStageTools={(stageId) => {
-                const stage = roadmap.stages.find((item) => item.id === stageId);
-                openStageFocus(stageId, stage?.primaryTool ?? null);
-              }}
+              renderTool={(tool, options) =>
+                renderStageTool(tool, options, expandedStageId ?? stageForWorkspace.id)
+              }
             />
           ) : null}
 

@@ -9,6 +9,8 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProjectCard } from "@/components/projects/project-card";
+import { AccountModeNotice } from "@/components/auth/account-mode-notice";
+import { useAuthRevision } from "@/components/auth/auth-context";
 import {
   getProjectRepository,
   ProjectStorageError,
@@ -25,6 +27,11 @@ function ProjectsSkeleton() {
 }
 
 export function ProjectsView() {
+  const authRevision = useAuthRevision();
+  return <ProjectsViewContent key={authRevision} />;
+}
+
+function ProjectsViewContent() {
   const [projects, setProjects] = useState<EngineeringProject[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -81,10 +88,7 @@ export function ProjectsView() {
         }
       />
 
-      <Alert tone="info" title="Local storage only" className="mb-5">
-        Projects are saved in this browser (local persistence). They are not synced to an account,
-        another browser, or another device yet. Clearing site data removes them.
-      </Alert>
+      <AccountModeNotice className="mb-5" showRegistered />
 
       {error ? (
         <Alert tone="danger" className="mb-5" role="alert">

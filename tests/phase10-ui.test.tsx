@@ -42,39 +42,41 @@ describe("Phase 10 visual roadmap and project blueprint", () => {
     expect(screen.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute("aria-selected", "true");
 
     await ensureStageExpanded(user, "Define");
-    expect(screen.getByText("Objective & outcome")).toBeInTheDocument();
-    expect(screen.getByText("Requirements")).toBeInTheDocument();
-    expect(screen.getByText("Project brief")).toBeInTheDocument();
+    expect(screen.getAllByText("What to do").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Finished when").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Do it here").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Requirements").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Architecture" })).toBeInTheDocument();
 
     await ensureStageExpanded(user, "Design");
-    expect(screen.getByText("System architecture")).toBeInTheDocument();
-    expect(screen.getByText("Component relationships")).toBeInTheDocument();
     expect(screen.getAllByText("Components").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Compatibility").length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: "Architecture" }));
+    expect(screen.getByText("Component relationship map")).toBeInTheDocument();
 
     await ensureStageExpanded(user, "Validate");
     expect(screen.getAllByText("Feasibility").length).toBeGreaterThan(0);
-    expect(screen.getByText("Budget & resources")).toBeInTheDocument();
-    expect(screen.getAllByText("Compatibility").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Alternatives" })).toBeInTheDocument();
 
     await ensureStageExpanded(user, "Simulate");
-    expect(screen.getByText("Latest prediction")).toBeInTheDocument();
+    expect(screen.getByText("Interactive Engineering Simulation Lab")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Save experiment/ }).length).toBeGreaterThan(0);
 
     await ensureStageExpanded(user, "Build");
-    expect(screen.getByText("What you need")).toBeInTheDocument();
-    expect(screen.getByText("Task checklist & instructions")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Build Instructions/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Materials & Tools/ })).toBeInTheDocument();
     expect(
       screen.getAllByText(project.buildBlueprint!.tasks[0].title).length,
     ).toBeGreaterThan(0);
 
     await ensureStageExpanded(user, "Test");
-    expect(screen.getByText("Test procedures & expected results")).toBeInTheDocument();
-    expect(screen.getByText("Latest measurement")).toBeInTheDocument();
-    expect(screen.getByText("Experiment records")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Measurements/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Simulation vs Reality/ })).toBeInTheDocument();
 
     await ensureStageExpanded(user, "Improve");
-    expect(screen.getByText("Troubleshooting & open issues")).toBeInTheDocument();
-    expect(screen.getByText("Design changes & proposals")).toBeInTheDocument();
-    expect(screen.getByText("Final validation")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Proposals" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Troubleshooting" })).toBeInTheDocument();
+    expect(screen.getAllByText("Finished when").length).toBeGreaterThan(0);
   });
 
   it("keeps stage expansion state when switching to the blueprint and back", async () => {
@@ -88,7 +90,7 @@ describe("Phase 10 visual roadmap and project blueprint", () => {
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
 
     await ensureStageExpanded(user, "Build");
-    expect(screen.getByText("Task checklist & instructions")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Build Instructions/ })).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /^Blueprint/ }));
     expect(screen.getByRole("heading", { name: "Project blueprint" })).toBeInTheDocument();
@@ -97,7 +99,7 @@ describe("Phase 10 visual roadmap and project blueprint", () => {
     expect(
       screen.getByRole("button", { name: /^Collapse Build stage,/ }),
     ).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Task checklist & instructions")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Build Instructions/ })).toBeInTheDocument();
   });
 
   it("shows one organized project blueprint with parts, costs, tools, constraints, safety, and architecture", async () => {

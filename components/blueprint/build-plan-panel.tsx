@@ -216,9 +216,7 @@ export function BuildPlanPanel({
               <EngineProvenanceBadge />
             </div>
             <CardDescription>
-              Built from {project.title}&apos;s actual architecture, selected components, compatibility
-              results, resources, budget, experience level, and timeframe. Task readiness and
-              progress are calculated from real prerequisites and student-confirmed statuses.
+              Built from {project.title}&apos;s actual design, components, resources, and constraints.
             </CardDescription>
           </div>
           <div className="w-full max-w-[220px] space-y-1.5">
@@ -304,9 +302,7 @@ export function BuildPlanPanel({
               <Target className="h-4 w-4 text-accent" aria-hidden />
               <CardTitle>Next steps</CardTitle>
             </div>
-            <CardDescription>
-              Start with the next actionable tasks. The full plan is below when you need it.
-            </CardDescription>
+            <CardDescription>Start with the task that is ready now.</CardDescription>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -448,10 +444,7 @@ export function BuildPlanPanel({
               <Layers className="h-4 w-4 text-accent" aria-hidden />
               <CardTitle>Build timeline</CardTitle>
             </div>
-            <CardDescription>
-              Stages appear in construction order with their prerequisites, progress, and rough
-              duration estimates. Estimates are planning aids, not an exact schedule or calendar.
-            </CardDescription>
+            <CardDescription>Stages follow construction order. Durations are rough planning estimates.</CardDescription>
           </div>
         </CardHeader>
         <CardContent>
@@ -594,10 +587,7 @@ export function BuildPlanPanel({
               <FlaskConical className="h-4 w-4 text-info" aria-hidden />
               <CardTitle>Blueprint reference</CardTitle>
             </div>
-            <CardDescription>
-              Required resources, testing requirements, final integration, assumptions, and
-              missing information for this build plan.
-            </CardDescription>
+            <CardDescription>Resources, tests, connections, assumptions, and missing information.</CardDescription>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -925,7 +915,7 @@ export function BuildPlanEmptyState({
         <EmptyState
           icon={ListChecks}
           title="No adaptive build plan yet"
-          description="Generate a deterministic engineering blueprint from this project's actual subsystems, selected components, compatibility results, resources, budget, experience level, and timeframe. You can then work through dependency-aware tasks, learn project-specific concepts, and approve changes with an impact report."
+          description="Generate ordered tasks from your design, components, resources, budget, and constraints."
           action={
             <Button onClick={onGenerate} loading={generating}>
               {generating ? "Building your plan…" : "Generate build plan"}

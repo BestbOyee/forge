@@ -88,12 +88,21 @@ export interface WorkflowAction {
   actionLabel: string;
 }
 
+export interface WorkflowStageStep {
+  id: string;
+  label: string;
+  done: boolean;
+  detail: string | null;
+}
+
 export interface WorkflowStage {
   id: WorkflowStageId;
   number: number;
   title: string;
   /** One-sentence stage objective. */
   objective: string;
+  /** Ordered, project-specific actions to complete this stage. */
+  steps: WorkflowStageStep[];
   /** Short engineering reason for this stage. */
   whyItMatters: string;
   status: WorkflowStageStatus;
