@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Bot, Compass, Gauge, Plus, UserRound, Wrench } from "lucide-react";
+import { ArrowRight, Bot, Compass, Gauge, Play, Plus, UserRound, Wrench } from "lucide-react";
 import { ENGINEERING_DISCIPLINES } from "@/types/engineering";
 import { DISCIPLINE_INFO } from "@/lib/engineering/disciplines";
 import { buttonClasses } from "@/components/ui/button";
@@ -64,8 +64,15 @@ export default function HomePage() {
               Start a new project
             </Link>
             <Link
-              href="/dashboard"
+              href="/account?mode=demo"
               className={buttonClasses({ variant: "secondary", size: "lg" })}
+            >
+              <Play className="h-4 w-4" aria-hidden />
+              Demo account
+            </Link>
+            <Link
+              href="/dashboard"
+              className={buttonClasses({ variant: "outline", size: "lg" })}
             >
               <UserRound className="h-4 w-4" aria-hidden />
               Continue as guest

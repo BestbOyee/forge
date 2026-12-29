@@ -27,7 +27,7 @@ test.describe("FORGE Phase 13 accounts and guest mode", () => {
       "href",
       "/account?mode=signup",
     );
-    await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    await expect(guestMenuPanel.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/account?mode=signin",
     );

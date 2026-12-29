@@ -4,6 +4,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { SiteHeader, SiteHeaderFallback } from "@/components/layout/site-header";
 import { AuthProvider } from "@/components/auth/auth-provider";
+import { DemoBanner } from "@/components/auth/demo-banner";
 import { MigrationGate } from "@/components/auth/migration-gate";
 
 const inter = Inter({
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Suspense fallback={<SiteHeaderFallback />}>
             <SiteHeader />
           </Suspense>
+          <DemoBanner />
           <main
             id="main-content"
             className="mx-auto w-full max-w-[1240px] flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8"

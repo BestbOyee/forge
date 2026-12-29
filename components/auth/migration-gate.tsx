@@ -20,8 +20,8 @@ import { useAuth } from "./auth-context";
  * verifies each imported project.
  */
 export function MigrationGate() {
-  const { ready, user, refreshProjects } = useAuth();
-  const userId = user?.id ?? null;
+  const { ready, mode, user, refreshProjects } = useAuth();
+  const userId = mode === "registered" ? (user?.id ?? null) : null;
   const [projects, setProjects] = useState<EngineeringProject[]>([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -30,7 +30,7 @@ export function MigrationGate() {
 
   useEffect(() => {
     let active = true;
-    if (!ready || !userId || getMigrationDecision(userId)) return;
+    if (!ready || mode !== "registered" || !userId || getMigrationDecision(userId)) return;
     (async () => {
       const list = await readGuestProjects();
       if (!active) return;
@@ -48,7 +48,7 @@ export function MigrationGate() {
     return () => {
       active = false;
     };
-  }, [ready, userId]);
+  }, [ready, mode, userId]);
 
   const runImport = useCallback(async () => {
     if (!userId) return;
@@ -98,7 +98,7 @@ export function MigrationGate() {
     setOpen(false);
   }
 
-  if (!open || !ready || !userId) return null;
+  if (!open || !ready || mode !== "registered" || !userId) return null;
 
   const count = projects.length;
   const hasOutcome = outcome !== null;

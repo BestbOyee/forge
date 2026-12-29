@@ -61,6 +61,9 @@ function makeAuth(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
     revision: 0,
     notice: null,
     signOut: vi.fn(async () => ({ error: null })),
+    enterDemo: vi.fn(async () => ({ error: null })),
+    exitDemo: vi.fn(async () => ({ error: null })),
+    resetDemo: vi.fn(async () => ({ error: null })),
     refreshProjects: vi.fn(),
     dismissNotice: vi.fn(),
     ...overrides,
@@ -505,5 +508,87 @@ describe("guest-to-account migration interface", () => {
     expect(await local.list()).toHaveLength(0);
     expect(refreshProjects).toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("public demo account interface", () => {
+  it("offers Demo account from the guest menu while keeping guest, sign-in, and create-account options", async () => {
+    const user = userEvent.setup();
+    renderWithAuth(<AccountMenu />);
+    await user.click(screen.getByRole("button", { name: /Current mode: Guest/i }));
+    expect(screen.getByRole("link", { name: /Demo account/i })).toHaveAttribute(
+      "href",
+      "/account?mode=demo",
+    );
+    expect(screen.getByRole("link", { name: /Continue as guest/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Create account/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Sign in/i })).toBeInTheDocument();
+  });
+
+  it("labels a demo account menu clearly", async () => {
+    const user = userEvent.setup();
+    renderWithAuth(<AccountMenu />, makeAuth({ mode: "demo" }));
+    const trigger = screen.getByRole("button", {
+      name: /Demo account menu\. Current session: DEMO/i,
+    });
+    expect(trigger).toHaveTextContent("DEMO");
+    await user.click(trigger);
+    expect(screen.getByText("Public demo workspace")).toBeInTheDocument();
+    expect(screen.getByText(/isolated from guest and registered projects/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Demo account page/i })).toHaveAttribute(
+      "href",
+      "/account",
+    );
+  });
+
+  it("logs in from the dedicated demo form and shows credential errors", async () => {
+    const user = userEvent.setup();
+    navState.params = new URLSearchParams("mode=demo");
+    const enterDemo = vi.fn(async () => ({ error: null as string | null }));
+    const auth = makeAuth({ enterDemo });
+    renderWithAuth(<AccountView />, auth);
+
+    expect(screen.getByRole("heading", { name: "Demo account" })).toBeInTheDocument();
+    expect(screen.getByText(/Do not store private data/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Continue as guest/i })).toHaveAttribute(
+      "href",
+      "/dashboard",
+    );
+    expect(screen.getByRole("button", { name: /Create account/i })).toBeInTheDocument();
+
+    await user.click(submitButton("Enter demo workspace"));
+    expect(screen.getByText("Enter the demo username.")).toBeInTheDocument();
+    expect(screen.getByText("Enter the demo password.")).toBeInTheDocument();
+    expect(enterDemo).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText("Username"), "DEMO");
+    await user.type(screen.getByLabelText("Password"), "WRONG");
+    enterDemo.mockResolvedValueOnce({
+      error: "Demo username or password is incorrect. Use DEMO / DEMO.",
+    });
+    await user.click(submitButton("Enter demo workspace"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Demo username or password is incorrect");
+    expect(enterDemo).toHaveBeenCalledWith("DEMO", "WRONG");
+    expect(navState.replace).not.toHaveBeenCalled();
+
+    await user.clear(screen.getByLabelText("Password"));
+    await user.type(screen.getByLabelText("Password"), "DEMO");
+    enterDemo.mockResolvedValueOnce({ error: null });
+    await user.click(submitButton("Enter demo workspace"));
+    await waitFor(() => expect(enterDemo).toHaveBeenLastCalledWith("DEMO", "DEMO"));
+    await waitFor(() =>
+      expect(navState.replace).toHaveBeenCalledWith("/projects/demo-campus-rover"),
+    );
+  });
+
+  it("hides account settings and shows the isolated demo state while DEMO is active", () => {
+    navState.params = new URLSearchParams("mode=signin");
+    renderWithAuth(<AccountView />, makeAuth({ mode: "demo" }));
+    expect(screen.getByRole("heading", { name: "Demo workspace active" })).toBeInTheDocument();
+    expect(screen.getByText(/Account settings are hidden/i)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Sign in" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Sign out/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Create account" })).not.toBeInTheDocument();
   });
 });

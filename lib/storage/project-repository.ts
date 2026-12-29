@@ -10,6 +10,8 @@ import {
 } from "./contract";
 import { SupabaseProjectRepository } from "./supabase-project-repository";
 import { getProjectStorageScope } from "@/lib/auth/session-scope";
+import { DEMO_PROJECTS_STORAGE_KEY } from "@/lib/demo/config";
+import { ensureDemoData } from "@/lib/demo/storage";
 
 export {
   PROJECTS_STORAGE_KEY,
@@ -198,16 +200,52 @@ export class MemoryProjectRepository implements ProjectRepository {
 }
 
 /**
- * Routes each operation to guest storage (localStorage) or registered cloud
- * storage (Supabase through authenticated API routes). The choice is made per
- * call from the session cookie, so sign-in and sign-out take effect at once.
+ * Public demo repository: an isolated localStorage key seeded with the prepared
+ * example project. It never reads or writes guest projects, never calls the
+ * Supabase cloud API, and can be restored with Reset demo.
+ */
+export class DemoProjectRepository implements ProjectRepository {
+  private readonly local = new LocalStorageProjectRepository(DEMO_PROJECTS_STORAGE_KEY);
+
+  async list(): Promise<EngineeringProject[]> {
+    await ensureDemoData();
+    return this.local.list();
+  }
+
+  async get(id: string): Promise<EngineeringProject | null> {
+    await ensureDemoData();
+    return this.local.get(id);
+  }
+
+  async save(
+    project: EngineeringProject,
+    options?: SaveProjectOptions,
+  ): Promise<EngineeringProject> {
+    await ensureDemoData();
+    return this.local.save(project, options);
+  }
+
+  async delete(id: string): Promise<void> {
+    await ensureDemoData();
+    return this.local.delete(id);
+  }
+}
+
+/**
+ * Routes each operation to demo storage, guest storage (localStorage), or
+ * registered cloud storage (Supabase through authenticated API routes). The
+ * choice is made per call from the session state, so sign-in, demo entry, and
+ * sign-out take effect at once.
  */
 export class ScopedProjectRepository implements ProjectRepository {
   private readonly local = new LocalStorageProjectRepository();
   private readonly cloud = new SupabaseProjectRepository();
+  private readonly demo = new DemoProjectRepository();
 
   private active(): ProjectRepository {
-    return getProjectStorageScope() === "cloud" ? this.cloud : this.local;
+    const scope = getProjectStorageScope();
+    if (scope === "demo") return this.demo;
+    return scope === "cloud" ? this.cloud : this.local;
   }
 
   list(): Promise<EngineeringProject[]> {

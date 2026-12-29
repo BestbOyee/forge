@@ -1,4 +1,5 @@
 import { getSupabaseConfig, getSupabaseAuthStorageKey, hasAuthCookie } from "@/lib/supabase/config";
+import { getDemoSessionActive } from "@/lib/demo/config";
 
 /** Read the browser cookie names without exposing token values. */
 export function getDocumentCookieNames(): string[] {
@@ -10,12 +11,17 @@ export function getDocumentCookieNames(): string[] {
 }
 
 /**
+ * The public demo session always uses its own isolated browser storage, even
+ * when a registered Supabase cookie is also present. It never calls the cloud
+ * project API and never reads guest projects.
+ *
  * Registered projects are selected only when accounts are configured and a
- * Supabase session cookie is present. Otherwise FORGE stays in guest mode and
- * uses the existing localStorage repository. The server still validates the
- * session on every cloud request.
+ * Supabase session cookie is present and no demo session is active. Otherwise
+ * FORGE stays in guest mode and uses the existing localStorage repository. The
+ * server still validates the session on every cloud request.
  */
-export function getProjectStorageScope(): "cloud" | "guest" {
+export function getProjectStorageScope(): "demo" | "cloud" | "guest" {
+  if (getDemoSessionActive()) return "demo";
   if (!getSupabaseConfig()) return "guest";
   return hasAuthCookie(getDocumentCookieNames(), getSupabaseAuthStorageKey()) ? "cloud" : "guest";
 }

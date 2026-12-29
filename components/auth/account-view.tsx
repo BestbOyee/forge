@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LogIn, LogOut, ShieldCheck, UserPlus, UserRound } from "lucide-react";
+import { LogIn, LogOut, Play, ShieldCheck, UserPlus, UserRound } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -31,14 +31,17 @@ import {
   validateSignInInput,
   validateSignUpInput,
 } from "@/lib/auth/validation";
+import { DEMO_PROJECT_ID } from "@/lib/demo/config";
 import { useAuth } from "./auth-context";
 import { useHydrated } from "./use-hydrated";
 import { GuestImportCard } from "./guest-import-card";
 
-type Mode = "signin" | "signup" | "reset" | "new-password";
+type Mode = "signin" | "signup" | "reset" | "new-password" | "demo";
 
 function parseMode(value: string | null): Mode {
-  if (value === "signup" || value === "reset" || value === "new-password") return value;
+  if (value === "signup" || value === "reset" || value === "new-password" || value === "demo") {
+    return value;
+  }
   return "signin";
 }
 
@@ -63,7 +66,7 @@ function AccountViewContent({
   linkError: boolean;
 }) {
   const router = useRouter();
-  const { ready, configured, user, notice, signOut } = useAuth();
+  const { ready, configured, mode: authMode, user, notice, signOut } = useAuth();
   const hydrated = useHydrated();
   const [mode, setMode] = useState<Mode>(() => parseMode(paramMode));
   const [signingOut, setSigningOut] = useState(false);
@@ -76,6 +79,11 @@ function AccountViewContent({
 
   function goToProjects() {
     router.replace("/projects");
+    router.refresh();
+  }
+
+  function goToDemoProject() {
+    router.replace(`/projects/${DEMO_PROJECT_ID}`);
     router.refresh();
   }
 
@@ -100,14 +108,50 @@ function AccountViewContent({
     );
   }
 
-  const showSignedIn = Boolean(user) && mode !== "new-password";
+  if (authMode === "demo") {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <PageHeader
+          eyebrow="Account"
+          title="Account"
+          description="Public demo workspace. Use the DEMO bar to reset or exit."
+        />
+        <Card>
+          <CardHeader>
+            <div>
+              <SectionLabel className="text-warn">DEMO session</SectionLabel>
+              <CardTitle as="h2" className="mt-1 text-base">
+                Demo workspace active
+              </CardTitle>
+              <CardDescription>
+                You are using the public DEMO account (DEMO / DEMO). No registration is needed.
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm leading-relaxed text-ink-muted">
+              Demo projects are saved in an isolated workspace in this browser. They never change
+              guest projects or registered users&apos; cloud projects. Account settings are hidden
+              in demo mode.
+            </p>
+            <p className="text-xs leading-relaxed text-ink-faint">
+              Use the DEMO bar above to open the example project, reset the demo, or exit at any
+              time. Guest and Create account remain available after you exit.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const showSignedIn = authMode === "registered" && Boolean(user) && mode !== "new-password" && mode !== "demo";
 
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
         eyebrow="Account"
         title="Account"
-        description="Continue as a guest, or sign in to save projects to your account."
+        description="Continue as a guest, try the public demo, or sign in to save projects to your account."
       />
 
       {!configured ? (
@@ -169,7 +213,7 @@ function AccountViewContent({
         </>
       ) : (
         <>
-          {!user ? (
+          {!user || mode === "demo" ? (
             <div
               className="mb-4 flex flex-wrap items-center gap-2"
               role="group"
@@ -199,6 +243,18 @@ function AccountViewContent({
                 <UserPlus className="h-3.5 w-3.5" aria-hidden />
                 Create account
               </button>
+              <button
+                type="button"
+                aria-pressed={mode === "demo"}
+                onClick={() => selectMode("demo")}
+                className={buttonClasses({
+                  variant: mode === "demo" ? "outline" : "ghost",
+                  size: "sm",
+                })}
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden />
+                Demo account
+              </button>
               <Link
                 href="/dashboard"
                 className={buttonClasses({ variant: "ghost", size: "sm" })}
@@ -224,6 +280,7 @@ function AccountViewContent({
               onRequestReset={() => selectMode("reset")}
             />
           ) : null}
+          {mode === "demo" ? <DemoSignInForm onEntered={goToDemoProject} /> : null}
 
           {!user && mode !== "new-password" ? (
             <Card className="mt-5">
@@ -244,6 +301,98 @@ function AccountViewContent({
         </>
       )}
     </div>
+  );
+}
+
+function DemoSignInForm({ onEntered }: { onEntered: () => void }) {
+  const { enterDemo } = useAuth();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    const nextErrors: Record<string, string> = {};
+    if (!username.trim()) nextErrors.username = "Enter the demo username.";
+    if (!password) nextErrors.password = "Enter the demo password.";
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+    setBusy(true);
+    const result = await enterDemo(username, password);
+    setBusy(false);
+    if (result.error) {
+      setFormError(result.error);
+      return;
+    }
+    setPassword("");
+    onEntered();
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div>
+          <SectionLabel className="text-warn">Public demo</SectionLabel>
+          <CardTitle as="h2" className="mt-1">
+            Demo account
+          </CardTitle>
+          <CardDescription>
+            Enter the prepared demo workspace without registering. Demo activity stays isolated
+            from guest and registered projects.
+          </CardDescription>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Alert tone="info" title="Demo credentials">
+          Username: <strong>DEMO</strong> · Password: <strong>DEMO</strong>. This is a public
+          demo account. Do not store private data in it.
+        </Alert>
+        {formError ? (
+          <Alert tone="danger" role="alert">
+            {formError}
+          </Alert>
+        ) : null}
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <Field label="Username" htmlFor="demo-username" error={errors.username}>
+            <Input
+              id="demo-username"
+              name="demo-username"
+              type="text"
+              autoComplete="username"
+              placeholder="DEMO"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              aria-invalid={errors.username ? true : undefined}
+              disabled={busy}
+            />
+          </Field>
+          <Field label="Password" htmlFor="demo-password" error={errors.password}>
+            <Input
+              id="demo-password"
+              name="demo-password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="DEMO"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              aria-invalid={errors.password ? true : undefined}
+              disabled={busy}
+            />
+          </Field>
+          <Button type="submit" loading={busy}>
+            <Play className="h-4 w-4" aria-hidden />
+            Enter demo workspace
+          </Button>
+        </form>
+        <p className="text-xs leading-relaxed text-ink-faint">
+          The demo includes a prepared rover project with a roadmap, build tasks, measurements,
+          and test evidence. Use the DEMO bar after sign-in to reset or exit at any time.
+        </p>
+      </CardContent>
+    </Card>
   );
 }
 

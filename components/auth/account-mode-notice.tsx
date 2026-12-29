@@ -16,9 +16,19 @@ export function AccountModeNotice({
   className?: string;
   showRegistered?: boolean;
 }) {
-  const { ready, user, configured } = useAuth();
+  const { ready, mode, user, configured } = useAuth();
   const hydrated = useHydrated();
   if (!hydrated || !ready) return null;
+
+  if (mode === "demo") {
+    return (
+      <Alert tone="warn" title="DEMO session" className={className}>
+        This is a public demo workspace. Demo changes stay in this browser and are isolated from
+        guest and registered projects. Use Reset demo in the DEMO bar to restore the example
+        project.
+      </Alert>
+    );
+  }
 
   if (user) {
     if (!showRegistered) return null;

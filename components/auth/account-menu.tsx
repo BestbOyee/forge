@@ -3,20 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Cloud, LogIn, LogOut, UserPlus, UserRound } from "lucide-react";
-import { buttonClasses } from "@/components/ui/button";
-import { Button } from "@/components/ui/button";
+import { ChevronDown, Cloud, LogIn, LogOut, Play, UserPlus, UserRound } from "lucide-react";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils/format";
 import { useAuth } from "./auth-context";
 import { useHydrated } from "./use-hydrated";
 
 /**
  * Header account entry point.
- * Guests see a visible "Guest" indicator and can continue, sign in, or create
- * an account. Registered users see their email and a sign-out action.
+ * Guests see a visible "Guest" indicator and can continue, sign in, try the
+ * demo, or create an account. Registered users see their email and sign out.
+ * Demo sessions are clearly labelled DEMO.
  */
 export function AccountMenu() {
-  const { ready, user, notice, signOut } = useAuth();
+  const { ready, mode, user, notice, signOut } = useAuth();
   const hydrated = useHydrated();
   const resolved = hydrated && ready;
   const [open, setOpen] = useState(false);
@@ -57,9 +57,10 @@ export function AccountMenu() {
     router.refresh();
   }
 
-  const isGuest = !user;
+  const isDemo = resolved && mode === "demo";
+  const isGuest = !isDemo && !user;
   const email = user?.email ?? "";
-  const statusLabel = !resolved ? "Account" : isGuest ? "Guest" : "Account";
+  const statusLabel = !resolved ? "Account" : isDemo ? "DEMO" : isGuest ? "Guest" : "Account";
 
   return (
     <div ref={containerRef} className="relative order-2 ml-auto sm:order-3 sm:ml-0">
@@ -70,9 +71,11 @@ export function AccountMenu() {
         aria-label={
           !resolved
             ? "Account menu"
-            : isGuest
-              ? "Account menu. Current mode: Guest"
-              : `Account menu for ${email || "registered user"}`
+            : isDemo
+              ? "Demo account menu. Current session: DEMO"
+              : isGuest
+                ? "Account menu. Current mode: Guest"
+                : `Account menu for ${email || "registered user"}`
         }
         onClick={() => {
           setError(null);
@@ -80,18 +83,22 @@ export function AccountMenu() {
         }}
         className={cn(
           "flex h-9 items-center gap-2 rounded-md border px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
-          isGuest
-            ? "border-line bg-surface-raised text-ink hover:border-line-strong"
-            : "border-accent/40 bg-accent/10 text-ink hover:border-accent/60",
+          isDemo
+            ? "border-warn/50 bg-warn-soft text-ink hover:border-warn/70"
+            : isGuest
+              ? "border-line bg-surface-raised text-ink hover:border-line-strong"
+              : "border-accent/40 bg-accent/10 text-ink hover:border-accent/60",
         )}
       >
-        {isGuest ? (
+        {isDemo ? (
+          <Play className="h-4 w-4 text-warn" aria-hidden />
+        ) : isGuest ? (
           <UserRound className="h-4 w-4 text-ink-muted" aria-hidden />
         ) : (
           <Cloud className="h-4 w-4 text-accent" aria-hidden />
         )}
         <span className="hidden max-w-[12rem] truncate sm:inline">{statusLabel}</span>
-        <span className="sm:hidden">{!resolved ? "Account" : isGuest ? "Guest" : "Account"}</span>
+        <span className="sm:hidden">{!resolved ? "Account" : isDemo ? "DEMO" : isGuest ? "Guest" : "Account"}</span>
         {notice ? (
           <span
             className="h-1.5 w-1.5 rounded-full bg-warn"
@@ -108,9 +115,36 @@ export function AccountMenu() {
       {open ? (
         <div
           className="absolute right-0 z-50 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface p-4 shadow-2xl"
-          aria-label={isGuest ? "Guest account menu" : "Registered account menu"}
+          aria-label={
+            isDemo
+              ? "Demo account menu"
+              : isGuest
+                ? "Guest account menu"
+                : "Registered account menu"
+          }
         >
-          {isGuest ? (
+          {isDemo ? (
+            <>
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-warn">
+                DEMO session
+              </p>
+              <p className="mt-1 text-sm font-medium text-ink">Public demo workspace</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+                Demo changes stay in this browser and are isolated from guest and registered
+                projects. Use the DEMO bar to reset or exit at any time.
+              </p>
+              <div className="mt-3 flex flex-col gap-1.5">
+                <Link
+                  href="/account"
+                  onClick={() => setOpen(false)}
+                  className={buttonClasses({ variant: "secondary", size: "sm", className: "w-full" })}
+                >
+                  <Play className="h-3.5 w-3.5" aria-hidden />
+                  Demo account page
+                </Link>
+              </div>
+            </>
+          ) : isGuest ? (
             <>
               <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
                 Guest mode
@@ -136,6 +170,14 @@ export function AccountMenu() {
                 >
                   <LogIn className="h-3.5 w-3.5" aria-hidden />
                   Sign in
+                </Link>
+                <Link
+                  href="/account?mode=demo"
+                  onClick={() => setOpen(false)}
+                  className={buttonClasses({ variant: "outline", size: "sm", className: "w-full" })}
+                >
+                  <Play className="h-3.5 w-3.5" aria-hidden />
+                  Demo account
                 </Link>
                 <Link
                   href="/dashboard"

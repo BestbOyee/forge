@@ -61,6 +61,12 @@ API routes. Registered users get persistent cookie sessions, password reset, opt
 verification, row-level security, and an optional verified import of guest projects. Guest mode
 stays available when Supabase is not configured or unreachable.
 
+Phase 14 adds a **public DEMO account** for hackathon judges and live demonstrations. The
+credentials **DEMO / DEMO** open a prepared rover project with a roadmap, build tasks,
+measurements, tests, and progress. Demo projects live in an isolated browser workspace, never
+call Supabase or read registered users' data, and can be reset or exited from a persistent DEMO
+bar. DEMO / DEMO is public and must never protect private data.
+
 Supported disciplines (extensible): Robotics & Electronics, Aerospace, Mechanical, Environmental.
 
 ## Stack
@@ -598,7 +604,7 @@ subsystem; it connects the existing Phase 1–6 features through one determinist
 
 ## Accounts and cloud persistence (Phase 13)
 
-FORGE supports two account modes without changing the engineering workflow.
+FORGE supports guest, registered, and demo sessions without changing the engineering workflow.
 
 ### Guest mode
 
@@ -620,6 +626,28 @@ FORGE supports two account modes without changing the engineering workflow.
   email verification and recovery links.
 - No social login, team accounts, or profile pages. The header shows the signed-in email, a
   sign-out action, and an expired-session notice with a sign-in-again link.
+
+### Public DEMO account (Phase 14)
+
+- Open **Demo account** from the landing page, guest menu, or Account page (`/account?mode=demo`).
+- Use the public credentials **Username: DEMO**, **Password: DEMO**. Demo is a dedicated login
+  option and does not require registration. No Supabase account is used or created.
+- Signing in opens the prepared **Obstacle-Aware Delivery Rover** project directly. It includes
+  constraints, components, budget, feasibility and compatibility checks, a multi-stage build
+  plan, completed and in-progress tasks, measurements, build logs, a physical test, an open
+  issue, and a saved simulation experiment.
+- The session is labelled **DEMO** in the header, a persistent DEMO bar, page notices, and the
+  Account page. The DEMO bar always shows **Open demo project**, **Reset demo**, and **Exit Demo**.
+- Demo projects use `forge.demo.projects.v1`, separate from guest storage (`forge.projects.v1`)
+  and from Supabase. `getProjectStorageScope()` selects demo storage first, so demo reads and
+  writes never call the cloud project API and never change guest or registered projects.
+- Account settings and sign-in forms are hidden while DEMO is active. Reset demo replaces the demo
+  storage with a fresh copy of the example project. Exit Demo clears the demo session and returns
+  to the landing page without touching guest or registered data.
+- **Security note:** DEMO / DEMO is public and intentionally not secure authentication. It is only
+  a local demo experience. The demo code never uses Supabase credentials or a privileged key.
+- Tests: `tests/demo.test.ts`, `tests/demo-ui.test.tsx`, `e2e/phase14.spec.ts`, plus demo cases in
+  `tests/accounts-ui.test.tsx` and `tests/auth-provider.test.tsx`.
 
 ### Cloud project persistence
 
@@ -752,6 +780,7 @@ lib/
   auth/          Auth validation/error mapping, browser/SSR clients, session scope,
                  account actions, guest import, callback helper
   migration/     Guest-project import helper and per-user migration decisions
+  demo/          Public demo session config, isolated demo storage, and prepared example project
   validation/    Zod schemas for user input, project records, and assistant context
   utils/         Formatting, IDs, client fetch helper, API route helpers
 types/           Engineering, AI, and project domain types
@@ -918,6 +947,9 @@ schema, but stalled on schema-constrained structured output, which is why it is 
 
 ## Data and privacy notes
 
+- **DEMO mode:** projects use a separate browser key (`forge.demo.projects.v1`) and a browser demo
+  marker. DEMO / DEMO is public and is not used to access Supabase or private data. Reset demo
+  restores the prepared example; Exit Demo clears only the demo session.
 - **Guest mode:** all project data (compatibility results, component history, build plans,
   blueprint versions, project changes, task history, troubleshooting records, simulation
   experiments, and Build Workspace records) stays in this browser only (`localStorage`, key

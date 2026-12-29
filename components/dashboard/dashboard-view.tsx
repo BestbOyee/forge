@@ -72,7 +72,7 @@ export function DashboardView() {
 function DashboardViewContent() {
   const [projects, setProjects] = useState<EngineeringProject[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { user } = useAuth();
+  const { mode } = useAuth();
 
   useEffect(() => {
     let cancelled = false;
@@ -162,7 +162,13 @@ function DashboardViewContent() {
                 <StatTile
                   label="Projects"
                   value={String(projects.length)}
-                  hint={user ? "Saved to your account." : "Saved in this browser only."}
+                  hint={
+                    mode === "registered"
+                      ? "Saved to your account."
+                      : mode === "demo"
+                        ? "Demo workspace — reset anytime."
+                        : "Saved in this browser only."
+                  }
                 />
                 <StatTile
                   label="Active"
