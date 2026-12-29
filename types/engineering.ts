@@ -45,6 +45,17 @@ export type ComponentCategory = (typeof COMPONENT_CATEGORIES)[number];
 export const VERIFICATION_STATUSES = ["ai-estimated", "unverified", "verified"] as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 
+/**
+ * Shared evidence/confidence labels used across the blueprint, components,
+ * feasibility, simulations, and report: 
+ * - verified: supported by a recorded source or documented measurement.
+ * - estimated: calculated or approximated from available information.
+ * - assumed: used because information is missing.
+ * - unknown: not enough information for a reliable claim.
+ */
+export const EVIDENCE_CONFIDENCE_LEVELS = ["verified", "estimated", "assumed", "unknown"] as const;
+export type EvidenceConfidence = (typeof EVIDENCE_CONFIDENCE_LEVELS)[number];
+
 export const RISK_SEVERITIES = ["low", "medium", "high"] as const;
 export type RiskSeverity = (typeof RISK_SEVERITIES)[number];
 

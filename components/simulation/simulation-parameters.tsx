@@ -12,6 +12,8 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, SectionLabel } from "@/components/ui/card";
 import { ROVER_ARENA } from "@/lib/simulation/constants";
+import { simulationParameterConfidence } from "@/lib/engineering/labels";
+import { EvidenceLabelBadge } from "@/components/engineering/badges";
 import { createId } from "@/lib/utils/id";
 
 const SOURCE_TONES: Record<ParameterSourceInfo["source"], BadgeTone> = {
@@ -38,8 +40,15 @@ export function SourceTag({ info }: { info: ParameterSourceInfo | undefined }) {
               ? "From experiment"
               : "Model default";
   return (
-    <span title={info.note ? `${info.label}. ${info.note}` : info.label}>
+    <span
+      className="inline-flex flex-wrap items-center justify-end gap-1"
+      title={info.note ? `${info.label}. ${info.note}` : info.label}
+    >
       <Badge tone={SOURCE_TONES[info.source]}>{label}</Badge>
+      <EvidenceLabelBadge
+        label={simulationParameterConfidence(info)}
+        detail={info.note ?? info.label}
+      />
     </span>
   );
 }
@@ -143,6 +152,11 @@ function ParameterField({
         </select>
       )}
       <p className="text-[11px] leading-relaxed text-ink-faint">{parameter.description}</p>
+      {source?.note ? (
+        <p className="text-[11px] leading-relaxed text-ink-faint">
+          <span className="font-medium text-ink-muted">Input note ({source.label}):</span> {source.note}
+        </p>
+      ) : null}
       {error ? (
         <p id={errorId} role="alert" className="rounded border border-danger/30 bg-danger-soft px-2 py-1.5 text-xs text-danger">
           {error}

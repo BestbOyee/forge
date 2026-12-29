@@ -95,10 +95,30 @@ function initialProjectMode(value: string | null): ProjectMode {
   return value === "team" ? "team" : "individual";
 }
 
+function initialExperienceLevel(value: string | null): ExperienceLevel {
+  return value && (EXPERIENCE_LEVELS as ReadonlyArray<string>).includes(value)
+    ? (value as ExperienceLevel)
+    : "beginner";
+}
+
 function initialBudget(value: string | null): string {
   if (!value) return "";
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? String(parsed) : "";
+}
+
+function initialHoursPerWeek(value: string | null): string {
+  if (!value) return "";
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 && parsed <= 168 ? String(parsed) : "";
+}
+
+function initialWeeks(value: string | null): string {
+  if (!value) return "";
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && Number.isInteger(parsed) && parsed > 0 && parsed <= 520
+    ? String(parsed)
+    : "";
 }
 
 interface ValidationResult {
@@ -120,10 +140,14 @@ export function NewProjectWizard() {
   const [projectMode, setProjectMode] = useState<ProjectMode>(() =>
     initialProjectMode(searchParams.get("mode")),
   );
-  const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>("beginner");
+  const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>(() =>
+    initialExperienceLevel(searchParams.get("experience")),
+  );
   const [budgetInput, setBudgetInput] = useState(() => initialBudget(searchParams.get("budget")));
-  const [hoursPerWeekInput, setHoursPerWeekInput] = useState("");
-  const [weeksInput, setWeeksInput] = useState("");
+  const [hoursPerWeekInput, setHoursPerWeekInput] = useState(() =>
+    initialHoursPerWeek(searchParams.get("hours")),
+  );
+  const [weeksInput, setWeeksInput] = useState(() => initialWeeks(searchParams.get("weeks")));
   const [toolsInput, setToolsInput] = useState(() => searchParams.get("tools") ?? "");
   const [materialsInput, setMaterialsInput] = useState(() => searchParams.get("materials") ?? "");
   const [softwareInput, setSoftwareInput] = useState(() => searchParams.get("software") ?? "");

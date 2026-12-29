@@ -80,6 +80,16 @@
   mask-image: radial-gradient(ellipse 85% 75% at 50% 0%, black 35%, transparent 78%);
 }
 
+/* Soft engineering glow and grid used behind primary roadmap and blueprint panels. */
+@utility bg-forge-panel {
+  background-image:
+    radial-gradient(58% 95% at 88% 0%, rgb(255 122 26 / 0.12), transparent 68%),
+    radial-gradient(46% 80% at 0% 100%, rgb(108 182 255 / 0.06), transparent 72%),
+    linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: auto, auto, 44px 44px, 44px 44px;
+}
+
 /* Thin scrollbars inside chat panels. */
 @utility scrollbar-subtle {
   scrollbar-width: thin;

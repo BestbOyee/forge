@@ -5,6 +5,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  BookOpen,
   Bot,
   Check,
   CircleCheck,
@@ -46,7 +47,6 @@ import type { EngineeringProject, ProjectConstraints } from "@/types/project";
 import type {
   WorkflowAction,
   WorkflowActivityItem,
-  WorkflowAttentionItem,
   WorkflowStageId,
   WorkflowToolId,
 } from "@/types/workflow";
@@ -143,7 +143,7 @@ import { SimulationLab } from "@/components/simulation/simulation-lab";
 import { BuildWorkspace } from "@/components/build/build-workspace";
 import { ProposalList } from "@/components/build/proposals-panel";
 import { ActivityPanel } from "@/components/workflow/activity-panel";
-import { OverviewPanel } from "@/components/workflow/overview-panel";
+import { ProjectBlueprintView } from "@/components/workflow/project-blueprint-view";
 import { ProjectSettings } from "@/components/workflow/project-settings";
 import type {
   ProjectSettingsPatch,
@@ -153,7 +153,7 @@ import { RoadmapView } from "@/components/workflow/roadmap-view";
 import { StageWorkspace } from "@/components/workflow/stage-workspace";
 import type { StageToolRenderOptions } from "@/components/workflow/stage-workspace";
 
-type PrimaryTabId = "overview" | "roadmap" | "current-stage" | "activity" | "settings";
+type PrimaryTabId = "blueprint" | "roadmap" | "current-stage" | "activity" | "settings";
 type LegacyTabId = Exclude<WorkflowToolId, "report">;
 type TabId = PrimaryTabId | LegacyTabId;
 
@@ -162,8 +162,8 @@ const PRIMARY_TABS: {
   label: string;
   icon: typeof LayoutDashboard;
 }[] = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "roadmap", label: "Roadmap", icon: Route },
+  { id: "blueprint", label: "Blueprint", icon: BookOpen },
   { id: "current-stage", label: "Current Stage", icon: Target },
   { id: "activity", label: "Activity", icon: ListTree },
   { id: "settings", label: "Project Settings", icon: Wrench },
@@ -210,8 +210,11 @@ function constraintsFromProject(project: EngineeringProject, titleOverride?: str
 export function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<EngineeringProject | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
-  const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [activeTab, setActiveTab] = useState<TabId>("roadmap");
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [expandedStageOverride, setExpandedStageOverride] = useState<
+    WorkflowStageId | null | "default"
+  >("default");
   // Phase 7: the selected roadmap stage and optional tool/section focus inside it.
   const [selectedStageId, setSelectedStageId] = useState<WorkflowStageId | null>(null);
   const [stageToolFocus, setStageToolFocus] = useState<WorkflowToolId | null>(null);
@@ -978,6 +981,13 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     await persist(next);
   }
 
+  function handleToggleStage(stageId: WorkflowStageId) {
+    setExpandedStageOverride((current) => {
+      const active = current === "default" ? roadmap.currentStageId : current;
+      return active === stageId ? null : stageId;
+    });
+  }
+
   function openPrimaryTab(tab: PrimaryTabId) {
     setAdvancedOpen(false);
     if (tab === "current-stage") {
@@ -1037,10 +1047,6 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
       void handleGenerateBuildPlan(true);
     }
     openStageFocus(action.targetStageId, action.tool, action.buildSection, action.taskId);
-  }
-
-  function handleAttentionItem(item: WorkflowAttentionItem) {
-    openStageFocus(item.targetStageId, item.tool, item.buildSection, item.taskId);
   }
 
   function handleActivityItem(item: WorkflowActivityItem) {
@@ -1253,6 +1259,10 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   /* Phase 7: unified roadmap and phase-embedded tools                      */
   /* ---------------------------------------------------------------------- */
   const roadmap = buildProjectRoadmap(project);
+  const expandedStageId =
+    expandedStageOverride === "default"
+      ? (roadmap.currentStageId ?? roadmap.stages[0]?.id ?? null)
+      : expandedStageOverride;
   const stageForWorkspace =
     (selectedStageId ? roadmap.stages.find((stage) => stage.id === selectedStageId) : null) ??
     roadmap.currentStage ??
@@ -1740,7 +1750,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     return null;
   };
   const isPrimaryTab =
-    activeTab === "overview" ||
+    activeTab === "blueprint" ||
     activeTab === "roadmap" ||
     activeTab === "current-stage" ||
     activeTab === "activity" ||
@@ -1866,7 +1876,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
             aria-controls="advanced-tools-panel"
             onClick={() => {
               if (advancedOpen && ADVANCED_TABS.some((tab) => tab.id === activeTab)) {
-                setActiveTab("overview");
+                setActiveTab("blueprint");
               }
               setAdvancedOpen((value) => !value);
             }}
@@ -1886,8 +1896,8 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
             className="rounded-md border border-line bg-surface-subtle/50 p-2.5"
           >
             <p className="mb-2 text-[11px] leading-relaxed text-ink-faint">
-              Direct access to the full engineering tools. Phases stay available through the five
-              project sections and use the same saved project record.
+              Direct access to the full engineering tools. The roadmap and blueprint organize the same
+              saved project record; advanced tools open the detailed editors.
             </p>
             <div
               role="tablist"
@@ -1998,25 +2008,19 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
           tabIndex={0}
           className="space-y-5 focus-visible:outline-none"
         >
-          {activeTab === "overview" ? (
-            <OverviewPanel
-              roadmap={roadmap}
-              onAction={handleWorkflowAction}
-              onAttention={handleAttentionItem}
-              onOpenStage={(stageId) => openStageFocus(stageId, null)}
-              onOpenRoadmap={() => openPrimaryTab("roadmap")}
-              onOpenActivity={() => openPrimaryTab("activity")}
-              onOpenReport={() => openStageFocus("improve", "report")}
-            />
-          ) : null}
+          {activeTab === "blueprint" ? <ProjectBlueprintView project={project} /> : null}
 
           {activeTab === "roadmap" ? (
             <RoadmapView
               project={project}
               roadmap={roadmap}
-              selectedStageId={selectedStageId ?? roadmap.currentStageId}
-              onSelectStage={(stageId) => openStageFocus(stageId, null)}
-              onOpenCurrentStage={() => openPrimaryTab("current-stage")}
+              expandedStageId={expandedStageId}
+              onToggleStage={handleToggleStage}
+              onAction={handleWorkflowAction}
+              onOpenStageTools={(stageId) => {
+                const stage = roadmap.stages.find((item) => item.id === stageId);
+                openStageFocus(stageId, stage?.primaryTool ?? null);
+              }}
             />
           ) : null}
 

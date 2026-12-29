@@ -19,7 +19,7 @@ describe("Phase 7 unified project experience", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows the concise header, five project sections, and overview priorities without the old tab wall", async () => {
+  it("shows the roadmap as the primary view, opens the blueprint, and keeps advanced tools hidden", async () => {
     await getProjectRepository().save(makeProject());
     const user = userEvent.setup();
     render(<ProjectWorkspace projectId="proj-1" />);
@@ -32,9 +32,10 @@ describe("Phase 7 unified project experience", () => {
       screen.getAllByRole("progressbar", { name: "Overall project progress" }).length,
     ).toBeGreaterThan(0);
     expect(screen.getAllByRole("tab")).toHaveLength(5);
-    for (const label of [/^Overview/, /^Roadmap/, /^Current Stage/, /^Activity/, /^Project Settings/]) {
+    for (const label of [/^Roadmap/, /^Blueprint/, /^Current Stage/, /^Activity/, /^Project Settings/]) {
       expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
     }
+    expect(screen.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("tab", { name: /^Build Plan/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Advanced tools/i })).toHaveAttribute(
       "aria-expanded",
@@ -43,10 +44,22 @@ describe("Phase 7 unified project experience", () => {
 
     expect(screen.getByText("Continue your project")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Engineering roadmap" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Attention required" })).toBeInTheDocument();
-    expect(screen.getByText("Recent activity")).toBeInTheDocument();
-    expect(screen.getByText("Run compatibility checks")).toBeInTheDocument();
+    expect(screen.getAllByText("Run compatibility checks").length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: "Run checks" }).length).toBeGreaterThan(0);
+
+    // Blueprint consolidates overview, parts, costs, tools, constraints, and architecture.
+    await user.click(screen.getByRole("tab", { name: /^Blueprint/ }));
+    expect(screen.getByRole("heading", { name: "Project blueprint" })).toBeInTheDocument();
+    for (const heading of [
+      "Components & materials",
+      "Budget & estimated costs",
+      "Tools & equipment",
+      "Constraints & safety",
+      "System architecture & relationships",
+    ]) {
+      expect(screen.getByRole("heading", { name: heading })).toBeInTheDocument();
+    }
+    expect(screen.getByText("System overview")).toBeInTheDocument();
 
     // Advanced tools expand on demand and collapse back to the primary sections.
     await user.click(screen.getByRole("button", { name: /Advanced tools/i }));
@@ -81,31 +94,57 @@ describe("Phase 7 unified project experience", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the visual roadmap and opens a selected stage with its simulation embedded", async () => {
+  it("expands a roadmap stage inline, keeps the roadmap open, and connects to its full stage tools", async () => {
     await getProjectRepository().save(makeProject());
     const user = userEvent.setup();
     render(<ProjectWorkspace projectId="proj-1" />);
 
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
-    await user.click(screen.getByRole("tab", { name: /^Roadmap/ }));
     expect(screen.getByText("Blocked in Design")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /^Open .* stage, / })).toHaveLength(7);
     expect(
-      screen.getByRole("button", { name: "Open Define stage, Completed" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Design stage, Blocked" })).toBeInTheDocument();
+      screen.getAllByRole("button", { name: /(Expand|Collapse) .* stage, / }),
+    ).toHaveLength(7);
     expect(
-      screen.getByRole("button", { name: "Open Simulate stage, Upcoming" }),
+      screen.getByRole("button", { name: "Expand Define stage, Completed" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Collapse Design stage, Blocked" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Expand Simulate stage, Upcoming" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
 
-    await user.click(screen.getByRole("button", { name: "Open Simulate stage, Upcoming" }));
+    const simulateButton = screen.getByRole("button", {
+      name: "Expand Simulate stage, Upcoming",
+    });
+    await user.click(simulateButton);
+    expect(screen.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.getByRole("button", { name: "Collapse Simulate stage, Upcoming" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Expand Design stage, Blocked" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.getByText("Latest prediction")).toBeInTheDocument();
+    expect(screen.getByText("Open full stage tools")).toBeInTheDocument();
+
+    // Collapsing and reopening keeps the same project state.
+    await user.click(screen.getByRole("button", { name: "Collapse Simulate stage, Upcoming" }));
+    expect(screen.getByRole("button", { name: "Expand Simulate stage, Upcoming" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Expand Simulate stage, Upcoming" }));
+    await user.click(screen.getByRole("button", { name: "Open full stage tools" }));
     expect(screen.getByRole("tab", { name: /^Current Stage/ })).toHaveAttribute(
       "aria-selected",
       "true",
     );
     expect(await screen.findByRole("heading", { level: 2, name: "Simulate" })).toBeInTheDocument();
-    expect(screen.getByText(/Why this matters:/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Open Simulation Lab" }));
     expect(await screen.findByText("Interactive Engineering Simulation Lab")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Save experiment/ }).length).toBeGreaterThan(0);
   });

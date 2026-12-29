@@ -835,7 +835,7 @@ export function SimulationLab({
           <p className="max-w-md pb-1 text-[11px] leading-relaxed text-ink-faint">
             {project
               ? project.blueprint
-                ? "Load project values reads linked catalog specifications. Missing values stay clearly marked as illustrative."
+                ? "Load project values reads linked catalog specifications. Every input shows its source and confidence label; missing values stay clearly marked as Assumed or Unknown."
                 : "This project has no engineering blueprint yet, so simulation values are illustrative examples."
               : "No project selected. Explore with illustrative values, or select a project to save experiments and apply design changes."}
           </p>

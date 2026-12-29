@@ -4,14 +4,25 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Printer } from "lucide-react";
 import type { EngineeringProject } from "@/types/project";
-import type { ProjectReport } from "@/types/build";
+import type {
+  MeasurementComparisonEntry,
+  ProjectReport,
+  ReportComponentEvidence,
+} from "@/types/build";
+import type { EvidenceConfidence } from "@/types/engineering";
 import { buildProjectReport } from "@/lib/build/report";
+import {
+  comparisonDeviationLabel,
+  comparisonDeviationLevel,
+} from "@/lib/build/comparisons";
 import { formatMeasurementValue } from "@/lib/build/units";
+import { EVIDENCE_CONFIDENCE_LABELS } from "@/lib/engineering/labels";
 import { getProjectRepository, ProjectStorageError } from "@/lib/storage/project-repository";
 import { formatDate, formatUsd } from "@/lib/utils/format";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
+import { EvidenceLabelBadge, EvidenceLegend } from "@/components/engineering/badges";
 import { formatDateTime } from "./shared-ui";
 
 function ReportSection({ title, children }: { title: string; children: React.ReactNode }) {
@@ -35,6 +46,116 @@ function BulletList({ items, empty = "None listed." }: { items: string[]; empty?
         <li key={`${index}-${item}`}>{item}</li>
       ))}
     </ul>
+  );
+}
+
+function measurementEvidenceLabel(entry: { valueKind: string } | { measurementValueKind?: string }): EvidenceConfidence {
+  const kind = "valueKind" in entry ? entry.valueKind : entry.measurementValueKind;
+  return kind === "measured" ? "verified" : kind ? "estimated" : "unknown";
+}
+
+function ReportComparisonBars({ entries }: { entries: MeasurementComparisonEntry[] }) {
+  const comparable = entries.filter(
+    (entry) =>
+      entry.comparable &&
+      entry.predictedConvertedToMeasurementUnit != null &&
+      Number.isFinite(entry.predictedConvertedToMeasurementUnit) &&
+      Number.isFinite(entry.measuredValue),
+  );
+  if (comparable.length === 0) return null;
+  const max = Math.max(
+    ...comparable.flatMap((entry) => [
+      Math.abs(entry.measuredValue),
+      Math.abs(entry.predictedConvertedToMeasurementUnit ?? 0),
+    ]),
+  ) || 1;
+  return (
+    <div className="mt-2 space-y-3 rounded-sm border border-line bg-surface-subtle p-3">
+      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+        Measured vs predicted (same unit; predicted is Estimated)
+      </p>
+      {comparable.map((entry) => {
+        const predicted = entry.predictedConvertedToMeasurementUnit ?? 0;
+        return (
+          <div key={entry.measurementId}>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-ink">{entry.measurementName}</span>
+              <span className="text-ink-faint">
+                Measured {formatMeasurementValue(entry.measuredValue, entry.measuredUnit)} · Predicted{" "}
+                {formatMeasurementValue(predicted, entry.measuredUnit)}
+              </span>
+            </div>
+            <div className="mt-1.5 space-y-1">
+              <div className="h-2 rounded-full bg-surface-raised">
+                <div
+                  className="h-2 rounded-full bg-accent"
+                  style={{ width: `${Math.max(2, (Math.abs(entry.measuredValue) / max) * 100)}%` }}
+                />
+              </div>
+              <div className="h-2 rounded-full bg-surface-raised">
+                <div
+                  className="h-2 rounded-full bg-info"
+                  style={{ width: `${Math.max(2, (Math.abs(predicted) / max) * 100)}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        );
+      })}
+      <div className="flex flex-wrap gap-3 text-[11px] text-ink-faint">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-3 rounded-full bg-accent" /> Measured (recorded)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-3 rounded-full bg-info" /> Predicted (Estimated model output)
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function ComponentEvidenceDetails({ item }: { item: ReportComponentEvidence }) {
+  const shownSpecs = item.specifications.slice(0, 8);
+  return (
+    <details className="mt-1">
+      <summary className="cursor-pointer text-[11px] text-info hover:text-ink">
+        Specifications and sources ({item.specifications.length} fields)
+      </summary>
+      {shownSpecs.length === 0 ? (
+        <p className="mt-1 text-[11px] text-ink-faint">No structured specifications recorded.</p>
+      ) : (
+        <ul className="mt-1 space-y-1 text-[11px]">
+          {shownSpecs.map((spec) => (
+            <li key={spec.id} className="flex flex-wrap items-center gap-1.5">
+              <span className="font-medium text-ink">{spec.label}:</span>
+              <span className="font-mono text-ink-muted">{spec.value}</span>
+              <EvidenceLabelBadge label={spec.confidence} />
+              {spec.sourceLabel ? (
+                spec.sourceUrl ? (
+                  <a
+                    href={spec.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="break-all text-info underline decoration-info/40 underline-offset-2 hover:text-ink"
+                  >
+                    {spec.sourceLabel}
+                  </a>
+                ) : (
+                  <span className="text-ink-faint">{spec.sourceLabel}</span>
+                )
+              ) : (
+                <span className="text-warn">No source recorded</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {item.specifications.length > shownSpecs.length ? (
+        <p className="mt-1 text-[11px] text-ink-faint">
+          Showing 8 of {item.specifications.length} fields. See the linked catalog page for all fields.
+        </p>
+      ) : null}
+    </details>
   );
 }
 
@@ -76,6 +197,13 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
 
       <p className="rounded-md border border-line bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-ink-muted">{report.disclaimer}</p>
 
+      <div className="rounded-md border border-line bg-surface-subtle px-3 py-2.5">
+        <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+          Evidence and confidence labels
+        </p>
+        <EvidenceLegend />
+      </div>
+
       <div className={`rounded-md border px-4 py-3.5 ${outcomeTone}`}>
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">Final outcome</p>
@@ -89,6 +217,41 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
           {report.summary.progress.constructionProgressPercent == null ? "no plan" : `${report.summary.progress.constructionProgressPercent}%`} · Measurements recorded: {report.summary.progress.measurementsRecorded}
         </p>
       </div>
+
+      <ReportSection title="Evidence and confidence summary">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-line text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                <th className="py-1.5 pr-2 font-medium">Area</th>
+                <th className="py-1.5 pr-2 font-medium">Claim</th>
+                <th className="py-1.5 pr-2 font-medium">Confidence</th>
+                <th className="py-1.5 pr-2 font-medium">Basis</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.evidenceSummary.items.map((item) => (
+                <tr key={item.id} className="border-b border-line/60 align-top">
+                  <td className="py-1.5 pr-2 font-medium text-ink">{item.area}</td>
+                  <td className="py-1.5 pr-2 text-ink-muted">{item.claim}</td>
+                  <td className="py-1.5 pr-2">
+                    <EvidenceLabelBadge label={item.confidence} />
+                  </td>
+                  <td className="py-1.5 pr-2 text-ink-faint">{item.basis}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap gap-1.5 text-[11px] text-ink-faint">
+          <span>Components by confidence:</span>
+          {(Object.keys(EVIDENCE_CONFIDENCE_LABELS) as EvidenceConfidence[]).map((label) => (
+            <span key={label} className="inline-flex items-center gap-1">
+              <EvidenceLabelBadge label={label} /> {report.evidenceSummary.componentCounts[label]}
+            </span>
+          ))}
+        </div>
+      </ReportSection>
 
       <ReportSection title="1. Original project objective and requirements">
         <p><span className="font-medium text-ink">Idea:</span> {report.project.originalIdea}</p>
@@ -120,6 +283,12 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
       </ReportSection>
 
       <ReportSection title="2. Engineering architecture and component selections">
+        {report.architecture.systemOverview ? (
+          <div>
+            <p className="font-medium text-ink">What was designed and why</p>
+            <p className="text-xs leading-relaxed text-ink-muted">{report.architecture.systemOverview}</p>
+          </div>
+        ) : null}
         {report.architecture.subsystems.length === 0 ? <EmptyLine>No subsystems recorded.</EmptyLine> : (
           <div className="space-y-2">
             {report.architecture.subsystems.map((subsystem) => (
@@ -132,16 +301,107 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
           </div>
         )}
         <div>
-          <p className="font-medium text-ink">Selected components</p>
-          {report.architecture.components.length === 0 ? <EmptyLine>No components listed.</EmptyLine> : (
-            <ul className="list-disc space-y-1 pl-5">
-              {report.architecture.components.map((component) => (
-                <li key={component.id}>
-                  {component.name} × {component.quantity} — {component.purpose}
-                  {component.subsystemName ? ` (${component.subsystemName})` : ""} · cost {component.estimatedCost == null ? "unknown" : formatUsd(component.estimatedCost)} · verification: {component.verificationStatus}
-                </li>
-              ))}
-            </ul>
+          <p className="font-medium text-ink">Component evidence, prices, and sources</p>
+          {report.componentEvidence.length === 0 ? <EmptyLine>No components listed.</EmptyLine> : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[880px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-line text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                    <th className="py-1.5 pr-2 font-medium">Component</th>
+                    <th className="py-1.5 pr-2 font-medium">Qty</th>
+                    <th className="py-1.5 pr-2 font-medium">Reference price</th>
+                    <th className="py-1.5 pr-2 font-medium">Evidence</th>
+                    <th className="py-1.5 pr-2 font-medium">Sources</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.componentEvidence.map((item) => {
+                    const architectureComponent = report.architecture.components.find(
+                      (component) => component.id === item.componentId,
+                    );
+                    return (
+                      <tr key={item.componentId} className="border-b border-line/60 align-top">
+                        <td className="py-1.5 pr-2 text-ink">
+                          <p className="font-medium">
+                            {item.name}
+                            {item.model ? ` (${item.model})` : ""}
+                          </p>
+                          {architectureComponent?.subsystemName ? (
+                            <p className="text-[11px] text-ink-faint">{architectureComponent.subsystemName}</p>
+                          ) : null}
+                          {architectureComponent?.purpose ? (
+                            <p className="mt-0.5 text-[11px] leading-relaxed text-ink-muted">
+                              {architectureComponent.purpose}
+                            </p>
+                          ) : null}
+                          {item.catalogHref ? (
+                            <a
+                              href={item.catalogHref}
+                              className="mt-0.5 inline-block text-[11px] text-info underline decoration-info/40 underline-offset-2 hover:text-ink"
+                            >
+                              Catalog record
+                            </a>
+                          ) : null}
+                          <ComponentEvidenceDetails item={item} />
+                        </td>
+                        <td className="py-1.5 pr-2 font-mono">{item.quantity}</td>
+                        <td className="py-1.5 pr-2">
+                          <p className="flex flex-wrap items-center gap-1.5 font-mono">
+                            {item.priceUsd == null ? "Unknown" : formatUsd(item.priceUsd)}
+                            <EvidenceLabelBadge label={item.priceConfidence} />
+                          </p>
+                          {item.priceBasis ? (
+                            <p className="mt-0.5 text-[11px] leading-relaxed text-ink-faint">{item.priceBasis}</p>
+                          ) : null}
+                        </td>
+                        <td className="py-1.5 pr-2">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <EvidenceLabelBadge label={item.confidence} />
+                            {item.catalogVerificationStatus ? (
+                              <Badge tone="outline" className="normal-case tracking-normal">
+                                Catalog: {item.catalogVerificationStatus.replace(/-/g, " ")}
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <p className="mt-1 text-[11px] leading-relaxed text-ink-faint">{item.note}</p>
+                        </td>
+                        <td className="py-1.5 pr-2">
+                          {item.sources.length === 0 ? (
+                            <p className="flex flex-wrap items-center gap-1.5 text-warn">
+                              No verifiable source recorded <EvidenceLabelBadge label="unknown" />
+                            </p>
+                          ) : (
+                            <ul className="space-y-1 text-[11px]">
+                              {item.sources.map((source) => (
+                                <li key={source.id}>
+                                  <span className="text-ink">
+                                    {source.publisher} — {source.title}
+                                  </span>
+                                  <span className="block text-ink-faint">
+                                    {source.type.replace(/-/g, " ")}
+                                    {source.accessedAt ? ` · accessed ${source.accessedAt}` : ""}
+                                  </span>
+                                  {source.url ? (
+                                    <a
+                                      href={source.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="block break-all text-info underline decoration-info/40 underline-offset-2 hover:text-ink"
+                                    >
+                                      {source.url}
+                                    </a>
+                                  ) : null}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
         <div>
@@ -180,9 +440,18 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
       <ReportSection title="3. Feasibility analysis (planning estimate)">
         {report.feasibility ? (
           <>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <EvidenceLabelBadge label="estimated" detail="Planning estimate from saved project data." />
+              <EvidenceLabelBadge label="assumed" detail="Duration and skill input assumptions come from the blueprint and student profile." />
+              <EvidenceLabelBadge label="unknown" detail="Missing budget, time, or unverified specifications limit the evaluation." />
+            </div>
             <p><span className="font-medium text-ink">Overall assessment:</span> {report.feasibility.status} — {report.feasibility.summary}</p>
             <p>Known estimated cost {report.feasibility.totalEstimatedCost == null ? "unknown" : formatUsd(report.feasibility.totalEstimatedCost)} against budget {report.feasibility.budget == null ? "not provided" : formatUsd(report.feasibility.budget)} (budget status: {report.feasibility.budgetStatus ?? "unknown"}).</p>
-            <p className="text-xs text-ink-faint">This is a deterministic planning estimate, not a physical validation or supplier quote.</p>
+            <p className="text-xs text-ink-faint">
+              This is a deterministic planning estimate, not a physical validation or supplier quote.
+              Capability and cost evidence is labelled per component in Section 2; assumptions are
+              listed in the feasibility report in the workspace.
+            </p>
           </>
         ) : (
           <EmptyLine>No feasibility report saved.</EmptyLine>
@@ -196,6 +465,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
               <div key={prediction.experimentId} className="rounded-sm border border-line bg-surface-subtle px-3 py-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <p className="font-medium text-ink">{prediction.experimentName} — {prediction.simulationName} (model {prediction.modelVersion})</p>
+                  <EvidenceLabelBadge label="estimated" detail="Simulation prediction, not a physical measurement." />
                   {prediction.outdated ? <Badge tone="warn">Outdated — design changed</Badge> : null}
                 </div>
                 <p className="mt-0.5 text-xs text-ink-faint">Saved {formatDateTime(prediction.createdAt)} · Configuration: {prediction.configSummary || "not summarized"}</p>
@@ -206,9 +476,43 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
                 ) : null}
                 <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs">
                   {prediction.outputs.map((output) => (
-                    <li key={output.id}>{output.label}: {output.value == null ? "not available" : `${output.value} ${output.unit}`}</li>
+                    <li key={output.id}>{output.label}: {output.value == null || !Number.isFinite(output.value) ? "not available" : `${output.value} ${output.unit}`}</li>
                   ))}
                 </ul>
+                {prediction.inputSources.length > 0 ? (
+                  <details className="mt-1.5 text-xs">
+                    <summary className="cursor-pointer text-[11px] text-ink-muted hover:text-ink">
+                      Simulation inputs and source confidence ({prediction.inputSources.length})
+                    </summary>
+                    <div className="mt-1 overflow-x-auto">
+                      <table className="w-full min-w-[520px] border-collapse text-left text-[11px]">
+                        <thead>
+                          <tr className="border-b border-line text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                            <th className="py-1 pr-2 font-medium">Parameter</th>
+                            <th className="py-1 pr-2 font-medium">Value</th>
+                            <th className="py-1 pr-2 font-medium">Source</th>
+                            <th className="py-1 pr-2 font-medium">Confidence</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {prediction.inputSources.map((input) => (
+                            <tr key={input.id} className="border-b border-line/60 align-top">
+                              <td className="py-1 pr-2 font-mono">{input.label}</td>
+                              <td className="py-1 pr-2 font-mono">{input.value}</td>
+                              <td className="py-1 pr-2 text-ink-faint">
+                                {input.sourceLabel ?? "No source recorded"}
+                                {input.sourceNote ? ` — ${input.sourceNote}` : ""}
+                              </td>
+                              <td className="py-1 pr-2">
+                                <EvidenceLabelBadge label={input.confidence} />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </details>
+                ) : null}
                 {prediction.assumptions.length > 0 ? <p className="mt-1 text-xs text-ink-faint">Assumptions: {prediction.assumptions.join("; ")}</p> : null}
                 {prediction.limitations.length > 0 ? <p className="mt-0.5 text-xs text-ink-faint">Limitations: {prediction.limitations.join("; ")}</p> : null}
               </div>
@@ -235,7 +539,19 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
                   <tr key={measurement.id} className="border-b border-line/60 align-top">
                     <td className="py-1.5 pr-2 text-ink">{measurement.name}</td>
                     <td className="py-1.5 pr-2 font-mono">{formatMeasurementValue(measurement.value, measurement.unit)}</td>
-                    <td className="py-1.5 pr-2">{measurement.valueKind} · {measurement.mode}</td>
+                    <td className="py-1.5 pr-2">
+                      <span className="flex flex-wrap items-center gap-1">
+                        <span>{measurement.valueKind} · {measurement.mode}</span>
+                        <EvidenceLabelBadge
+                          label={measurementEvidenceLabel(measurement)}
+                          detail={
+                            measurement.isActualMeasurement
+                              ? "Direct physical reading recorded by the student."
+                              : "Calculated or estimated value; not a direct physical measurement."
+                          }
+                        />
+                      </span>
+                    </td>
                     <td className="py-1.5 pr-2">
                       {[measurement.subsystemName, measurement.componentName, measurement.method, measurement.instrument, measurement.conditions, measurement.uncertainty, measurement.notes].filter(Boolean).join(" · ") || "—"}
                     </td>
@@ -254,51 +570,136 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
       <ReportSection title="6. Simulation vs. reality comparisons">
         {report.comparisons.length === 0 ? <EmptyLine>No simulation comparisons recorded.</EmptyLine> : (
           <div className="space-y-3">
-            {report.comparisons.map((comparison) => (
+            {report.comparisons.map((comparison) => {
+              const entries = comparison.comparisons.flatMap((experiment) => experiment.entries);
+              return (
               <div key={comparison.id} className="rounded-sm border border-line bg-surface-subtle px-3 py-2.5">
-                <p className="font-medium text-ink">
-                  {comparison.experiments.map((experiment) => experiment.experimentName).join(" vs ")} · conditions equivalent: {comparison.conditionsEquivalent}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="font-medium text-ink">
+                    {comparison.experiments.map((experiment) => experiment.experimentName).join(" vs ")} · conditions equivalent: {comparison.conditionsEquivalent}
+                  </p>
+                  <EvidenceLabelBadge label="estimated" detail="Predicted values are model estimates; measured values come from recorded physical measurements." />
+                </div>
+                <p className="mt-0.5 text-xs text-ink-faint">
+                  Comparison recorded {formatDateTime(comparison.createdAt)}
+                  {comparison.experiments[0]?.experimentCreatedAt
+                    ? ` · experiments saved ${comparison.experiments.map((experiment) => formatDateTime(experiment.experimentCreatedAt ?? experiment.capturedAt)).join(", ")}`
+                    : ""}
                 </p>
                 {comparison.conditionNotes ? <p className="mt-0.5 text-xs text-ink-muted">Condition notes: {comparison.conditionNotes}</p> : null}
+                <ReportComparisonBars entries={entries} />
                 <div className="mt-1.5 overflow-x-auto">
-                  <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                  <table className="w-full min-w-[860px] border-collapse text-left text-xs">
                     <thead>
                       <tr className="border-b border-line text-[10px] uppercase tracking-[0.08em] text-ink-faint">
-                        <th className="py-1 pr-2 font-medium">Measurement</th>
+                        <th className="py-1 pr-2 font-medium">Measurement, conditions &amp; timestamp</th>
                         <th className="py-1 pr-2 font-medium">Measured</th>
-                        <th className="py-1 pr-2 font-medium">Predicted</th>
+                        <th className="py-1 pr-2 font-medium">Predicted (Estimated)</th>
                         <th className="py-1 pr-2 font-medium">Difference</th>
                         <th className="py-1 pr-2 font-medium">% difference</th>
-                        <th className="py-1 pr-2 font-medium">Status</th>
+                        <th className="py-1 pr-2 font-medium">Status &amp; deviation</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {comparison.comparisons.flatMap((experiment) =>
-                        experiment.entries.map((entry) => (
+                      {comparison.comparisons.flatMap((experiment) => {
+                        const snapshot = comparison.experiments.find(
+                          (item) => item.experimentId === experiment.experimentId,
+                        );
+                        return experiment.entries.map((entry) => {
+                          const deviation = comparisonDeviationLevel(entry);
+                          const predicted =
+                            entry.predictedConvertedToMeasurementUnit != null &&
+                            Number.isFinite(entry.predictedConvertedToMeasurementUnit)
+                              ? formatMeasurementValue(
+                                  entry.predictedConvertedToMeasurementUnit,
+                                  entry.measuredUnit,
+                                )
+                              : entry.predictedValue != null && Number.isFinite(entry.predictedValue)
+                                ? `${entry.predictedValue} ${entry.predictedUnit ?? ""}`
+                                : "No prediction";
+                          const difference =
+                            entry.difference != null && Number.isFinite(entry.difference)
+                              ? formatMeasurementValue(
+                                  entry.difference,
+                                  entry.differenceUnit ?? entry.measuredUnit,
+                                )
+                              : "—";
+                          return (
                           <tr key={`${experiment.experimentId}-${entry.measurementId}`} className="border-b border-line/60 align-top">
-                            <td className="py-1 pr-2">{entry.measurementName}</td>
-                            <td className="py-1 pr-2 font-mono">{formatMeasurementValue(entry.measuredValue, entry.measuredUnit)}</td>
-                            <td className="py-1 pr-2 font-mono">
-                              {entry.predictedConvertedToMeasurementUnit != null
-                                ? formatMeasurementValue(entry.predictedConvertedToMeasurementUnit, entry.measuredUnit)
-                                : entry.predictedValue != null
-                                  ? `${entry.predictedValue} ${entry.predictedUnit ?? ""}`
-                                  : "No prediction"}
+                            <td className="py-1 pr-2">
+                              <p>{entry.measurementName}</p>
+                              <p className="text-[11px] text-ink-faint">
+                                {entry.measurementMode}
+                                {entry.measurementValueKind
+                                  ? ` · ${entry.measurementValueKind}`
+                                  : ""}
+                              </p>
+                              {entry.measurementRecordedAt ? (
+                                <p className="text-[11px] text-ink-faint">
+                                  Recorded {formatDateTime(entry.measurementRecordedAt)}
+                                </p>
+                              ) : null}
+                              {entry.measurementConditions ? (
+                                <p className="text-[11px] text-ink-muted">
+                                  Conditions: {entry.measurementConditions}
+                                </p>
+                              ) : null}
                             </td>
-                            <td className="py-1 pr-2 font-mono">{entry.difference == null ? "—" : formatMeasurementValue(entry.difference, entry.differenceUnit ?? entry.measuredUnit)}</td>
-                            <td className="py-1 pr-2 font-mono">{entry.percentDifference == null ? "Not meaningful" : `${entry.percentDifference.toFixed(1)}%`}</td>
-                            <td className="py-1 pr-2">{entry.status}</td>
+                            <td className="py-1 pr-2 font-mono">{formatMeasurementValue(entry.measuredValue, entry.measuredUnit)}</td>
+                            <td className="py-1 pr-2">
+                              <p className="font-mono">{predicted}</p>
+                              <p className="text-[11px] text-ink-faint">
+                                Estimated model output
+                                {snapshot?.experimentCreatedAt
+                                  ? ` · saved ${formatDateTime(snapshot.experimentCreatedAt)}`
+                                  : snapshot
+                                    ? ` · snapshot ${formatDateTime(snapshot.capturedAt)}`
+                                    : ""}
+                              </p>
+                              {snapshot?.outdated ? (
+                                <p className="text-[11px] text-warn">
+                                  Outdated after a later design change.
+                                </p>
+                              ) : null}
+                            </td>
+                            <td className="py-1 pr-2 font-mono">{difference}</td>
+                            <td className="py-1 pr-2 font-mono">
+                              {entry.percentDifference == null || !Number.isFinite(entry.percentDifference)
+                                ? "Not meaningful"
+                                : `${entry.percentDifference.toFixed(1)}%`}
+                            </td>
+                            <td className="py-1 pr-2">
+                              <div className="flex flex-wrap gap-1">
+                                <span>{entry.status}</span>
+                                {entry.comparable ? (
+                                  <Badge tone={deviation === "large" ? "danger" : deviation === "notable" ? "warn" : "ok"}>
+                                    {comparisonDeviationLabel(deviation)}
+                                  </Badge>
+                                ) : null}
+                              </div>
+                              {entry.deviationNote ? (
+                                <p className="mt-0.5 text-[11px] text-warn">{entry.deviationNote}</p>
+                              ) : null}
+                            </td>
                           </tr>
-                        )),
-                      )}
+                          );
+                        });
+                      })}
                     </tbody>
                   </table>
                 </div>
+                {entries.some((entry) => ["large", "notable"].includes(comparisonDeviationLevel(entry))) &&
+                comparison.possibleDiscrepancySources.length > 0 ? (
+                  <p className="mt-1 text-xs text-ink-muted">
+                    Possible explanations (not confirmed causes): {comparison.possibleDiscrepancySources.slice(0, 5).join("; ")}.
+                  </p>
+                ) : null}
                 {comparison.assumptions.length > 0 ? <p className="mt-1 text-xs text-ink-faint">Assumptions: {comparison.assumptions.join("; ")}</p> : null}
                 {comparison.limitations.length > 0 ? <p className="mt-0.5 text-xs text-ink-faint">Limitations: {comparison.limitations.join("; ")}</p> : null}
                 {comparison.cautionNotes.length > 0 ? <p className="mt-0.5 text-xs text-warn">Cautions: {comparison.cautionNotes.join("; ")}</p> : null}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </ReportSection>
@@ -308,7 +709,17 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
           <div className="space-y-3">
             {report.physicalTests.map((test) => (
               <div key={test.id} className="rounded-sm border border-line bg-surface-subtle px-3 py-2.5">
-                <p className="font-medium text-ink">{test.name}{test.iteration > 1 ? ` (iteration ${test.iteration})` : ""} — {test.statusLabel}</p>
+                <p className="flex flex-wrap items-center gap-1.5 font-medium text-ink">
+                  <span>{test.name}{test.iteration > 1 ? ` (iteration ${test.iteration})` : ""} — {test.statusLabel}</span>
+                  <EvidenceLabelBadge
+                    label={test.resultStatus ? "verified" : "unknown"}
+                    detail={
+                      test.resultStatus
+                        ? "Recorded physical test result; student-recorded, not independent certification."
+                        : "No result recorded yet; the test outcome is unknown."
+                    }
+                  />
+                </p>
                 <p className="mt-0.5 text-xs"><span className="font-medium text-ink">Objective:</span> {test.objective}</p>
                 {test.hypothesis ? <p className="mt-0.5 text-xs"><span className="font-medium text-ink">Hypothesis:</span> {test.hypothesis}</p> : null}
                 {test.expectedResults ? <p className="mt-0.5 text-xs"><span className="font-medium text-ink">Expected:</span> {test.expectedResults}</p> : null}
@@ -401,6 +812,14 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
 
       <ReportSection title="10. Unresolved issues and limitations">
         <div>
+          <p className="font-medium text-ink">Remaining limitations ({report.limitations.length})</p>
+          <ul className="list-disc space-y-1 pl-5 text-xs">
+            {report.limitations.map((limitation) => (
+              <li key={limitation}>{limitation}</li>
+            ))}
+          </ul>
+        </div>
+        <div>
           <p className="font-medium text-ink">Unresolved issues ({report.unresolvedIssues.length})</p>
           <BulletList items={report.unresolvedIssues} empty="No unresolved issues recorded from tasks, tests, issues, proposals, or missing components." />
         </div>
@@ -416,10 +835,11 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
         </div>
         <div className="rounded-md border border-line bg-surface-subtle px-3 py-2 text-xs">
           <p className="font-medium text-ink">Report classification key</p>
-          <p className="mt-1">Original predictions: Section 4 (saved simulation outputs; not physical measurements).</p>
-          <p>Actual measurements: Section 5 (type “measured”; calculated and estimated values are flagged).</p>
+          <p className="mt-1">Original predictions: Section 4 (saved simulation outputs; Estimated, not physical measurements).</p>
+          <p>Actual measurements: Section 5 (type “measured” is Verified; calculated and estimated values are flagged).</p>
+          <p>Component sources and costs: Section 2 and the evidence summary (sourced catalog data is Verified; unlinked AI data is flagged).</p>
           <p>Verified results: Section 7 (student-recorded physical tests; not independent certification).</p>
-          <p>Estimates and unresolved issues: Section 10 and the final outcome statement.</p>
+          <p>Assumptions, estimates, unknowns, and remaining limitations: Section 10 and the final outcome statement.</p>
         </div>
       </ReportSection>
 

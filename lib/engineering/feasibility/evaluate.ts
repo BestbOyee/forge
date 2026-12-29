@@ -31,11 +31,11 @@ import {
 import { formatHours, formatUsd } from "@/lib/utils/format";
 
 const ENGINE_ASSUMPTIONS: string[] = [
-  "All component costs are rough AI estimates in US dollars for one unit unless a component is marked verified. Prices, shipping, taxes, and spare parts are not verified.",
-  "Known estimated cost = sum of (estimated unit cost x quantity) for components that have a cost estimate. Unknown costs are never guessed.",
-  "Build time estimates are rough AI estimates, not completion dates. Real build time, especially for beginners, can be longer.",
-  "Tools, materials, and software are matched by name only. Condition, quality, licenses, and consumable quantities are not checked.",
-  "Technical specifications and component compatibility have not been verified by FORGE.",
+  "Costs come from saved project components: linked catalog prices are sourced reference prices (labelled Verified), and unlinked costs are rough AI estimates (labelled Estimated). Neither is a live supplier quote. Shipping, taxes, and spare parts are not checked.",
+  "Known estimated cost = sum of (unit cost x quantity) for components that have a price. Components without a recorded price stay Unknown and are never guessed.",
+  "Build time estimates are AI estimates (Estimated), not completion dates. Real build time, especially for beginners, can be longer.",
+  "Tools, materials, and software are matched by name against the student-provided lists only. Condition, quality, licenses, and consumable quantities are not checked.",
+  "Component specifications and compatibility are verified only where a linked catalog record has a reliable source; missing or unsourced data stays Unknown and is never treated as compatible.",
   "Skill guidance compares the blueprint's listed skills with the student's stated experience and skills. It is guidance, not a placement test.",
   "This report checks project constraints. It is not a professional engineering or safety review.",
 ];
@@ -347,7 +347,7 @@ function buildOverallAssessment(
       "There is not enough information to judge feasibility yet. Add a budget, available time, and a blueprint with components.";
   } else if (status === "feasible") {
     summary =
-      "The plan fits your stated budget, time, and available tools and materials. The technical design is still AI preliminary and has not been verified.";
+      "The plan fits your stated budget, time, and available tools and materials. Only specifications backed by a sourced catalog record are verified; other design details remain estimated or unknown.";
     if (hasCompatibility) {
       summary += ` Compatibility: ${compatibility.summaryText}`;
     }
@@ -534,7 +534,7 @@ function buildUnresolved(t: EvaluationContext): UnresolvedRequirement[] {
     add(
       "technical",
       "info",
-      "Component specifications, prices, and availability are AI preliminary and must be verified before purchase.",
+      "Component specifications, prices, and availability are AI preliminary unless backed by a sourced catalog record, and must be verified before purchase.",
     );
   }
 

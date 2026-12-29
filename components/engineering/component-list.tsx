@@ -1,9 +1,15 @@
 import type { ProjectComponent, ProjectSubsystem } from "@/types/engineering";
 import { calculateLineTotal, summarizeComponentCosts } from "@/lib/engineering/calculations/money";
-import { COMPONENT_CATEGORY_LABELS } from "@/lib/engineering/labels";
+import { getCatalogComponent } from "@/lib/catalog/data";
+import { formatSourceLine } from "@/lib/catalog/format";
+import {
+  COMPONENT_CATEGORY_LABELS,
+  componentEvidenceConfidence,
+  componentPriceConfidence,
+} from "@/lib/engineering/labels";
 import { cn, formatUsd } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/badge";
-import { VerificationBadge } from "@/components/engineering/badges";
+import { EvidenceLabelBadge, VerificationBadge } from "@/components/engineering/badges";
 
 export function ComponentList({
   components,
@@ -42,6 +48,9 @@ export function ComponentList({
             component.whyNeeded && component.whyNeeded.trim() !== component.purpose.trim()
               ? component.whyNeeded
               : null;
+          const catalog = getCatalogComponent(component.catalogComponentId);
+          const evidence = componentEvidenceConfidence(component, catalog);
+          const priceEvidence = componentPriceConfidence(component, catalog);
           return (
             <li key={component.id} className="px-4 py-3.5 sm:px-5">
               <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-12 sm:items-start">
@@ -80,8 +89,9 @@ export function ComponentList({
                     {lineTotal != null ? formatUsd(lineTotal) : "Unknown"}
                   </span>
                 </div>
-                <div className="col-span-2 sm:col-span-2">
+                <div className="col-span-2 flex flex-wrap items-center gap-1.5 sm:col-span-2">
                   <VerificationBadge status={component.verificationStatus} />
+                  <EvidenceLabelBadge label={evidence} />
                 </div>
               </div>
 
@@ -95,10 +105,29 @@ export function ComponentList({
                   </p>
                 ) : null}
                 {component.estimatedCost != null && component.costBasis ? (
-                  <p className="text-ink-faint">
+                  <p className="flex flex-wrap items-center gap-1.5 text-ink-faint">
                     <span className="font-medium text-ink-muted">Cost basis:</span> {component.costBasis}
+                    <EvidenceLabelBadge label={priceEvidence} />
+                  </p>
+                ) : component.estimatedCost != null && !catalog ? (
+                  <p className="flex flex-wrap items-center gap-1.5 text-warn">
+                    No supplier source for this AI cost estimate.
+                    <EvidenceLabelBadge label="estimated" />
                   </p>
                 ) : null}
+                {catalog ? (
+                  <p className="text-ink-faint">
+                    <span className="font-medium text-ink-muted">Source:</span>{" "}
+                    {catalog.sources.length > 0
+                      ? catalog.sources.map((source) => formatSourceLine(source)).join("; ")
+                      : "No source recorded for this catalog part."}
+                    {catalog.costNote ? ` · Price note: ${catalog.costNote}` : ""}
+                  </p>
+                ) : (
+                  <p className="text-warn">
+                    No verifiable source recorded; specifications come from AI blueprint data.
+                  </p>
+                )}
                 <p>
                   <span className="font-medium text-ink">Specifications to investigate:</span>{" "}
                   {component.specifications.length > 0
@@ -124,9 +153,10 @@ export function ComponentList({
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface-subtle px-4 py-3 sm:px-5">
         <p className="max-w-md text-xs leading-relaxed text-ink-faint">
-          Unit and line prices are rough AI estimates in USD, not verified prices or current retail
-          quotes. Line estimate = unit estimate x quantity. Exact specifications, availability, and
-          compatibility are unverified until you check real datasheets and suppliers.
+          Prices in USD are catalog reference prices where sourced (Verified) and rough AI estimates
+          where unlinked (Estimated); they are not current retail quotes. Line estimate = unit
+          estimate x quantity. Unknown prices stay Unknown. Confirm specifications and availability
+          against real datasheets and suppliers.
         </p>
         <div className="text-right">
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">

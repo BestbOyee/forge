@@ -4,6 +4,8 @@ import type {
   ComponentSource,
   SpecNumber,
 } from "@/types/catalog";
+import type { EvidenceConfidence } from "@/types/engineering";
+import { catalogEvidenceConfidence } from "@/lib/engineering/labels";
 
 export const CATALOG_VERIFICATION_LABELS: Record<CatalogVerificationStatus, string> = {
   verified: "Verified",
@@ -51,6 +53,7 @@ export interface SpecRow {
   value: string;
   explanation: string;
   verification: CatalogVerificationStatus;
+  evidence: EvidenceConfidence;
   sourceLabel: string | null;
   sourceUrl: string | null;
   advanced: boolean;
@@ -82,13 +85,20 @@ function row(
   options: { verification?: CatalogVerificationStatus; sourceIds?: string[]; advanced?: boolean } = {},
 ): SpecRow {
   const source = pickSource(ctx.component, options.sourceIds ?? ctx.sourceIds);
+  const verification = options.verification ?? ctx.verification ?? ctx.component.verificationStatus;
+  const evidence: EvidenceConfidence = source
+    ? catalogEvidenceConfidence(verification, true)
+    : verification === "estimated"
+      ? "estimated"
+      : "unknown";
   return {
     id,
     section,
     label,
     value,
     explanation,
-    verification: options.verification ?? ctx.verification ?? ctx.component.verificationStatus,
+    verification,
+    evidence,
     sourceLabel: source ? `${source.publisher} — ${source.title}` : null,
     sourceUrl: source?.url ?? null,
     advanced: options.advanced ?? ctx.advanced ?? false,

@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, SectionLabel } from "@/components/ui/card";
 import { COMPARISON_COLORS, OverlayChart } from "./simulation-chart";
+import { simulationParameterConfidence } from "@/lib/engineering/labels";
+import { EvidenceLabelBadge } from "@/components/engineering/badges";
 
 function formatValue(value: number | string | null, unit: string): string {
   if (value == null) return "—";
@@ -269,6 +271,10 @@ export function SimulationExperimentsPanel({
                           <div className="mt-1 flex flex-wrap items-center gap-1.5">
                             <Badge tone="info">{experiment.simulationName}</Badge>
                             <Badge tone="neutral">{experiment.modelVersion}</Badge>
+                            <EvidenceLabelBadge
+                              label="estimated"
+                              detail="Saved simulation prediction; not a physical measurement."
+                            />
                             {experiment.invalidatedByChangeId ? (
                               <Badge tone="warn">Outdated — design changed</Badge>
                             ) : null}
@@ -334,6 +340,20 @@ export function SimulationExperimentsPanel({
                           {experiment.taskTitle ? ` · Task: ${experiment.taskTitle}` : ""}
                           {experiment.subsystemName ? ` · Subsystem: ${experiment.subsystemName}` : ""}
                         </p>
+                        {Object.keys(experiment.result.parameterSources ?? {}).length > 0 ? (
+                          <p className="text-[11px] text-ink-faint">
+                            Input evidence:{" "}
+                            {(["verified", "estimated", "assumed", "unknown"] as const)
+                              .map((label) => {
+                                const count = Object.values(experiment.result.parameterSources).filter(
+                                  (source) => simulationParameterConfidence(source) === label,
+                                ).length;
+                                return count > 0 ? `${count} ${label}` : null;
+                              })
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        ) : null}
                       </div>
                     </li>
                   );

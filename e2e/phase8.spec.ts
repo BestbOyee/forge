@@ -55,8 +55,12 @@ test.describe("FORGE Phase 8 browser workflows", () => {
     await page.reload();
     await expect(page.getByRole("heading", { level: 1, name: "E2E Distance Alert" })).toBeVisible();
     await page.getByRole("tab", { name: /^Roadmap/ }).click();
-    await expect(page.getByRole("heading", { level: 2, name: /Current stage: Define/ })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 3, name: "Build" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Engineering roadmap" })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /(Expand|Collapse) .* stage,/ }),
+    ).toHaveCount(7);
+    await page.getByRole("tab", { name: /^Blueprint/ }).click();
+    await expect(page.getByRole("heading", { name: "Project blueprint" })).toBeVisible();
   });
 
   test("TEST 2 — project progression completes ready work, identifies the next task, and protects blocked tasks", async ({
@@ -644,6 +648,8 @@ test.describe("Responsive layout and accessibility inspection", () => {
 
       await page.getByRole("tab", { name: /^Roadmap/ }).click();
       await assertNoOverflow();
+      await page.getByRole("tab", { name: /^Blueprint/ }).click();
+      await assertNoOverflow();
       await page.getByRole("tab", { name: /^Current Stage/ }).click();
       await assertNoOverflow();
       await page.getByRole("tab", { name: /^Project Settings/ }).click();
@@ -667,16 +673,20 @@ test.describe("Responsive layout and accessibility inspection", () => {
     await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
 
     // Tabs support arrow-key navigation and expose selected state.
-    const overviewTab = page.getByRole("tab", { name: /^Overview/ });
-    await overviewTab.focus();
+    const roadmapTab = page.getByRole("tab", { name: /^Roadmap/ });
+    await expect(roadmapTab).toHaveAttribute("aria-selected", "true");
+    await roadmapTab.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: /^Blueprint/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await page.keyboard.press("ArrowLeft");
-    await expect(overviewTab).toHaveAttribute("aria-selected", "true");
+    await expect(roadmapTab).toHaveAttribute("aria-selected", "true");
 
     // Visible focus ring on interactive tab controls.
-    await overviewTab.focus();
-    const focusStyle = await overviewTab.evaluate((element) => {
+    await roadmapTab.focus();
+    const focusStyle = await roadmapTab.evaluate((element) => {
       const style = window.getComputedStyle(element);
       return { outline: style.outlineStyle, shadow: style.boxShadow };
     });

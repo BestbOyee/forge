@@ -8,7 +8,12 @@ import {
   getComponentRole,
 } from "@/lib/catalog/categories";
 import { CATALOG_COMPONENTS } from "@/lib/catalog/data";
-import { buildSpecRows, formatSourceLine, type SpecRow } from "@/lib/catalog/format";
+import { buildSpecRows, CATALOG_VERIFICATION_LABELS, formatSourceLine, type SpecRow } from "@/lib/catalog/format";
+import {
+  EVIDENCE_CONFIDENCE_LABELS,
+  catalogEvidenceConfidence,
+} from "@/lib/engineering/labels";
+import { EvidenceLabelBadge } from "@/components/engineering/badges";
 import { componentsWithRole } from "@/lib/catalog/search";
 import { buttonClasses } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
@@ -38,6 +43,10 @@ function SpecRowItem({ row }: { row: SpecRow }) {
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-mono text-sm font-semibold text-ink">{row.value}</span>
           <CatalogVerificationBadge status={row.verification} />
+          {CATALOG_VERIFICATION_LABELS[row.verification] !==
+          EVIDENCE_CONFIDENCE_LABELS[row.evidence] ? (
+            <EvidenceLabelBadge label={row.evidence} />
+          ) : null}
         </div>
         {row.sourceLabel ? (
           <p className="mt-1 text-[11px] leading-relaxed text-ink-faint">
@@ -101,6 +110,14 @@ export function ComponentDetail({
             </Badge>
           ))}
           <CatalogVerificationBadge status={component.verificationStatus} />
+          {CATALOG_VERIFICATION_LABELS[component.verificationStatus] !==
+          EVIDENCE_CONFIDENCE_LABELS[
+            catalogEvidenceConfidence(component.verificationStatus, component.sources.length > 0)
+          ] ? (
+            <EvidenceLabelBadge
+              label={catalogEvidenceConfidence(component.verificationStatus, component.sources.length > 0)}
+            />
+          ) : null}
         </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">
           {component.name}
@@ -294,17 +311,25 @@ export function ComponentDetail({
                 <SectionLabel>Reference price</SectionLabel>
                 {component.estimatedCostUsd != null ? (
                   <>
-                    <p className="mt-1 font-mono text-lg font-semibold text-ink">
+                    <p className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-lg font-semibold text-ink">
                       {formatUsd(component.estimatedCostUsd)}{" "}
                       <span className="text-xs font-normal text-ink-faint">{component.currency}</span>
+                      <EvidenceLabelBadge
+                        label={catalogEvidenceConfidence(
+                          component.verificationStatus,
+                          component.sources.length > 0,
+                        )}
+                        detail={component.costNote ?? "Catalog reference price status."}
+                      />
                     </p>
                     {component.costNote ? (
                       <p className="mt-1 text-xs leading-relaxed text-ink-muted">{component.costNote}</p>
                     ) : null}
                   </>
                 ) : (
-                  <p className="mt-1 text-sm text-ink-muted">
+                  <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-ink-muted">
                     No verified price recorded. FORGE does not estimate prices for this catalog.
+                    <EvidenceLabelBadge label="unknown"/>
                   </p>
                 )}
               </div>

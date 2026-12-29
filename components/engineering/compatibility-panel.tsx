@@ -34,7 +34,8 @@ import {
   COMPATIBILITY_STATUS_LABELS,
   CompatibilityStatusIcon,
 } from "@/components/catalog/catalog-badges";
-import { EngineProvenanceBadge } from "@/components/engineering/badges";
+import { EngineProvenanceBadge, EvidenceLabelBadge } from "@/components/engineering/badges";
+import { compatibilityEvidenceConfidence } from "@/lib/engineering/labels";
 import { RelationshipMap } from "@/components/engineering/relationship-map";
 
 const STATUS_ORDER: Record<CompatibilityStatus, number> = {
@@ -52,10 +53,17 @@ const ALTERNATIVE_KIND_LABELS: Record<ComponentAlternative["kind"], string> = {
 };
 
 function SpecEvidenceBadge({ verification }: { verification: CatalogVerificationStatus | "unknown" }) {
-  if (verification === "unknown") {
-    return <Badge tone="neutral">Unknown</Badge>;
-  }
-  return <CatalogVerificationBadge status={verification} />;
+  const confidence = compatibilityEvidenceConfidence("compatible", verification);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {verification === "unknown" ? (
+        <Badge tone="neutral">No catalog evidence</Badge>
+      ) : (
+        <CatalogVerificationBadge status={verification} />
+      )}
+      <EvidenceLabelBadge label={confidence} />
+    </span>
+  );
 }
 
 function StatusTile({
@@ -461,6 +469,11 @@ export function CompatibilityPanel({
                         </span>
                         <span className="mt-1 block text-[11px] text-ink-faint">
                           {result.components.map((component) => component.name).join(" · ")}
+                          {" · "}
+                          <EvidenceLabelBadge
+                            label={compatibilityEvidenceConfidence(result.status, result.evidenceStatus)}
+                            detail={`Deterministic check from ${result.evidenceStatus.replace(/-/g, " ")} specification evidence.`}
+                          />
                           {result.subsystemIds.length > 0
                             ? ` · Subsystems: ${result.subsystemIds
                                 .map((id) => subsystemsById.get(id) ?? id)
@@ -509,9 +522,12 @@ export function CompatibilityPanel({
                             Validation rule
                           </p>
                           <p className="mt-1 font-mono text-[11px] text-ink-muted">{result.ruleId}</p>
-                          <p className="mt-1 leading-relaxed text-ink-faint">
+                          <p className="mt-1 flex flex-wrap items-center gap-1.5 leading-relaxed text-ink-faint">
                             Evidence quality: {result.evidenceStatus.replace(/-/g, " ")} · severity:{" "}
                             {result.severity}
+                            <EvidenceLabelBadge
+                              label={compatibilityEvidenceConfidence(result.status, result.evidenceStatus)}
+                            />
                           </p>
                         </div>
                         <div>

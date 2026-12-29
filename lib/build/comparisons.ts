@@ -10,6 +10,7 @@
 import type { EngineeringProject } from "@/types/project";
 import type { EngineeringExperiment } from "@/types/simulation";
 import type {
+  ComparisonDeviationLevel,
   MeasurementComparisonEntry,
   MeasurementComparisonStatus,
   MeasurementKind,
@@ -20,9 +21,40 @@ import type {
 } from "@/types/build";
 import type { BuildAssistantResponse } from "@/types/ai";
 import { createId } from "@/lib/utils/id";
-import { getUnitDefinition, convertUnitValue, formatMeasurementValue } from "./units";
+import {
+  getUnitDefinition,
+  convertUnitValue,
+  formatMeasurementValue,
+  toCanonicalMeasurement,
+} from "./units";
 import { appendBuildHistory, ensureBuildWorkspace, saveBuildWorkspace } from "./workspace";
 import { makeBuildHistoryEvent, cleanText } from "./shared";
+
+/** Deterministic review thresholds for comparable differences (not statistical tests). */
+export const COMPARISON_NOTABLE_DEVIATION_PERCENT = 10;
+export const COMPARISON_LARGE_DEVIATION_PERCENT = 20;
+
+function assessDeviation(
+  comparable: boolean,
+  percentDifference: number | null,
+): { level: ComparisonDeviationLevel; note: string | null } {
+  if (!comparable || percentDifference == null || !Number.isFinite(percentDifference)) {
+    return { level: "not-assessed", note: null };
+  }
+  if (percentDifference >= COMPARISON_LARGE_DEVIATION_PERCENT) {
+    return {
+      level: "large",
+      note: `Large difference: ${percentDifference.toFixed(1)}% (at or above the ${COMPARISON_LARGE_DEVIATION_PERCENT}% review threshold). Review the possible explanations below; this is a review flag, not a statistical significance test.`,
+    };
+  }
+  if (percentDifference >= COMPARISON_NOTABLE_DEVIATION_PERCENT) {
+    return {
+      level: "notable",
+      note: `Notable difference: ${percentDifference.toFixed(1)}% (at or above the ${COMPARISON_NOTABLE_DEVIATION_PERCENT}% review threshold). Check measurement conditions and the possible explanations below.`,
+    };
+  }
+  return { level: "low", note: null };
+}
 
 /** Preferred steady-state simulation outputs for measurement kinds. */
 export const SIMULATION_MEASUREMENT_OUTPUTS: Record<string, Partial<Record<MeasurementKind, string[]>>> = {
@@ -109,7 +141,36 @@ function buildEntry(
     status: "missing-prediction",
     comparable: false,
     notes: [],
+    measurementConditions: measurement.conditions,
+    measurementInstrument: measurement.instrument,
+    measurementRecordedAt: measurement.timestamp,
+    measurementValueKind: measurement.valueKind,
+    deviationLevel: "not-assessed",
+    deviationNote: null,
   };
+
+  const computedCanonical = toCanonicalMeasurement(
+    measurement.kind,
+    measurement.unit,
+    measurement.value,
+  );
+  if (
+    !Number.isFinite(measurement.value) ||
+    !Number.isFinite(measurement.canonicalValue) ||
+    !computedCanonical ||
+    !Number.isFinite(computedCanonical.canonicalValue) ||
+    !measurement.dimension ||
+    measurement.dimension !== computedCanonical.dimension
+  ) {
+    return {
+      ...base,
+      status: "invalid-measurement",
+      comparable: false,
+      notes: [
+        "This measurement record is incomplete or invalid (non-finite value or inconsistent unit/dimension). It cannot be compared safely. Edit or re-record it first.",
+      ],
+    };
+  }
   if (!preferredId || !output) {
     return {
       ...base,
@@ -136,19 +197,28 @@ function buildEntry(
   }
   const predictedConverted = convertUnitValue(output.value, output.unit, measurement.unit);
   const canonicalPredicted = convertUnitValue(output.value, output.unit, measurement.canonicalUnit);
-  if (predictedConverted == null || canonicalPredicted == null) {
+  if (
+    predictedConverted == null ||
+    !Number.isFinite(predictedConverted) ||
+    canonicalPredicted == null ||
+    !Number.isFinite(canonicalPredicted)
+  ) {
     return {
       ...base,
       status: "incompatible-units",
       notes: [`Could not convert ${output.unit} to ${measurement.unit} without changing the measured quantity.`],
     };
   }
-  const canonicalMeasured = measurement.canonicalValue;
-  const differenceCanonical = canonicalMeasured - canonicalPredicted;
-  const differenceInMeasurementUnit =
-    measurement.unit === output.unit
-      ? measurement.value - output.value
-      : convertUnitValue(differenceCanonical, measurement.canonicalUnit, measurement.unit) ?? 0;
+  // Subtract converted values directly so affine units (for example °C and °F)
+  // give the correct interval difference instead of a converted absolute value.
+  const differenceInMeasurementUnit = measurement.value - predictedConverted;
+  if (!Number.isFinite(differenceInMeasurementUnit)) {
+    return {
+      ...base,
+      status: "incompatible-units",
+      notes: ["The converted difference is not a finite number, so this comparison is withheld."],
+    };
+  }
   const outputMode = outputModeLabel(output.id, output.label);
   let status: MeasurementComparisonStatus = "comparable";
   const notes: string[] = [];
@@ -164,13 +234,21 @@ function buildEntry(
     notes.push("Measurement mode was not specified. Confirm the value was recorded under steady conditions before relying on the difference.");
   }
   const comparable = status === "comparable";
-  const percentDifference =
+  let percentDifference =
     comparable && Math.abs(predictedConverted) > 1e-12
       ? (Math.abs(measurement.value - predictedConverted) / Math.abs(predictedConverted)) * 100
       : null;
+  if (percentDifference != null && !Number.isFinite(percentDifference)) {
+    percentDifference = null;
+    notes.push("Percentage difference could not be calculated reliably from these values and is withheld.");
+  }
   if (comparable && percentDifference == null) {
     notes.push("Percentage difference is not mathematically meaningful because the predicted value is zero.");
   }
+  if (comparable && percentDifference != null && measurement.dimension === "temperature") {
+    notes.push("For temperatures, percentage difference depends on the unit scale; interpret it with care.");
+  }
+  const deviation = assessDeviation(comparable, percentDifference);
   return {
     ...base,
     predictedConvertedToMeasurementUnit: predictedConverted,
@@ -180,6 +258,8 @@ function buildEntry(
     status,
     comparable,
     notes,
+    deviationLevel: deviation.level,
+    deviationNote: deviation.note,
   };
 }
 
@@ -247,6 +327,10 @@ export function buildSimulationComparison(
     configuration: JSON.parse(JSON.stringify(experiment.configuration)),
     result: JSON.parse(JSON.stringify(experiment.result)),
     capturedAt: timestamp,
+    experimentCreatedAt: experiment.createdAt,
+    experimentUpdatedAt: experiment.updatedAt,
+    outdated: Boolean(experiment.invalidatedByChangeId),
+    invalidationReason: experiment.invalidationReason ?? null,
   }));
   const comparisons: SimulationExperimentComparison[] = snapshots.map((snapshot) => ({
     experimentId: snapshot.experimentId,
@@ -260,6 +344,8 @@ export function buildSimulationComparison(
           status: "not-equivalent" as const,
           comparable: false,
           percentDifference: null,
+          deviationLevel: "not-assessed" as const,
+          deviationNote: null,
           notes: [
             ...entry.notes,
             "The experimental conditions were marked as not equivalent to the simulation conditions, so this comparison is shown for reference only.",
@@ -270,6 +356,8 @@ export function buildSimulationComparison(
         return {
           ...entry,
           percentDifference: null,
+          deviationLevel: "not-assessed" as const,
+          deviationNote: null,
           notes: [
             ...entry.notes,
             conditionsEquivalent === "partial"
@@ -283,7 +371,10 @@ export function buildSimulationComparison(
   }));
   const allEntries = comparisons.flatMap((item) => item.entries);
   const hasUsablePrediction = allEntries.some(
-    (entry) => entry.status !== "missing-prediction" && entry.status !== "incompatible-units",
+    (entry) =>
+      entry.status !== "missing-prediction" &&
+      entry.status !== "incompatible-units" &&
+      entry.status !== "invalid-measurement",
   );
   const cautionNotes: string[] = [];
   if (snapshots.length === 0) {
@@ -299,6 +390,15 @@ export function buildSimulationComparison(
   }
   if (allEntries.some((entry) => entry.status === "transient-vs-steady-state")) {
     cautionNotes.push("At least one measurement does not match the steady-state or transient definition of its simulation output.");
+  }
+  if (allEntries.some((entry) => entry.status === "invalid-measurement")) {
+    cautionNotes.push("At least one measurement record is incomplete or invalid; it was not compared. Edit or re-record it safely.");
+  }
+  const largeDeviationCount = allEntries.filter((entry) => entry.deviationLevel === "large").length;
+  if (largeDeviationCount > 0) {
+    cautionNotes.push(
+      `${largeDeviationCount} comparable row${largeDeviationCount === 1 ? "" : "s"} show a large difference (at or above ${COMPARISON_LARGE_DEVIATION_PERCENT}%). This is a review threshold, not statistical significance; check possible explanations and measurement conditions.`,
+    );
   }
   if (
     conditionsEquivalent === "yes" &&
@@ -459,14 +559,38 @@ export function deleteSimulationComparison(
 
 export function formatComparisonDifference(entry: MeasurementComparisonEntry): string {
   if (entry.predictedValue == null || entry.predictedConvertedToMeasurementUnit == null) return "No prediction";
-  if (entry.difference == null) return "Not available";
+  if (entry.difference == null || !Number.isFinite(entry.difference)) return "Not available";
   const sign = entry.difference > 0 ? "+" : "";
   return `${sign}${formatMeasurementValue(entry.difference, entry.measuredUnit)}`;
 }
 
 export function formatPercentDifference(entry: MeasurementComparisonEntry): string {
-  if (entry.percentDifference == null) return "—";
+  if (entry.percentDifference == null || !Number.isFinite(entry.percentDifference)) return "—";
   return `${entry.percentDifference.toFixed(2)}%`;
+}
+
+/** Derive a deviation level for older saved comparisons that predate the field. */
+export function comparisonDeviationLevel(entry: MeasurementComparisonEntry): ComparisonDeviationLevel {
+  if (entry.deviationLevel) return entry.deviationLevel;
+  if (!entry.comparable || entry.percentDifference == null || !Number.isFinite(entry.percentDifference)) {
+    return "not-assessed";
+  }
+  if (entry.percentDifference >= COMPARISON_LARGE_DEVIATION_PERCENT) return "large";
+  if (entry.percentDifference >= COMPARISON_NOTABLE_DEVIATION_PERCENT) return "notable";
+  return "low";
+}
+
+export function comparisonDeviationLabel(level: ComparisonDeviationLevel): string {
+  switch (level) {
+    case "large":
+      return `Large difference (≥${COMPARISON_LARGE_DEVIATION_PERCENT}%)`;
+    case "notable":
+      return `Notable difference (≥${COMPARISON_NOTABLE_DEVIATION_PERCENT}%)`;
+    case "low":
+      return "Below 10% review threshold";
+    case "not-assessed":
+      return "Deviation not assessed";
+  }
 }
 
 export function comparisonDisplayStatus(status: MeasurementComparisonStatus): string {
@@ -481,5 +605,7 @@ export function comparisonDisplayStatus(status: MeasurementComparisonStatus): st
       return "Missing simulation prediction";
     case "not-equivalent":
       return "Conditions not equivalent";
+    case "invalid-measurement":
+      return "Invalid measurement";
   }
 }

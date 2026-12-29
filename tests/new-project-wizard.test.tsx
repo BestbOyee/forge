@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NewProjectWizard } from "@/components/forms/new-project-wizard";
 import { normalizeBlueprintDraft } from "@/lib/engineering/components/normalize";
+import { DISCIPLINE_INFO } from "@/lib/engineering/disciplines";
+import { SUGGESTED_IDEAS, buildIdeaPrefillHref } from "@/lib/projects/suggested-ideas";
 import { getProjectRepository } from "@/lib/storage/project-repository";
 import {
   validBlueprintDraft,
@@ -11,7 +13,10 @@ import {
   validInterpretation,
 } from "./fixtures";
 
-const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
+const { pushMock, searchParamsMock } = vi.hoisted(() => ({
+  pushMock: vi.fn(),
+  searchParamsMock: { value: new URLSearchParams() },
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
@@ -21,7 +26,7 @@ vi.mock("next/navigation", () => ({
     prefetch: vi.fn(),
     refresh: vi.fn(),
   }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => searchParamsMock.value,
 }));
 
 const IDEA =
@@ -88,11 +93,50 @@ describe("NewProjectWizard (Idea Studio)", () => {
   beforeEach(() => {
     window.localStorage.clear();
     pushMock.mockReset();
+    searchParamsMock.value = new URLSearchParams();
     vi.stubGlobal("fetch", defaultFetchMock());
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("prefills every wizard field from a starter idea", async () => {
+    const idea = SUGGESTED_IDEAS[0];
+    searchParamsMock.value = new URL(
+      buildIdeaPrefillHref(idea),
+      "http://localhost",
+    ).searchParams;
+    const user = userEvent.setup();
+    render(<NewProjectWizard />);
+
+    expect(screen.getByLabelText(/project name/i)).toHaveValue(idea.title);
+    expect(screen.getByLabelText(/your engineering idea/i)).toHaveValue(idea.ideaPrompt);
+    expect(
+      screen.getByRole("radio", { name: new RegExp(DISCIPLINE_INFO[idea.discipline].label, "i") }),
+    ).toBeChecked();
+    expect(screen.getByLabelText(/desired outcome/i)).toHaveValue(idea.desiredOutcome);
+
+    await user.click(screen.getByRole("button", { name: /^Continue$/ }));
+    expect(screen.getByRole("radio", { name: /Individual project/i })).toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: new RegExp(idea.experienceLevel, "i") }),
+    ).toBeChecked();
+    expect(screen.getByLabelText(/available budget/i)).toHaveValue(idea.suggestedBudget);
+    expect(screen.getByLabelText(/hours per week/i)).toHaveValue(idea.suggestedHoursPerWeek);
+    expect(screen.getByLabelText(/number of weeks/i)).toHaveValue(idea.suggestedWeeks);
+
+    await user.click(screen.getByRole("button", { name: /^Continue$/ }));
+    expect(screen.getByLabelText(/tools you can use/i)).toHaveValue(idea.tools.join(", "));
+    expect(screen.getByLabelText(/materials you already have/i)).toHaveValue(
+      idea.materials.join(", "),
+    );
+    expect(
+      screen.getByLabelText(/software or development environments/i),
+    ).toHaveValue(idea.software.join(", "));
+    expect(screen.getByLabelText(/skills you already have/i)).toHaveValue(
+      idea.skills.join(", "),
+    );
   });
 
   it("walks from an idea through clarifications and analysis to a saved blueprint", async () => {

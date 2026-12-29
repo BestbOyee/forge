@@ -12,11 +12,15 @@ import {
   Wrench,
 } from "lucide-react";
 import type { FeasibilityReport, OverallStatus, ProjectComponent } from "@/types/engineering";
+import { getCatalogComponent } from "@/lib/catalog/data";
+import { componentPriceConfidence } from "@/lib/engineering/labels";
 import { Alert, type AlertTone } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
   BudgetStatusBadge,
   EngineProvenanceBadge,
+  EvidenceLabelBadge,
+  EvidenceLegend,
   OverallStatusBadge,
   ResourceStatusBadge,
   SkillStatusBadge,
@@ -135,6 +139,21 @@ export function FeasibilitySummary({
   const classifiedMissing = resourceAnalysis?.classifiedMissing ?? [];
   const blockingMissing = classifiedMissing.filter((item) => item.priority === "blocking");
   const substitutableMissing = classifiedMissing.filter((item) => item.priority === "substitutable");
+  const pricedComponents = components.filter((component) => component.estimatedCost != null);
+  const sourcedPriceTotal = components.reduce((sum, component) => {
+    if (component.estimatedCost == null) return sum;
+    const catalog = getCatalogComponent(component.catalogComponentId);
+    return componentPriceConfidence(component, catalog) === "verified"
+      ? sum + component.estimatedCost * Math.max(1, component.quantity)
+      : sum;
+  }, 0);
+  const unsourcedPriceTotal = Math.max(0, budget.knownEstimatedCost - sourcedPriceTotal);
+  const technicalEvidence =
+    technical.status === "verified"
+      ? "verified"
+      : technical.status === "partially-verified"
+        ? "estimated"
+        : "unknown";
 
   return (
     <div className="space-y-4">
@@ -142,6 +161,10 @@ export function FeasibilitySummary({
         <div className="flex flex-wrap items-center gap-2">
           <EngineProvenanceBadge />
           <OverallStatusBadge status={report.overallAssessment.status} />
+          <EvidenceLabelBadge
+            label="estimated"
+            detail="Planning calculation from saved project data; not a physical validation or supplier quote."
+          />
         </div>
         <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
           Checked {formatDate(report.generatedAt)}
@@ -159,26 +182,38 @@ export function FeasibilitySummary({
         <AssessTile
           icon={Wallet}
           title="Budget"
-          badge={<BudgetStatusBadge status={budget.status} />}
+          badge={
+            <span className="flex flex-wrap items-center gap-1.5">
+              <BudgetStatusBadge status={budget.status} />
+              <EvidenceLabelBadge label={budget.knownEstimatedCost > 0 ? "estimated" : "unknown"} />
+            </span>
+          }
           summary={budget.summary}
         >
           <DataRow
             label="Available budget"
             value={budget.availableBudget != null ? formatUsd(budget.availableBudget) : "Not provided"}
           />
-          <DataRow label="Known estimated cost" value={formatUsd(budget.knownEstimatedCost)} />
-          {budgetAnalysis ? (
+          <DataRow label="Known estimated cost (Estimated)" value={formatUsd(budget.knownEstimatedCost)} />
+          {pricedComponents.length > 0 ? (
             <>
               <DataRow
-                label="AI estimates (unverified)"
-                value={formatUsd(budgetAnalysis.estimatedCostTotal)}
+                label="Sourced catalog prices (Verified)"
+                value={formatUsd(sourcedPriceTotal)}
+                tone={sourcedPriceTotal > 0 ? "ok" : undefined}
               />
               <DataRow
-                label="Confirmed costs (verified)"
-                value={formatUsd(budgetAnalysis.confirmedCostTotal)}
-                tone={budgetAnalysis.confirmedCostTotal > 0 ? "ok" : undefined}
+                label="AI / unsourced estimates (Estimated)"
+                value={formatUsd(unsourcedPriceTotal)}
               />
             </>
+          ) : null}
+          {budgetAnalysis ? (
+            <DataRow
+              label="Potentially unnecessary items"
+              value={budgetAnalysis.potentiallyUnnecessary.length}
+              tone={budgetAnalysis.potentiallyUnnecessary.length > 0 ? "warn" : undefined}
+            />
           ) : null}
           {budget.remainingBudget != null ? (
             <DataRow
@@ -197,11 +232,13 @@ export function FeasibilitySummary({
               tone="warn"
             />
           ) : null}
-          {budgetAnalysis?.costsAreEstimatesOnly ? (
+          {budget.knownEstimatedCost > 0 ? (
             <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-ink-faint">
               <Info className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-              All known prices are unverified AI estimates. Totals exclude unpriced parts and are
-              never treated as confirmed costs.
+              {sourcedPriceTotal > 0
+                ? "Sourced catalog prices are reference prices with recorded sources, not live quotes. AI cost estimates are not verified. "
+                : "All known prices are AI estimates without a supplier source. "}
+              Totals exclude unpriced parts and are never treated as confirmed purchase costs.
             </p>
           ) : null}
           {budgetAnalysis && budgetAnalysis.potentiallyUnnecessary.length > 0 ? (
@@ -256,7 +293,12 @@ export function FeasibilitySummary({
         <AssessTile
           icon={Clock}
           title="Time"
-          badge={<TimeStatusBadge status={time.status} />}
+          badge={
+            <span className="flex flex-wrap items-center gap-1.5">
+              <TimeStatusBadge status={time.status} />
+              <EvidenceLabelBadge label={time.estimatedHours != null ? "estimated" : "unknown"} />
+            </span>
+          }
           summary={time.summary}
         >
           <DataRow
@@ -282,11 +324,19 @@ export function FeasibilitySummary({
         <AssessTile
           icon={Layers}
           title="Technical design"
-          badge={<TechnicalStatusBadge status={technical.status} />}
+          badge={
+            <span className="flex flex-wrap items-center gap-1.5">
+              <TechnicalStatusBadge status={technical.status} />
+              <EvidenceLabelBadge
+                label={technicalEvidence}
+                detail="Based on linked catalog specifications; unlinked or unsourced details remain unknown."
+              />
+            </span>
+          }
           summary={technical.summary}
         >
           <DataRow
-            label="Components verified"
+            label="Components with verified source status"
             value={`${technical.verifiedComponents} of ${technical.totalComponents}`}
           />
           <DataRow
@@ -484,7 +534,10 @@ export function FeasibilitySummary({
                 Where the time goes
               </h3>
             </div>
-            <Badge tone="neutral">All values are estimates</Badge>
+            <span className="flex flex-wrap items-center gap-1.5">
+              <Badge tone="neutral">All values are estimates</Badge>
+              <EvidenceLabelBadge label="assumed" detail="Build duration inputs come from the AI blueprint." />
+            </span>
           </div>
           <ul className="mt-3 space-y-2">
             {timeAnalysis.phases.map((phase) => (
@@ -609,7 +662,7 @@ export function FeasibilitySummary({
 
       <details className="rounded-md border border-line bg-surface-subtle px-3.5 py-3">
         <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">
-          Assumptions behind these calculations
+          Assumptions behind these calculations (Assumed)
         </summary>
         <ul className="mt-2 space-y-1.5">
           {report.overallAssessment.assumptions.map((assumption) => (
@@ -621,12 +674,15 @@ export function FeasibilitySummary({
         </ul>
       </details>
 
+      <EvidenceLegend className="rounded-md border border-line bg-surface-subtle px-3.5 py-2.5" />
+
       <p className="flex items-start gap-2 rounded-md border border-line bg-surface-subtle px-3.5 py-2.5 text-xs leading-relaxed text-ink-faint">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
         <span>
           Computed by FORGE&apos;s deterministic engine from your project data. No AI was used for
-          these numbers. Missing or wrong data gives an unknown or wrong result. This is not a
-          professional engineering or safety review.
+          these numbers, but inputs may come from AI estimates or student-provided lists. Missing or
+          wrong data gives an unknown or wrong result. This is not a professional engineering or
+          safety review.
         </span>
       </p>
     </div>

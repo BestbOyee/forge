@@ -17,6 +17,8 @@ import {
 } from "@/lib/catalog/categories";
 import { CATALOG_COMPONENTS } from "@/lib/catalog/data";
 import { formatSpecNumber, CATALOG_VERIFICATION_LABELS } from "@/lib/catalog/format";
+import { EVIDENCE_CONFIDENCE_LABELS, catalogEvidenceConfidence } from "@/lib/engineering/labels";
+import { EvidenceLabelBadge } from "@/components/engineering/badges";
 import { catalogStats, filterCatalog, sortCatalog, type CatalogSort } from "@/lib/catalog/search";
 import { buttonClasses } from "@/components/ui/button";
 import { Select, Input } from "@/components/ui/form";
@@ -74,7 +76,17 @@ function ComponentCard({
               {[component.manufacturer, component.model].filter(Boolean).join(" · ") || "Manufacturer not specified"}
             </p>
           </div>
-          <CatalogVerificationBadge status={component.verificationStatus} />
+          <span className="flex flex-wrap items-center gap-1.5">
+            <CatalogVerificationBadge status={component.verificationStatus} />
+            {CATALOG_VERIFICATION_LABELS[component.verificationStatus] !==
+            EVIDENCE_CONFIDENCE_LABELS[
+              catalogEvidenceConfidence(component.verificationStatus, component.sources.length > 0)
+            ] ? (
+              <EvidenceLabelBadge
+                label={catalogEvidenceConfidence(component.verificationStatus, component.sources.length > 0)}
+              />
+            ) : null}
+          </span>
         </div>
 
         <p className="text-xs leading-relaxed text-ink-muted">{component.primaryFunction}</p>
@@ -99,7 +111,7 @@ function ComponentCard({
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-[10px] text-ink-faint">
             {component.estimatedCostUsd != null
-              ? formatUsd(component.estimatedCostUsd)
+              ? `${formatUsd(component.estimatedCostUsd)} catalog reference`
               : "Price not verified"}
           </span>
           <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-ink-muted">

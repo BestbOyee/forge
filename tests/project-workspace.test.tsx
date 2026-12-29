@@ -41,20 +41,35 @@ describe("ProjectWorkspace", () => {
       await screen.findByRole("heading", { level: 1, name: validInterpretation.title }),
     ).toBeInTheDocument();
 
-    // Phase 7: five consolidated project sections are the primary navigation.
+    // Phase 10: five sections remain; the visual roadmap is the default view.
     expect(screen.getAllByRole("tab")).toHaveLength(5);
-    for (const label of [/^Overview/, /^Roadmap/, /^Current Stage/, /^Activity/, /^Project Settings/]) {
+    for (const label of [/^Roadmap/, /^Blueprint/, /^Current Stage/, /^Activity/, /^Project Settings/]) {
       expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
     }
-    expect(screen.getByRole("tab", { name: /^Overview/ })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute(
       "aria-selected",
       "true",
     );
     expect(screen.getByText("Continue your project")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Engineering roadmap" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Attention required" })).toBeInTheDocument();
-    expect(screen.getAllByText("Recent activity").length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("button", { name: /(Expand|Collapse) .* stage, / }),
+    ).toHaveLength(7);
     expect(screen.queryByText("Feasibility report")).not.toBeInTheDocument();
+
+    // Blueprint is one organized reference with every project detail.
+    await user.click(screen.getByRole("tab", { name: /^Blueprint/ }));
+    expect(screen.getByRole("heading", { name: "Project blueprint" })).toBeInTheDocument();
+    for (const heading of [
+      "Components & materials",
+      "Budget & estimated costs",
+      "Tools & equipment",
+      "Constraints & safety",
+      "System architecture & relationships",
+    ]) {
+      expect(screen.getByRole("heading", { name: heading })).toBeInTheDocument();
+    }
+    await user.click(screen.getByRole("tab", { name: /^Roadmap/ }));
 
     // Detailed engineering tools remain available through Advanced tools.
     const advancedToggle = screen.getByRole("button", { name: /Advanced tools/i });

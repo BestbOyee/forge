@@ -8,7 +8,8 @@
  */
 
 import type { BuildTaskStatus, ProjectChange, ProposedChange } from "./blueprint";
-import type { ComponentCategory } from "./engineering";
+import type { ComponentCategory, EvidenceConfidence } from "./engineering";
+import type { CatalogVerificationStatus } from "./catalog";
 import type { ExperimentConfiguration, SimulationResult } from "./simulation";
 import type { BuildAssistantResponse } from "./ai";
 
@@ -353,6 +354,12 @@ export interface SimulationSnapshot {
   configuration: ExperimentConfiguration;
   result: SimulationResult;
   capturedAt: string;
+  /** Saved experiment timestamps, preserved from the experiment record. */
+  experimentCreatedAt?: string;
+  experimentUpdatedAt?: string;
+  /** True when a later design change made the saved prediction outdated. */
+  outdated?: boolean;
+  invalidationReason?: string | null;
 }
 
 export type MeasurementComparisonStatus =
@@ -360,7 +367,10 @@ export type MeasurementComparisonStatus =
   | "transient-vs-steady-state"
   | "incompatible-units"
   | "missing-prediction"
-  | "not-equivalent";
+  | "not-equivalent"
+  | "invalid-measurement";
+
+export type ComparisonDeviationLevel = "not-assessed" | "low" | "notable" | "large";
 
 export interface MeasurementComparisonEntry {
   measurementId: string;
@@ -379,6 +389,14 @@ export interface MeasurementComparisonEntry {
   status: MeasurementComparisonStatus;
   comparable: boolean;
   notes: string[];
+  /** Measurement context preserved with the comparison. */
+  measurementConditions?: string;
+  measurementInstrument?: string;
+  measurementRecordedAt?: string;
+  measurementValueKind?: MeasurementValueKind;
+  /** Deterministic review flag, not a statistical significance test. */
+  deviationLevel?: ComparisonDeviationLevel;
+  deviationNote?: string | null;
 }
 
 export interface SimulationExperimentComparison {
@@ -730,6 +748,14 @@ export interface ReportExperimentPrediction {
   updatedAt: string;
   configSummary: string;
   outputs: { id: string; label: string; value: number | null; unit: string }[];
+  inputSources: {
+    id: string;
+    label: string;
+    value: string;
+    sourceLabel: string | null;
+    sourceNote: string | null;
+    confidence: EvidenceConfidence;
+  }[];
   warnings: string[];
   assumptions: string[];
   limitations: string[];
@@ -753,6 +779,49 @@ export interface ReportComponentRow {
 export interface ReportEstimateNote {
   label: string;
   value: string;
+}
+
+export interface ReportEvidenceSource {
+  id: string;
+  title: string;
+  publisher: string;
+  url: string | null;
+  type: string;
+  accessedAt: string | null;
+}
+
+export interface ReportSpecEvidenceRow {
+  id: string;
+  label: string;
+  value: string;
+  confidence: EvidenceConfidence;
+  sourceLabel: string | null;
+  sourceUrl: string | null;
+}
+
+export interface ReportComponentEvidence {
+  componentId: string;
+  name: string;
+  model: string | null;
+  quantity: number;
+  catalogComponentId: string | null;
+  catalogHref: string | null;
+  confidence: EvidenceConfidence;
+  catalogVerificationStatus: CatalogVerificationStatus | null;
+  priceUsd: number | null;
+  priceConfidence: EvidenceConfidence;
+  priceBasis: string | null;
+  specifications: ReportSpecEvidenceRow[];
+  sources: ReportEvidenceSource[];
+  note: string;
+}
+
+export interface ReportEvidenceItem {
+  id: string;
+  area: string;
+  claim: string;
+  confidence: EvidenceConfidence;
+  basis: string;
 }
 
 export interface ProjectReport {
@@ -796,6 +865,7 @@ export interface ProjectReport {
     missingInformation: string[];
   } | null;
   architecture: {
+    systemOverview: string | null;
     subsystems: { id: string; name: string; function: string; componentIds: string[]; completionCriteria: string[] }[];
     components: {
       id: string;
@@ -807,6 +877,11 @@ export interface ProjectReport {
       estimatedCost: number | null;
       verificationStatus: string;
     }[];
+  };
+  componentEvidence: ReportComponentEvidence[];
+  evidenceSummary: {
+    items: ReportEvidenceItem[];
+    componentCounts: Record<EvidenceConfidence, number>;
   };
   feasibility: {
     status: string;
@@ -829,6 +904,7 @@ export interface ProjectReport {
   proposals: DesignImprovementProposal[];
   unresolvedIssues: string[];
   estimates: ReportEstimateNote[];
+  limitations: string[];
   history: BuildHistoryEvent[];
 }
 

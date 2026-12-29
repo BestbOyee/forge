@@ -2,14 +2,19 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, GitCompareArrows, History, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { ArrowRight, ExternalLink, GitCompareArrows, History, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import type { ProjectComponent, ProjectSubsystem } from "@/types/engineering";
 import type { ComponentChangeRecord, ProjectCompatibilityReport } from "@/types/compatibility";
 import type { ComponentDependents } from "@/lib/projects/workflow";
 import type { CatalogComponent } from "@/types/catalog";
 import { CATALOG_COMPONENTS } from "@/lib/catalog/data";
 import { getCategoryLabel, getComponentRole } from "@/lib/catalog/categories";
-import { buildSpecRows, CATALOG_VERIFICATION_LABELS } from "@/lib/catalog/format";
+import { buildSpecRows, CATALOG_VERIFICATION_LABELS, formatSourceLine } from "@/lib/catalog/format";
+import {
+  EVIDENCE_CONFIDENCE_LABELS,
+  componentEvidenceConfidence,
+  componentPriceConfidence,
+} from "@/lib/engineering/labels";
 import { componentsWithRole, filterCatalog, findCatalogMatches, sortCatalog } from "@/lib/catalog/search";
 import { summarizeComponentCosts } from "@/lib/engineering/calculations/money";
 import { Alert } from "@/components/ui/alert";
@@ -18,6 +23,7 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/form";
 import { SectionLabel } from "@/components/ui/card";
 import { CatalogVerificationBadge } from "@/components/catalog/catalog-badges";
+import { EvidenceLabelBadge } from "@/components/engineering/badges";
 import { cn, formatDate, formatUsd } from "@/lib/utils/format";
 
 const CHANGE_KIND_LABELS: Record<ComponentChangeRecord["kind"], string> = {
@@ -421,6 +427,9 @@ export function ComponentManager({
         <ul className="space-y-3">
           {components.map((component) => {
             const catalog = catalogById(component.catalogComponentId);
+            const evidence = componentEvidenceConfidence(component, catalog);
+            const priceEvidence = componentPriceConfidence(component, catalog);
+            const primarySource = catalog?.sources[0] ?? null;
             const assignedSubsystemId =
               component.subsystemId ?? subsystemMembership.get(component.id) ?? "";
             const subsystemName = component.subsystemId
@@ -458,6 +467,14 @@ export function ComponentManager({
                         ) : (
                           <Badge tone="neutral">Not linked to catalog</Badge>
                         )}
+                        <EvidenceLabelBadge
+                          label={evidence}
+                          detail={
+                            catalog
+                              ? catalog.verificationNotes[0] ?? `${catalog.sources.length} recorded source(s).`
+                              : "No linked catalog or recorded source for this part."
+                          }
+                        />
                         {catalog ? (
                           <Badge tone="outline" className="normal-case tracking-normal">
                             {getCategoryLabel(catalog.category)}
@@ -476,10 +493,21 @@ export function ComponentManager({
                       <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                         {component.purpose}
                       </p>
-                      <p className="mt-1 font-mono text-[10px] text-ink-faint">
-                        Qty {component.quantity} · Unit{" "}
-                        {component.estimatedCost != null ? formatUsd(component.estimatedCost) : "unknown"} ·
-                        Catalog component id: {component.catalogComponentId ?? "none"}
+                      <p className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-ink-faint">
+                        <span>
+                          Qty {component.quantity} · Unit{" "}
+                          {component.estimatedCost != null ? formatUsd(component.estimatedCost) : "unknown"}
+                          {" "}· Catalog component id: {component.catalogComponentId ?? "none"}
+                        </span>
+                        <EvidenceLabelBadge
+                          label={priceEvidence}
+                          detail={
+                            catalog?.costNote ??
+                            (catalog
+                              ? "Catalog price status."
+                              : "AI-generated cost estimate without a supplier source.")
+                          }
+                        />
                       </p>
                     </div>
 
@@ -523,13 +551,22 @@ export function ComponentManager({
 
                   {!catalog ? (
                     <div className="rounded-md border border-warn/30 bg-warn-soft/40 px-3 py-2.5 text-xs">
-                      <p className="font-medium text-ink">
+                      <p className="flex flex-wrap items-center gap-1.5 font-medium text-ink">
                         This part is not linked to structured catalog data.
+                        <EvidenceLabelBadge label={evidence} />
+                        <EvidenceLabelBadge label={priceEvidence} />
                       </p>
                       <p className="mt-1 leading-relaxed text-ink-muted">
+                        No verifiable source recorded. Its specifications and purpose are AI-generated blueprint
+                        assumptions, and any cost is an AI estimate, not a supplier quote.
                         Compatibility checks for it stay unknown until you link a catalog part. This
                         is a suggestion only; nothing changes until you choose one.
                       </p>
+                      {component.costBasis ? (
+                        <p className="mt-1 text-[11px] leading-relaxed text-ink-faint">
+                          Cost basis: {component.costBasis}
+                        </p>
+                      ) : null}
                       {suggestionMatches.length > 0 ? (
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
                           <span className="text-ink-faint">Possible match:</span>
@@ -549,6 +586,33 @@ export function ComponentManager({
                       ) : null}
                     </div>
                   ) : specRows.length > 0 ? (
+                    <>
+                    <p className="text-[11px] leading-relaxed text-ink-muted">
+                      <span className="font-medium text-ink">Price source:</span>{" "}
+                      {catalog.estimatedCostUsd != null
+                        ? `${formatUsd(catalog.estimatedCostUsd)} catalog reference${catalog.costNote ? ` — ${catalog.costNote}` : ""}`
+                        : "No verified catalog price recorded; no price is invented."}
+                      {primarySource ? (
+                        <>
+                          {" · "}
+                          {primarySource.url ? (
+                            <a
+                              href={primarySource.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 break-all text-info underline decoration-info/40 underline-offset-2 hover:text-ink"
+                            >
+                              {formatSourceLine(primarySource)}
+                              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
+                            </a>
+                          ) : (
+                            formatSourceLine(primarySource)
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-warn"> · No source recorded for this catalog part.</span>
+                      )}
+                    </p>
                     <details className="rounded-md border border-line bg-surface-subtle px-3 py-2.5">
                       <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">
                         Inspect specifications and sources ({specRows.length} fields){" "}
@@ -566,6 +630,10 @@ export function ComponentManager({
                             <dt className="flex flex-wrap items-center gap-1.5 font-medium text-ink">
                               {row.label}
                               <CatalogVerificationBadge status={row.verification} />
+                              {CATALOG_VERIFICATION_LABELS[row.verification] !==
+                              EVIDENCE_CONFIDENCE_LABELS[row.evidence] ? (
+                                <EvidenceLabelBadge label={row.evidence} />
+                              ) : null}
                             </dt>
                             <dd className="mt-0.5 font-mono text-ink-muted">{row.value}</dd>
                             {row.sourceLabel ? (
@@ -584,11 +652,16 @@ export function ComponentManager({
                                   row.sourceLabel
                                 )}
                               </dd>
-                            ) : null}
+                            ) : (
+                              <dd className="mt-0.5 text-[10px] text-warn">
+                                No source recorded for this value.
+                              </dd>
+                            )}
                           </div>
                         ))}
                       </dl>
                     </details>
+                    </>
                   ) : (
                     <p className="rounded-md border border-dashed border-line bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-ink-muted">
                       The linked catalog record has no structured specifications. It is treated as
@@ -662,9 +735,9 @@ export function ComponentManager({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <p className="max-w-xl text-xs leading-relaxed text-ink-faint">
-          Known total uses AI cost estimates for unlinked components and sourced catalog prices for
-          verified records. Unknown prices are never guessed. Applying a compatibility change saves
-          the prior configuration below.
+          Known total combines sourced catalog reference prices (Verified) and AI cost estimates for
+          unlinked components (Estimated). Unknown prices stay Unknown and are never guessed. These
+          are not live supplier quotes. Applying a compatibility change saves the prior configuration below.
         </p>
         <div className="text-right">
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">

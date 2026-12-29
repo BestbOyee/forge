@@ -2,6 +2,7 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import type {
   BudgetStatus,
   ComplexityLevel,
+  EvidenceConfidence,
   EngineeringDiscipline,
   OverallStatus,
   ResourceStatus,
@@ -17,6 +18,8 @@ import type { ProjectStatus } from "@/types/project";
 import { COMPLEXITY_INFO, DISCIPLINE_INFO, PROJECT_STATUS_INFO } from "@/lib/engineering/disciplines";
 import {
   BUDGET_STATUS_LABELS,
+  EVIDENCE_CONFIDENCE_DESCRIPTIONS,
+  EVIDENCE_CONFIDENCE_LABELS,
   OVERALL_STATUS_LABELS,
   RESOURCE_STATUS_LABELS,
   SEVERITY_LABELS,
@@ -103,6 +106,60 @@ export function StageStatusBadge({ status }: { status: StageStatus }) {
     <Badge tone={tone} dot>
       {STAGE_STATUS_LABELS[status]}
     </Badge>
+  );
+}
+
+const EVIDENCE_TONES: Record<EvidenceConfidence, BadgeTone> = {
+  verified: "ok",
+  estimated: "warn",
+  assumed: "info",
+  unknown: "neutral",
+};
+
+export const EVIDENCE_LEGEND: ReadonlyArray<{
+  label: EvidenceConfidence;
+  text: string;
+  description: string;
+}> = (["verified", "estimated", "assumed", "unknown"] as const).map((label) => ({
+  label,
+  text: EVIDENCE_CONFIDENCE_LABELS[label],
+  description: EVIDENCE_CONFIDENCE_DESCRIPTIONS[label],
+}));
+
+/** Shared four-level confidence badge: Verified, Estimated, Assumed, or Unknown. */
+export function EvidenceLabelBadge({
+  label,
+  className,
+  detail,
+}: {
+  label: EvidenceConfidence;
+  className?: string;
+  detail?: string;
+}) {
+  return (
+    <Badge
+      tone={EVIDENCE_TONES[label]}
+      className={className}
+      title={detail ? `${EVIDENCE_CONFIDENCE_LABELS[label]}: ${detail}` : undefined}
+    >
+      {EVIDENCE_CONFIDENCE_LABELS[label]}
+    </Badge>
+  );
+}
+
+/** Compact key explaining the four shared evidence labels. */
+export function EvidenceLegend({ className }: { className?: string }) {
+  return (
+    <dl className={className ?? "flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-ink-faint"}>
+      {EVIDENCE_LEGEND.map((item) => (
+        <div key={item.label} className="flex items-start gap-1.5">
+          <dt className="shrink-0">
+            <EvidenceLabelBadge label={item.label} />
+          </dt>
+          <dd className="leading-relaxed">{item.description}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

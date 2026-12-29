@@ -47,7 +47,7 @@ export function FeasibilityChart({ components }: { components: ProjectComponent[
       <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-xs font-medium text-ink">Known estimated cost by category</span>
         <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
-          AI estimates · USD
+          Estimated · catalog sources + AI estimates · USD
         </span>
       </figcaption>
       <div className="h-52 w-full" aria-hidden="true">
@@ -78,7 +78,7 @@ export function FeasibilityChart({ components }: { components: ProjectComponent[
                 color: "#e9edf3",
               }}
               labelStyle={{ color: "#9aa6b6" }}
-              formatter={(value) => [formatUsd(Number(Array.isArray(value) ? value[0] : value)), "Known estimate"]}
+              formatter={(value) => [formatUsd(Number(Array.isArray(value) ? value[0] : value)), "Known estimate (Estimated)"]}
             />
             <Bar dataKey="cost" fill="#ff7a1a" radius={[3, 3, 0, 0]} maxBarSize={44} />
           </BarChart>

@@ -13,11 +13,21 @@ import type {
   NextBuildAction,
   ProjectReport,
   ReportActualMeasurement,
+  ReportComponentEvidence,
   ReportComponentRow,
   ReportEstimateNote,
+  ReportEvidenceItem,
   ReportExperimentPrediction,
   ReportTestSummary,
 } from "@/types/build";
+import type { EvidenceConfidence } from "@/types/engineering";
+import { getCatalogComponent } from "@/lib/catalog/data";
+import { buildSpecRows, formatSourceLine } from "@/lib/catalog/format";
+import {
+  componentEvidenceConfidence,
+  componentPriceConfidence,
+  simulationParameterConfidence,
+} from "@/lib/engineering/labels";
 import type { BuildTaskStatus, ProjectChange } from "@/types/blueprint";
 import { getBlueprintNextSteps } from "@/lib/blueprint/dependencies";
 import { getBlueprintProgress } from "@/lib/blueprint/progress";
@@ -463,6 +473,17 @@ export function buildProjectReport(project: EngineeringProject, now?: string): P
       value: output.value,
       unit: output.unit,
     })),
+    inputSources: Object.entries(experiment.configuration.parameters).map(([id, value]) => {
+      const source = experiment.result?.parameterSources?.[id];
+      return {
+        id,
+        label: id,
+        value: Array.isArray(value) ? `${value.length} values` : String(value),
+        sourceLabel: source ? `${source.label} (${source.source.replace(/-/g, " ")})` : null,
+        sourceNote: source?.note ?? null,
+        confidence: simulationParameterConfidence(source),
+      };
+    }),
     warnings: experiment.result?.warnings ?? [],
     assumptions: experiment.assumptions ?? experiment.result?.assumptions ?? [],
     limitations: experiment.limitations ?? experiment.result?.limitations ?? [],
@@ -482,6 +503,89 @@ export function buildProjectReport(project: EngineeringProject, now?: string): P
     status: componentResourceStatus(item),
     compatibilityStatus: item.compatibilityStatus,
   }));
+
+  const componentEvidence: ReportComponentEvidence[] = (project.blueprint?.components ?? []).map(
+    (component) => {
+      const catalog = getCatalogComponent(component.catalogComponentId);
+      const confidence = componentEvidenceConfidence(component, catalog);
+      const priceConfidence = componentPriceConfidence(component, catalog);
+      const specRows = catalog ? buildSpecRows(catalog) : [];
+      return {
+        componentId: component.id,
+        name: component.name,
+        model: catalog?.model ?? null,
+        quantity: component.quantity,
+        catalogComponentId: component.catalogComponentId ?? null,
+        catalogHref: catalog ? `/components/${catalog.id}` : null,
+        confidence,
+        catalogVerificationStatus: catalog?.verificationStatus ?? null,
+        priceUsd: component.estimatedCost ?? catalog?.estimatedCostUsd ?? null,
+        priceConfidence,
+        priceBasis: catalog?.costNote ?? component.costBasis ?? null,
+        specifications: specRows.map((row) => ({
+          id: row.id,
+          label: row.label,
+          value: row.value,
+          confidence: row.evidence,
+          sourceLabel: row.sourceLabel,
+          sourceUrl: row.sourceUrl,
+        })),
+        sources: (catalog?.sources ?? []).map((source) => ({
+          id: source.id,
+          title: source.title,
+          publisher: source.publisher,
+          url: source.url,
+          type: source.type,
+          accessedAt: source.accessedAt ?? null,
+        })),
+        note: catalog
+          ? catalog.verificationNotes[0] ??
+            (catalog.sources.length > 0 && catalog.sources[0]
+              ? `Source: ${formatSourceLine(catalog.sources[0])}`
+              : "No source is recorded for this catalog part. Treat its specifications as unknown.")
+          : "No linked catalog or recorded source. Specifications and purpose come from AI-generated blueprint data and remain unverified until checked.",
+      };
+    },
+  );
+
+  const componentCounts: Record<EvidenceConfidence, number> = {
+    verified: 0,
+    estimated: 0,
+    assumed: 0,
+    unknown: 0,
+  };
+  for (const item of componentEvidence) componentCounts[item.confidence] += 1;
+  const linkedComponentCount = componentEvidence.filter((item) => item.catalogComponentId).length;
+  const sourcedPriceCount = componentEvidence.filter((item) => item.priceConfidence === "verified").length;
+  const unpricedComponentCount = componentEvidence.filter((item) => item.priceUsd == null).length;
+  const unlinkedComponentCount = componentEvidence.length - linkedComponentCount;
+  const compatibilityResults = project.compatibility?.results ?? [];
+  const compatibilitySupported = compatibilityResults.filter(
+    (result) => result.evidenceStatus === "verified" || result.evidenceStatus === "partially-verified",
+  ).length;
+  const compatibilityConfidence: EvidenceConfidence =
+    compatibilityResults.length === 0
+      ? "unknown"
+      : compatibilitySupported === compatibilityResults.length
+        ? "verified"
+        : compatibilitySupported > 0
+          ? "estimated"
+          : "unknown";
+  const simulationInputCounts: Record<EvidenceConfidence, number> = {
+    verified: 0,
+    estimated: 0,
+    assumed: 0,
+    unknown: 0,
+  };
+  for (const experiment of project.experiments ?? []) {
+    const sources = experiment.result?.parameterSources ?? {};
+    const parameterIds = Object.keys(sources);
+    for (const parameterId of parameterIds) {
+      simulationInputCounts[simulationParameterConfidence(sources[parameterId])] += 1;
+    }
+  }
+  const simulationInputTotal = Object.values(simulationInputCounts).reduce((sum, count) => sum + count, 0);
+  const measuredCount = workspace.measurements.filter((item) => item.valueKind === "measured").length;
 
   const unresolvedIssues: string[] = [];
   for (const issue of workspace.issues) {
@@ -565,6 +669,140 @@ export function buildProjectReport(project: EngineeringProject, now?: string): P
       }
     : null;
 
+  const experiments = project.experiments ?? [];
+  const evidenceItems: ReportEvidenceItem[] = [
+    {
+      id: "cost",
+      area: "Cost and budget",
+      claim: `${componentEvidence.length} component(s): ${sourcedPriceCount} use sourced catalog reference prices, ${Math.max(0, componentEvidence.length - sourcedPriceCount - unpricedComponentCount)} rely on AI estimates, ${unpricedComponentCount} have no price.`,
+      confidence: "estimated",
+      basis:
+        "Known total = unit price x quantity. Sourced catalog prices are reference prices, not live supplier quotes; unpriced components stay Unknown and are excluded.",
+    },
+    {
+      id: "specifications",
+      area: "Component specifications",
+      claim: `${linkedComponentCount} of ${componentEvidence.length} component(s) link to structured catalog data with recorded sources; ${unlinkedComponentCount} are unlinked AI blueprint entries.`,
+      confidence:
+        componentEvidence.length === 0
+          ? "unknown"
+          : componentCounts.verified === componentEvidence.length
+            ? "verified"
+            : componentCounts.verified > 0
+              ? "estimated"
+              : "unknown",
+      basis:
+        "Sourced catalog fields are Verified where a source is recorded. Unlinked or unsourced fields are Unknown and are never presented as verified facts.",
+    },
+    {
+      id: "compatibility",
+      area: "Compatibility checks",
+      claim: project.compatibility
+        ? `${project.compatibility.summary.total} deterministic check(s): ${project.compatibility.summary.compatible} compatible, ${project.compatibility.summary.conditional} conditional, ${project.compatibility.summary.incompatible} incompatible, ${project.compatibility.summary.unknown} unknown.`
+        : "No compatibility report is saved.",
+      confidence: compatibilityConfidence,
+      basis:
+        "Deterministic rules applied to linked catalog specifications. Missing or unverified specifications are never treated as compatible.",
+    },
+    {
+      id: "feasibility",
+      area: "Feasibility analysis",
+      claim: project.feasibility
+        ? `Overall: ${project.feasibility.overallAssessment.status}. ${project.feasibility.overallAssessment.summary}`
+        : "No feasibility report is saved.",
+      confidence: project.feasibility ? "estimated" : "unknown",
+      basis:
+        "Planning calculation from saved project data and student-provided constraints. Not a physical validation, supplier quote, or professional safety review.",
+    },
+    {
+      id: "simulations",
+      area: "Simulation predictions",
+      claim: experiments.length > 0
+        ? `${experiments.length} saved simulation experiment(s). Predictions are model outputs, not physical measurements.`
+        : "No saved simulation predictions.",
+      confidence: experiments.length > 0 ? "estimated" : "unknown",
+      basis:
+        "Deterministic model calculations using recorded inputs and listed assumptions. A prediction is not experimentally validated unless recorded physical tests support it.",
+    },
+    {
+      id: "simulation-inputs",
+      area: "Simulation inputs",
+      claim: simulationInputTotal > 0
+        ? `${simulationInputTotal} saved input parameter value(s): ${simulationInputCounts.verified} Verified, ${simulationInputCounts.estimated} Estimated, ${simulationInputCounts.assumed} Assumed, ${simulationInputCounts.unknown} Unknown.`
+        : "No saved simulation input sources are recorded.",
+      confidence:
+        simulationInputTotal === 0
+          ? "unknown"
+          : simulationInputCounts.assumed === simulationInputTotal
+            ? "assumed"
+            : simulationInputCounts.unknown === simulationInputTotal
+              ? "unknown"
+              : simulationInputCounts.estimated + simulationInputCounts.assumed + simulationInputCounts.unknown > 0
+                ? "estimated"
+                : "verified",
+      basis:
+        "Source labels preserved from each saved experiment: catalog-derived values, project data, student-entered values, saved predictions, and model/illustrative defaults.",
+    },
+    {
+      id: "measurements",
+      area: "Physical measurements",
+      claim: `${measuredCount} direct physical measurement(s) recorded (type 'measured') out of ${workspace.measurements.length} measurement record(s).`,
+      confidence: measuredCount > 0 ? "verified" : "unknown",
+      basis:
+        "Only records with valueKind 'measured' are direct readings. Calculated or estimated records are flagged and are not treated as physical evidence.",
+    },
+    {
+      id: "tests",
+      area: "Physical tests",
+      claim: workspace.tests.length > 0
+        ? `${passedTests.length} passed, ${failedOrUnresolvedTests.length} failed or needing investigation, of ${workspace.tests.length} recorded test(s).`
+        : "No physical tests are recorded.",
+      confidence: workspace.tests.length > 0 ? (passedTests.length > 0 ? "verified" : "unknown") : "unknown",
+      basis:
+        "Student-recorded physical test results. They describe what was observed, not independent engineering certification.",
+    },
+  ];
+
+  const limitations: string[] = [];
+  if (!hasAnyEvidence) {
+    limitations.push(
+      "No physical measurements or tests are recorded. Designs and simulation predictions remain unverified experimentally.",
+    );
+  }
+  if (experiments.length > 0 && !hasAnyEvidence) {
+    limitations.push(
+      "No recorded physical test supports any saved simulation prediction; no simulation is claimed as experimentally validated.",
+    );
+  }
+  if (unlinkedComponentCount > 0) {
+    limitations.push(
+      `${unlinkedComponentCount} component(s) are not linked to sourced catalog data; their specifications and costs are AI estimates or unknown until verified.`,
+    );
+  }
+  if (unpricedComponentCount > 0) {
+    limitations.push(
+      `${unpricedComponentCount} component(s) have no recorded price. Budget totals exclude them and the true cost is unknown.`,
+    );
+  }
+  if (project.compatibility && project.compatibility.summary.unknown > 0) {
+    limitations.push(
+      `${project.compatibility.summary.unknown} compatibility check(s) remain unknown because specifications are missing, unverified, or unmatched.`,
+    );
+  }
+  if (workspace.measurements.some((item) => item.valueKind !== "measured")) {
+    limitations.push(
+      "Some measurement records are calculated or estimated, not direct physical readings; they are excluded from claims of experimental validation.",
+    );
+  }
+  if (experiments.length > 0) {
+    limitations.push(
+      "Simulation results depend on simplified model assumptions and input estimates listed in Section 4; real hardware can differ.",
+    );
+  }
+  limitations.push(
+    "Feasibility analysis is an educational planning estimate, not a professional engineering or safety review.",
+  );
+
   return {
     generatedAt: timestamp,
     mode: "student-record",
@@ -605,6 +843,7 @@ export function buildProjectReport(project: EngineeringProject, now?: string): P
         }
       : null,
     architecture: {
+      systemOverview: project.blueprint?.systemOverview ?? null,
       subsystems: (project.blueprint?.subsystems ?? []).map((subsystem) => ({
         id: subsystem.id,
         name: subsystem.name,
@@ -623,6 +862,8 @@ export function buildProjectReport(project: EngineeringProject, now?: string): P
         verificationStatus: component.verificationStatus,
       })),
     },
+    componentEvidence,
+    evidenceSummary: { items: evidenceItems, componentCounts },
     feasibility,
     inventory: componentRows,
     constructionStages: stages,
@@ -640,6 +881,7 @@ export function buildProjectReport(project: EngineeringProject, now?: string): P
     proposals: [...workspace.proposals],
     unresolvedIssues: Array.from(new Set(unresolvedIssues)),
     estimates,
+    limitations,
     history,
   };
 }
