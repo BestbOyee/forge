@@ -93,12 +93,12 @@ export function AccountMenu() {
           setOpen((value) => !value);
         }}
         className={cn(
-          "flex h-9 items-center gap-2 rounded-md border px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/55",
+          "flex h-8 items-center gap-2 rounded-md border px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/55",
           isDemo
-            ? "border-warn/40 bg-warn-soft text-ink hover:border-warn/60"
+            ? "border-warn/30 bg-warn-soft/60 text-ink hover:border-warn/50"
             : isGuest
-              ? "border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink"
-              : "border-accent/35 bg-accent/10 text-ink hover:border-accent/55",
+              ? "border-line bg-surface-raised/70 text-ink-muted hover:border-line-strong hover:bg-surface-raised hover:text-ink"
+              : "border-accent/30 bg-accent/10 text-ink hover:border-accent/50",
         )}
       >
         {isDemo ? (
@@ -128,7 +128,7 @@ export function AccountMenu() {
           ref={popupRef}
           id="account-menu-popup"
           role="dialog"
-          className="absolute right-0 z-50 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-md border border-line bg-surface p-4 shadow-popover"
+          className="absolute right-0 z-50 mt-2 animate-pop-in w-[min(20rem,calc(100vw-2rem))] rounded-md border border-line bg-surface-raised p-3.5 shadow-popover"
           aria-label={
             isDemo
               ? "Demo account menu"

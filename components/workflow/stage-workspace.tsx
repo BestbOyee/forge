@@ -153,13 +153,16 @@ export function StageActionPlan({
   return (
     <div className="grid gap-4 lg:grid-cols-12">
       <section className="min-w-0 lg:col-span-7" aria-label={`${stage.title} tasks`}>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 pb-2">
           <SectionLabel>What to do</SectionLabel>
           <span className="font-mono text-[11px] text-ink-faint">
-            {doneRequired}/{requiredSteps.length} tasks
+            {doneRequired}/{requiredSteps.length} required tasks
           </span>
         </div>
-        <ol className="mt-2 space-y-2" aria-label={`${stage.title} subtasks`}>
+        <ol
+          className="divide-y divide-line overflow-hidden rounded-md border border-line bg-surface"
+          aria-label={`${stage.title} subtasks`}
+        >
           {stage.steps.map((step, index) => {
             const isNext =
               stage.status !== "upcoming" && stage.nextStepId === step.id && !step.done;
@@ -179,15 +182,14 @@ export function StageActionPlan({
                 data-task-id={step.id}
                 aria-current={isNext ? "step" : undefined}
                 className={cn(
-                  "rounded-md border transition-colors duration-150",
-                  isNext
-                    ? "border-accent/35 border-l-2 border-l-accent bg-surface-raised/50"
-                    : step.done
-                      ? "border-line bg-surface-subtle/30"
-                      : "border-line bg-surface-subtle/40 hover:border-line-strong",
+                  "relative transition-colors duration-150",
+                  isNext ? "bg-accent/[0.045]" : isExpanded ? "bg-surface-raised/25" : "",
                 )}
               >
-                <div className="flex items-start gap-2.5 p-3">
+                {isNext ? (
+                  <span aria-hidden className="absolute inset-y-0 left-0 w-[2px] bg-accent" />
+                ) : null}
+                <div className="flex items-start gap-2.5 px-3 py-3 sm:px-3.5">
                   <TaskCompletionToggle
                     step={step}
                     describedBy={`${detailId}-criteria`}
@@ -203,7 +205,7 @@ export function StageActionPlan({
                       aria-expanded={isExpanded}
                       aria-controls={detailId}
                       onClick={() => setExpandedTaskId(isExpanded ? null : step.id)}
-                      className="flex w-full items-start justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+                      className="flex w-full items-start justify-between gap-3 rounded-[3px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                     >
                       <span className="min-w-0">
                         <span
@@ -212,10 +214,12 @@ export function StageActionPlan({
                             step.done ? "text-ink-muted" : "text-ink",
                           )}
                         >
-                          <span className="mr-1.5 font-mono text-[11px] text-ink-faint">{index + 1}.</span>
+                          <span className="mr-1.5 font-mono text-[11px] text-ink-faint">
+                            {String(index + 1).padStart(2, "0")}
+                          </span>
                           {step.label}
                         </span>
-                        <span className="mt-1 block text-xs leading-relaxed text-ink-muted">
+                        <span className="mt-0.5 block text-xs leading-relaxed text-ink-muted">
                           {step.description}
                         </span>
                         {step.detail && step.detail !== step.description ? (
@@ -226,16 +230,16 @@ export function StageActionPlan({
                       </span>
                       <ChevronDown
                         className={cn(
-                          "mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint transition-transform",
+                          "mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint transition-transform duration-150",
                           isExpanded && "rotate-180 text-accent",
                         )}
                         aria-hidden
                       />
                     </button>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px]">
                       <span
                         className={cn(
-                          "rounded-[4px] px-1.5 py-0.5 font-mono text-[11px] tracking-[0.01em]",
+                          "rounded-[3px] px-1.5 py-px",
                           step.done
                             ? "bg-ok-soft text-ok"
                             : isNext
@@ -255,6 +259,7 @@ export function StageActionPlan({
                         <span className="text-warn">Reopened</span>
                       ) : null}
                       {isNext ? <span className="text-ink-faint">Current</span> : null}
+                      <span className="text-ink-faint">· {toolLabel}</span>
                     </div>
                   </div>
                 </div>
@@ -268,39 +273,49 @@ export function StageActionPlan({
                 {isExpanded ? (
                   <div
                     id={detailId}
-                    className="space-y-3.5 border-t border-line px-3 pb-3.5 pt-3 sm:px-3.5"
+                    className="animate-pop-in space-y-4 border-t border-line bg-shell/35 px-3.5 py-3.5 sm:pl-11"
                   >
-                    <div>
-                      <p className="font-mono text-[11px] font-medium text-ink-muted">
-                        Steps
-                      </p>
-                      <ol className="mt-1 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-ink-muted">
-                        {step.instructions.map((instruction, instructionIndex) => (
-                          <li key={`${step.id}-instruction-${instructionIndex}`}>{instruction}</li>
-                        ))}
-                      </ol>
-                    </div>
-                    <div>
-                      <p className="font-mono text-[11px] font-medium text-ink-muted">
-                        Done when
-                      </p>
-                      <ul className="mt-1 space-y-1">
-                        {step.criteria.map((criterion, criterionIndex) => (
-                          <li
-                            key={`${step.id}-criterion-${criterionIndex}`}
-                            className="flex items-start gap-1.5 text-xs leading-relaxed"
-                          >
-                            {criterion.met ? (
-                              <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" aria-hidden />
-                            ) : (
-                              <CircleDashed className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint" aria-hidden />
-                            )}
-                            <span className={criterion.met ? "text-ink-muted" : "text-ink"}>
-                              {criterion.label}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink-faint">
+                          Steps
+                        </p>
+                        <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-ink-muted">
+                          {step.instructions.map((instruction, instructionIndex) => (
+                            <li key={`${step.id}-instruction-${instructionIndex}`}>
+                              {instruction}
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                      <div>
+                        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink-faint">
+                          Done when
+                        </p>
+                        <ul className="mt-1.5 space-y-1">
+                          {step.criteria.map((criterion, criterionIndex) => (
+                            <li
+                              key={`${step.id}-criterion-${criterionIndex}`}
+                              className="flex items-start gap-1.5 text-xs leading-relaxed"
+                            >
+                              {criterion.met ? (
+                                <CircleCheck
+                                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok"
+                                  aria-hidden
+                                />
+                              ) : (
+                                <CircleDashed
+                                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint"
+                                  aria-hidden
+                                />
+                              )}
+                              <span className={criterion.met ? "text-ink-muted" : "text-ink"}>
+                                {criterion.label}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     </div>
                     {!step.criteriaMet && !step.done ? (
                       <p
@@ -355,42 +370,55 @@ export function StageActionPlan({
         </ol>
       </section>
       <section className="min-w-0 lg:col-span-5">
-        <div className="flex items-center justify-between gap-2">
-          <SectionLabel>Finished when</SectionLabel>
+        <div className="rounded-md border border-line bg-surface p-4">
+          <div className="flex items-center justify-between gap-2">
+            <SectionLabel>Finished when</SectionLabel>
+            {showProgress ? (
+              <span className="font-mono text-[11px] text-ink-faint">
+                {stage.progressPercent}%
+              </span>
+            ) : null}
+          </div>
           {showProgress ? (
-            <span className="font-mono text-[11px] text-ink-faint">{stage.progressPercent}%</span>
+            <Progress
+              value={stage.progressPercent}
+              label={`${stage.title} stage progress`}
+              className="mt-2.5 h-1"
+            />
           ) : null}
+          <ul className="mt-3 space-y-2">
+            {stage.criteria.map((criterion, criterionIndex) => (
+              <li
+                key={`${stage.id}-criterion-${criterionIndex}`}
+                className="flex items-start gap-2 text-xs leading-relaxed text-ink-muted"
+              >
+                {criterion.met ? (
+                  <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" aria-hidden />
+                ) : (
+                  <CircleDashed className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint" aria-hidden />
+                )}
+                <span className={criterion.met ? "text-ink-muted" : "text-ink"}>
+                  {criterion.label}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {stage.requiredTasksComplete ? (
+            <p className="mt-3 flex items-start gap-1.5 border-t border-line pt-3 text-xs leading-relaxed text-ok">
+              <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              All required tasks in this stage are complete.
+            </p>
+          ) : (
+            <p className="mt-3 border-t border-line pt-3 text-xs leading-relaxed text-ink-faint">
+              {pendingRequired.length} required {pendingRequired.length === 1 ? "task" : "tasks"} left
+              {pendingRequired.length > 0
+                ? `: ${pendingRequired.slice(0, 2).map((s) => s.label).join("; ")}${
+                    pendingRequired.length > 2 ? ` +${pendingRequired.length - 2} more` : ""
+                  }`
+                : "."}
+            </p>
+          )}
         </div>
-        {showProgress ? (
-          <Progress value={stage.progressPercent} label={`${stage.title} stage progress`} className="mt-2 h-1" />
-        ) : null}
-        <ul className="mt-2.5 space-y-1.5">
-          {stage.criteria.map((criterion, criterionIndex) => (
-            <li key={`${stage.id}-criterion-${criterionIndex}`} className="flex items-start gap-2 text-xs leading-relaxed text-ink-muted">
-              {criterion.met ? (
-                <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" aria-hidden />
-              ) : (
-                <CircleDashed className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint" aria-hidden />
-              )}
-              <span>{criterion.label}</span>
-            </li>
-          ))}
-        </ul>
-        {stage.requiredTasksComplete ? (
-          <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-ok">
-            <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            All required tasks in this stage are complete.
-          </p>
-        ) : (
-          <p className="mt-3 text-xs leading-relaxed text-ink-faint">
-            {pendingRequired.length} required {pendingRequired.length === 1 ? "task" : "tasks"} left
-            {pendingRequired.length > 0
-              ? `: ${pendingRequired.slice(0, 2).map((step) => step.label).join("; ")}${
-                  pendingRequired.length > 2 ? ` +${pendingRequired.length - 2} more` : ""
-                }`
-              : "."}
-          </p>
-        )}
       </section>
     </div>
   );
@@ -560,29 +588,53 @@ export function StageWorkspace({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <SectionLabel className="text-accent">
-            Stage {stage.number} of {roadmap.totalStages}
-          </SectionLabel>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold tracking-[-0.02em] text-ink sm:text-2xl">{stage.title}</h2>
-            <Badge tone={STATUS_BADGE_TONE[stage.status]}>
-              <StatusGlyph status={stage.status} />
-              {STATUS_LABEL[stage.status]}
-            </Badge>
+      <div className="rounded-md border border-line bg-surface bg-forge-panel p-4 sm:p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <SectionLabel className="text-accent">
+              Stage {String(stage.number).padStart(2, "0")} of {roadmap.totalStages}
+            </SectionLabel>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <h2 className="text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
+                {stage.title}
+              </h2>
+              <Badge tone={STATUS_BADGE_TONE[stage.status]}>
+                <StatusGlyph status={stage.status} />
+                {STATUS_LABEL[stage.status]}
+              </Badge>
+            </div>
+            <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-ink-muted">
+              <span className="font-medium text-ink">Goal:</span> {stage.objective}
+            </p>
+            {stage.whyItMatters ? (
+              <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-ink-faint">
+                {stage.whyItMatters}
+              </p>
+            ) : null}
           </div>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-muted">
-            <span className="font-medium text-ink">Goal:</span> {stage.objective}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {stage.status === "completed" && nextStage ? (
-            <Button size="sm" variant="secondary" onClick={() => onOpenStage(nextStage.id)}>
-              Next stage: {nextStage.title}
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-            </Button>
-          ) : null}
+          <div className="flex w-full shrink-0 flex-col gap-3 sm:w-56">
+            <div>
+              <div className="flex items-center justify-between font-mono text-[10px] text-ink-faint">
+                <span>Stage progress</span>
+                <span className="text-ink-muted">{stage.progressPercent}%</span>
+              </div>
+              <Progress
+                value={stage.progressPercent}
+                label={`${stage.title} stage progress`}
+                className="mt-2 h-1.5"
+              />
+              <p className="mt-2 font-mono text-[10px] text-ink-faint">
+                {stage.steps.filter((step) => step.required && step.done).length}/
+                {stage.steps.filter((step) => step.required).length} required tasks
+              </p>
+            </div>
+            {stage.status === "completed" && nextStage ? (
+              <Button size="sm" variant="secondary" onClick={() => onOpenStage(nextStage.id)}>
+                Next stage: {nextStage.title}
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -597,7 +649,7 @@ export function StageWorkspace({
       ) : null}
 
       <Card>
-        <CardContent className="pt-4 sm:pt-4">
+        <CardContent className="p-4 sm:p-5">
           <StageActionPlan
             stage={stage}
             showProgress
@@ -612,9 +664,10 @@ export function StageWorkspace({
       </Card>
 
       <Card>
-        <CardHeader className="pb-3 sm:pb-3">
+        <CardHeader className="border-b border-line pb-3 sm:pb-3.5">
           <div>
-            <CardTitle>Do it here</CardTitle>
+            <SectionLabel>Workbench</SectionLabel>
+            <CardTitle className="mt-1">Do it here</CardTitle>
             <p className="mt-0.5 text-xs text-ink-muted">
               Everything you need for this stage. Changes save to this project.
             </p>
@@ -626,7 +679,7 @@ export function StageWorkspace({
             </Button>
           ) : null}
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-4 sm:p-5">
           <StageToolWorkbench
             stage={stage}
             initialTool={initialTool}

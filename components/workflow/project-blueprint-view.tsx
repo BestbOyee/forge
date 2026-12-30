@@ -156,13 +156,19 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
         <div className="bg-forge-panel border-b border-line p-5 sm:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl">
-              <SectionLabel className="text-accent">Complete project reference</SectionLabel>
-              <h2 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-[26px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <SectionLabel className="text-accent">Complete project reference</SectionLabel>
+                <span aria-hidden className="text-line-strong">/</span>
+                <span className="font-mono text-[10px] text-ink-faint">
+                  SPECIFICATION{blueprint ? ` · REV ${buildBlueprint?.revision ?? 1}` : ""}
+                </span>
+              </div>
+              <h2 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-[28px]">
                 Project blueprint
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-                One complete reference for building {project.title}. Every card below reads directly from
-                the same saved project record.
+                The complete engineering reference for <span className="text-ink">{project.title}</span>.
+                Sections below read directly from one saved project record.
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -179,6 +185,25 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
             </p>
             <EvidenceLegend />
           </div>
+
+          <nav aria-label="Blueprint sections" className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+            {[
+              ["blueprint-materials", "Materials"],
+              ["blueprint-budget", "Budget"],
+              ["blueprint-tools", "Tools"],
+              ["blueprint-constraints", "Constraints"],
+              ["blueprint-architecture", "Architecture"],
+              ["blueprint-assumptions", "Assumptions"],
+            ].map(([id, label], index) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                className="font-mono text-[11px] text-ink-faint transition-colors hover:text-accent"
+              >
+                {String(index + 1).padStart(2, "0")} {label}
+              </a>
+            ))}
+          </nav>
 
           <div className="mt-5 grid gap-3 lg:grid-cols-3">
             <div className="rounded-md border border-line bg-surface/85 p-4 lg:col-span-2">
@@ -257,7 +282,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-12">
-        <Card className="min-w-0 lg:col-span-7">
+        <Card id="blueprint-materials" className="min-w-0 scroll-mt-24 lg:col-span-7">
           <CardHeader className="pb-3 sm:pb-3">
             <div className="flex items-start gap-2.5">
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-accent/30 bg-accent/10 text-accent">
@@ -439,7 +464,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
           </CardContent>
         </Card>
 
-        <Card className="min-w-0 lg:col-span-5">
+        <Card id="blueprint-budget" className="min-w-0 scroll-mt-24 lg:col-span-5">
           <CardHeader className="pb-3 sm:pb-3">
             <div className="flex items-start gap-2.5">
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-info/30 bg-info-soft/50 text-info">
@@ -532,7 +557,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
           </CardContent>
         </Card>
 
-        <Card className="min-w-0 lg:col-span-5">
+        <Card id="blueprint-tools" className="min-w-0 scroll-mt-24 lg:col-span-5">
           <CardHeader className="pb-3 sm:pb-3">
             <div className="flex items-start gap-2.5">
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-strong bg-surface-raised text-ink-muted">
@@ -583,7 +608,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
           </CardContent>
         </Card>
 
-        <Card className="min-w-0 lg:col-span-7">
+        <Card id="blueprint-constraints" className="min-w-0 scroll-mt-24 lg:col-span-7">
           <CardHeader className="pb-3 sm:pb-3">
             <div className="flex items-start gap-2.5">
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-danger/25 bg-danger-soft/40 text-danger">
@@ -661,10 +686,10 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
         </Card>
       </div>
 
-      <Card>
+      <Card id="blueprint-architecture" className="scroll-mt-24">
         <CardHeader className="pb-3 sm:pb-3">
           <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-info/30 bg-info-soft/40 text-info">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-info/30 bg-info-soft/40 text-info">
               <Network className="h-4 w-4" aria-hidden />
             </span>
             <div>
@@ -733,7 +758,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
       </Card>
 
       {blueprint.unverifiedItems.length > 0 || blueprint.assumptions.length > 0 ? (
-        <Card>
+        <Card id="blueprint-assumptions" className="scroll-mt-24">
           <CardContent className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
             <div>
               <div className="flex flex-wrap items-center gap-2">

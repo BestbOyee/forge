@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ENGINEERING_DISCIPLINES, type EngineeringDiscipline } from "@/types/engineering";
 import { DISCIPLINE_INFO } from "@/lib/engineering/disciplines";
 import { SUGGESTED_IDEAS, getSuggestedIdeas } from "@/lib/projects/suggested-ideas";
-import { SuggestedIdeaCard } from "@/components/dashboard/suggested-idea-card";
+import { SuggestedIdeaRow } from "@/components/dashboard/suggested-idea-card";
 import { cn } from "@/lib/utils/format";
 
 type Filter = EngineeringDiscipline | "all";
@@ -16,7 +16,7 @@ export function ExploreCatalog() {
   return (
     <div className="space-y-5">
       <div
-        className="flex flex-wrap gap-1.5"
+        className="flex flex-wrap gap-1 rounded-md border border-line bg-surface p-1.5"
         role="group"
         aria-label="Filter starter ideas by discipline"
       >
@@ -39,10 +39,18 @@ export function ExploreCatalog() {
         project form so you can adjust it before FORGE interprets your idea.
       </p>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {ideas.map((idea) => (
-          <SuggestedIdeaCard key={idea.id} idea={idea} />
-        ))}
+      <div className="overflow-hidden rounded-md border border-line bg-surface">
+        <div className="hidden grid-cols-[minmax(0,1fr)_170px_190px_auto] gap-5 border-b border-line bg-shell/50 px-5 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint lg:grid">
+          <span>Project idea</span>
+          <span>Starter budget</span>
+          <span>Suggested time</span>
+          <span className="sr-only">Action</span>
+        </div>
+        <ul className="divide-y divide-line">
+          {ideas.map((idea) => (
+            <SuggestedIdeaRow key={idea.id} idea={idea} />
+          ))}
+        </ul>
       </div>
     </div>
   );
@@ -63,10 +71,10 @@ function FilterButton({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
+        "rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
         active
-          ? "border-accent/50 bg-accent/10 text-ink"
-          : "border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink",
+          ? "border-line bg-surface-raised text-ink"
+          : "border-transparent text-ink-muted hover:bg-surface-raised/50 hover:text-ink",
       )}
     >
       {children}

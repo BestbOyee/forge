@@ -11,17 +11,17 @@ import {
 } from "recharts";
 import type { SimulationSeries, SimulationSeriesPoint } from "@/types/simulation";
 
-const AXIS_COLOR = "#a4abb5";
-const GRID_COLOR = "#24282d";
-const ACCENT = "#ee7425";
+const AXIS_COLOR = "#9299a2";
+const GRID_COLOR = "#2b3036";
+const ACCENT = "#e87932";
 
 export const COMPARISON_COLORS = [
-  "#ee7425",
-  "#7fa9cf",
-  "#43b98a",
-  "#dca746",
-  "#b18cd8",
-  "#e26d6d",
+  "#e87932",
+  "#7d9fbd",
+  "#4dab7f",
+  "#ca9a4c",
+  "#a98bc7",
+  "#da6b6b",
 ];
 
 function formatNumber(value: number, digits = 3): string {
@@ -131,11 +131,11 @@ export function SimulationChart({ series, height = 230 }: SimulationChartProps) 
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: "#121416",
-                border: "1px solid #24282d",
+                backgroundColor: "#141619",
+                border: "1px solid #2b3036",
                 borderRadius: 6,
                 fontSize: 12,
-                color: "#eef0f2",
+                color: "#f0f1f2",
               }}
               labelStyle={{ color: AXIS_COLOR }}
               labelFormatter={(value) => `${series.xLabel}: ${formatNumber(Number(value))} ${series.xUnit}`}
@@ -150,7 +150,7 @@ export function SimulationChart({ series, height = 230 }: SimulationChartProps) 
               stroke={ACCENT}
               strokeWidth={2}
               dot={false}
-              activeDot={{ r: 4, fill: ACCENT, stroke: "#121416" }}
+              activeDot={{ r: 4, fill: ACCENT, stroke: "#141619" }}
               isAnimationActive={false}
             />
           </LineChart>
@@ -267,11 +267,11 @@ export function OverlayChart({
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: "#121416",
-                border: "1px solid #24282d",
+                backgroundColor: "#141619",
+                border: "1px solid #2b3036",
                 borderRadius: 6,
                 fontSize: 12,
-                color: "#eef0f2",
+                color: "#f0f1f2",
               }}
               labelStyle={{ color: AXIS_COLOR }}
               labelFormatter={(value) => `${xLabel}: ${formatNumber(Number(value))} ${xUnit}`}

@@ -24,7 +24,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { Select, Input } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CatalogVerificationBadge } from "@/components/catalog/catalog-badges";
-import { cn, formatUsd } from "@/lib/utils/format";
+import { formatUsd } from "@/lib/utils/format";
 
 const MAX_COMPARE = 4;
 
@@ -56,65 +56,72 @@ function ComponentCard({
   onToggleCompare: () => void;
 }) {
   const specs = primarySpecs(component);
+  const evidence = catalogEvidenceConfidence(
+    component.verificationStatus,
+    component.sources.length > 0,
+  );
   return (
-    <article className="flex h-full flex-col rounded-md border border-line bg-surface transition-colors hover:border-line-strong">
-      <div className="flex-1 space-y-3 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
-              {getCategoryLabel(component.category)}
-            </p>
-            <h3 className="mt-1 text-sm font-semibold leading-snug text-ink">
-              <Link
-                href={`/components/${component.id}`}
-                className="hover:text-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-              >
-                {component.name}
-              </Link>
-            </h3>
-            <p className="mt-0.5 text-xs text-ink-faint">
-              {[component.manufacturer, component.model].filter(Boolean).join(" · ") || "Manufacturer not specified"}
-            </p>
-          </div>
-          <span className="flex flex-wrap items-center gap-1.5">
-            <CatalogVerificationBadge status={component.verificationStatus} />
-            {CATALOG_VERIFICATION_LABELS[component.verificationStatus] !==
-            EVIDENCE_CONFIDENCE_LABELS[
-              catalogEvidenceConfidence(component.verificationStatus, component.sources.length > 0)
-            ] ? (
-              <EvidenceLabelBadge
-                label={catalogEvidenceConfidence(component.verificationStatus, component.sources.length > 0)}
-              />
-            ) : null}
-          </span>
-        </div>
+    <article className="grid gap-3 px-4 py-4 transition-colors duration-150 hover:bg-surface-raised/25 sm:px-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.15fr)_150px_170px] lg:items-center lg:gap-5">
+      <div className="min-w-0">
+        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-accent">
+          {getCategoryLabel(component.category)}
+        </p>
+        <h3 className="mt-1 text-sm font-semibold leading-snug text-ink">
+          <Link
+            href={`/components/${component.id}`}
+            className="rounded-sm transition-colors hover:text-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+          >
+            {component.name}
+          </Link>
+        </h3>
+        <p className="mt-0.5 truncate font-mono text-[11px] text-ink-faint">
+          {[component.manufacturer, component.model].filter(Boolean).join(" · ") ||
+            "Manufacturer not specified"}
+        </p>
+        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ink-muted">
+          {component.primaryFunction}
+        </p>
+      </div>
 
-        <p className="text-xs leading-relaxed text-ink-muted">{component.primaryFunction}</p>
-
+      <div className="min-w-0">
         {specs.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {specs.map((spec) => (
-              <span
-                key={spec}
-                className="rounded-sm border border-line bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] text-ink-muted"
-              >
-                {spec}
-              </span>
-            ))}
-          </div>
+          <dl className="space-y-1">
+            {specs.map((spec, index) => {
+              const splitAt = spec.indexOf(" ");
+              const key = splitAt > 0 ? spec.slice(0, splitAt) : "Spec";
+              const value = splitAt > 0 ? spec.slice(splitAt + 1) : spec;
+              return (
+                <div key={`${spec}-${index}`} className="flex items-baseline gap-2 font-mono text-[11px]">
+                  <dt className="w-14 shrink-0 text-ink-faint">{key}</dt>
+                  <dd className="truncate text-ink-muted">{value}</dd>
+                </div>
+              );
+            })}
+          </dl>
         ) : (
-          <p className="text-xs italic text-ink-faint">No structured specifications recorded.</p>
+          <p className="font-mono text-[11px] text-ink-faint">No specifications recorded</p>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[11px] text-ink-faint">
-            {component.estimatedCostUsd != null
-              ? `${formatUsd(component.estimatedCostUsd)} catalog reference`
-              : "Price not verified"}
-          </span>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-ink-muted">
+      <div className="flex items-center justify-between gap-3 lg:block">
+        <p className="font-mono text-[13px] font-medium text-ink">
+          {component.estimatedCostUsd != null ? formatUsd(component.estimatedCostUsd) : "—"}
+        </p>
+        <p className="mt-0.5 font-mono text-[10px] text-ink-faint">
+          {component.estimatedCostUsd != null ? "Catalog reference" : "Price not verified"}
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-col lg:items-start lg:gap-1.5">
+        <span className="flex flex-wrap items-center gap-1">
+          <CatalogVerificationBadge status={component.verificationStatus} />
+          {CATALOG_VERIFICATION_LABELS[component.verificationStatus] !==
+          EVIDENCE_CONFIDENCE_LABELS[evidence] ? (
+            <EvidenceLabelBadge label={evidence} />
+          ) : null}
+        </span>
+        <span className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[10px] text-ink-muted">
             <input
               type="checkbox"
               aria-label={`Compare ${component.name}`}
@@ -125,14 +132,14 @@ function ComponentCard({
             />
             Compare
           </label>
-        </div>
-        <Link
-          href={`/components/${component.id}`}
-          className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-strong"
-        >
-          Inspect
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-        </Link>
+          <Link
+            href={`/components/${component.id}`}
+            className="inline-flex items-center gap-1 text-xs font-medium text-accent transition-colors hover:text-accent-strong"
+          >
+            Inspect
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+          </Link>
+        </span>
       </div>
     </article>
   );
@@ -212,7 +219,17 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 rounded-md border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-12">
+      <div className="overflow-hidden rounded-md border border-line bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-shell/50 px-3.5 py-2.5">
+          <p className="flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
+            Catalog filters
+          </p>
+          <span className="font-mono text-[10px] text-ink-faint">
+            {results.length}/{stats.total} records
+          </span>
+        </div>
+        <div className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-12">
         <div className="relative lg:col-span-4">
           <label htmlFor="catalog-search" className="sr-only">
             Search components by name, manufacturer, or model
@@ -306,6 +323,7 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
             </Select>
           </div>
         </div>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -369,16 +387,24 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
           }
         />
       ) : (
-        <div className={cn("grid gap-4 md:grid-cols-2 xl:grid-cols-3")}>
-          {results.map((component) => (
-            <ComponentCard
-              key={component.id}
-              component={component}
-              compareChecked={compareIds.includes(component.id)}
-              compareDisabled={compareIds.length >= MAX_COMPARE}
-              onToggleCompare={() => toggleCompare(component.id)}
-            />
-          ))}
+        <div className="overflow-hidden rounded-md border border-line bg-surface">
+          <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1.15fr)_150px_170px] gap-5 border-b border-line bg-shell/50 px-5 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint lg:grid">
+            <span>Part</span>
+            <span>Key specifications</span>
+            <span>Reference price</span>
+            <span>Status &amp; review</span>
+          </div>
+          <div className="divide-y divide-line">
+            {results.map((component) => (
+              <ComponentCard
+                key={component.id}
+                component={component}
+                compareChecked={compareIds.includes(component.id)}
+                compareDisabled={compareIds.length >= MAX_COMPARE}
+                onToggleCompare={() => toggleCompare(component.id)}
+              />
+            ))}
+          </div>
         </div>
       )}
 

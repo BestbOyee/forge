@@ -28,9 +28,14 @@ import { formatDateTime } from "./shared-ui";
 
 function ReportSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="report-section break-inside-avoid border-t border-line pt-4">
-      <h2 className="text-base font-semibold tracking-[-0.01em] text-ink">{title}</h2>
-      <div className="mt-2 space-y-2 text-sm leading-relaxed text-ink-muted">{children}</div>
+    <section className="report-section break-inside-avoid border-t border-line pt-5">
+      <h2 className="flex items-baseline gap-2 text-[15px] font-semibold tracking-[-0.015em] text-ink">
+        <span aria-hidden className="font-mono text-[10px] font-medium text-accent">
+          §
+        </span>
+        {title}
+      </h2>
+      <div className="mt-2.5 space-y-2.5 text-[13px] leading-relaxed text-ink-muted">{children}</div>
     </section>
   );
 }
@@ -175,31 +180,60 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
   };
 
   return (
-    <div className="report-print space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
-        <div>
-          <p className="font-mono text-[11px] tracking-[0.08em] text-accent">FORGE engineering project report</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.01em] text-ink">{report.project.title}</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            {report.project.discipline} · {report.project.experienceLevel} · Generated {formatDateTime(report.generatedAt)}
-          </p>
+    <div className="report-print overflow-hidden rounded-md border border-line bg-surface">
+      <div className="bg-forge-panel border-b border-line p-5 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-accent">
+                FORGE engineering project report
+              </p>
+              <span aria-hidden className="text-line-strong">/</span>
+              <span className="font-mono text-[10px] text-ink-faint">
+                DOCUMENT REV {formatDate(report.generatedAt)}
+              </span>
+            </div>
+            <h1 className="mt-3 max-w-3xl text-2xl font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-[30px]">
+              {report.project.title}
+            </h1>
+            <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-ink-muted">
+              Engineering record: requirements, architecture, predictions, physical measurements,
+              tests, and unresolved issues.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 print:hidden">
+            <Link href={`/projects/${projectId}`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+              Back to project
+            </Link>
+            <Button size="sm" onClick={() => window.print()}>
+              <Printer className="h-3.5 w-3.5" aria-hidden />
+              Print / Save as PDF
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2 print:hidden">
-          <Link href={`/projects/${projectId}`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-            Back to project
-          </Link>
-          <Button size="sm" onClick={() => window.print()}>
-            <Printer className="h-3.5 w-3.5" aria-hidden />
-            Print / Save as PDF
-          </Button>
-        </div>
+        <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-4">
+          {[
+            ["Project discipline", report.project.discipline],
+            ["Experience level", report.project.experienceLevel],
+            ["Generated", formatDateTime(report.generatedAt)],
+            ["Report scope", "Full engineering record"],
+          ].map(([label, value]) => (
+            <div key={label} className="bg-surface px-3 py-2.5">
+              <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-ink-faint">
+                {label}
+              </dt>
+              <dd className="mt-1 truncate font-mono text-[11px] text-ink-muted">{value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
 
+      <div className="space-y-6 p-5 sm:p-8">
       <p className="rounded-md border border-line bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-ink-muted">{report.disclaimer}</p>
 
       <div className="rounded-md border border-line bg-surface-subtle px-3 py-2.5">
-        <p className="mb-1.5 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
+        <p className="mb-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">
           Evidence and confidence labels
         </p>
         <EvidenceLegend />
@@ -847,6 +881,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
       <p className="border-t border-line pt-3 text-[11px] text-ink-faint">
         Report generated {formatDate(report.generatedAt)} from your saved project records. Date of source data: project created {formatDate(report.project.createdAt)}, last updated {formatDate(report.project.updatedAt)}.
       </p>
+      </div>
     </div>
   );
 }

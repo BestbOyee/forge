@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ProjectCard } from "@/components/projects/project-card";
+import { ProjectRow } from "@/components/projects/project-card";
 import { AccountModeNotice } from "@/components/auth/account-mode-notice";
 import { useAuth, useAuthRevision } from "@/components/auth/auth-context";
 import {
@@ -129,9 +129,16 @@ function ProjectsViewContent() {
       ) : null}
 
       {projects !== null && projects.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="overflow-hidden rounded-md border border-line bg-surface">
+          <div className="hidden grid-cols-[minmax(0,1fr)_180px_110px_auto] gap-5 border-b border-line bg-shell/50 px-5 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint lg:grid">
+            <span>Project</span>
+            <span>Progress</span>
+            <span className="text-right">Updated</span>
+            <span className="sr-only">Actions</span>
+          </div>
+          <ul className="divide-y divide-line">
           {projects.map((project) => (
-            <ProjectCard
+            <ProjectRow
               key={project.id}
               project={project}
               actions={
@@ -168,6 +175,7 @@ function ProjectsViewContent() {
               }
             />
           ))}
+          </ul>
         </div>
       ) : null}
     </div>

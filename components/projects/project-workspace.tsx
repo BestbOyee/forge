@@ -1956,77 +1956,122 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
       <p className="sr-only" role="status" aria-live="polite">
         {taskAnnouncement}
       </p>
-      {/* Phase 7: concise unified project header */}
-      <div className="rounded-md border border-line bg-surface bg-forge-panel p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link
-            href="/projects"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-            My Projects
-          </Link>
-          <span className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
-            Created {formatDate(project.createdAt)} · Updated {formatDate(project.updatedAt)}
-          </span>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <ProjectStatusBadge status={project.status} />
-          <DisciplineBadge discipline={project.discipline} />
-          <ComplexityBadge complexity={project.complexity} />
-          <Badge tone="outline">
-            Experience: {EXPERIENCE_LEVEL_INFO[project.experienceLevel].label}
-          </Badge>
-          {roadmap.currentStage ? (
-            <Badge tone={roadmap.currentStage.status === "blocked" ? "danger" : "accent"}>
-              Stage {roadmap.currentStage.number}: {roadmap.currentStage.title}
-            </Badge>
-          ) : (
-            <Badge tone="ok">Roadmap complete</Badge>
-          )}
-          <Badge tone="outline">
-            {project.projectMode === "team" ? "Team project" : "Individual project"}
-          </Badge>
-        </div>
-        <h1 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-[28px]">
-          {project.title}
-        </h1>
-        <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-ink-muted">
-          {project.objective || project.description}
-        </p>
-        <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 flex-1 space-y-1.5 sm:max-w-xl">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-              <span>
-                {roadmap.completedStages} of {roadmap.totalStages} stages complete ·{" "}
-                {roadmap.statusLabel}
+      {/* Project header: identity, state, and progress in one block */}
+      <div className="overflow-hidden rounded-md border border-line bg-surface bg-forge-panel">
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_280px]">
+          <div className="min-w-0 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Link
+                href="/projects"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                My Projects
+              </Link>
+              <span className="font-mono text-[10px] tracking-[0.01em] text-ink-faint">
+                Created {formatDate(project.createdAt)} · Updated {formatDate(project.updatedAt)}
               </span>
-              <span className="font-mono text-ink-faint">{roadmap.overallProgressPercent}%</span>
             </div>
-            <Progress value={roadmap.overallProgressPercent} label="Overall project progress" />
+
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <ProjectStatusBadge status={project.status} />
+              <DisciplineBadge discipline={project.discipline} />
+              <ComplexityBadge complexity={project.complexity} />
+              <Badge tone="outline">
+                {EXPERIENCE_LEVEL_INFO[project.experienceLevel].label}
+              </Badge>
+              <Badge tone="outline">
+                {project.projectMode === "team" ? "Team project" : "Individual project"}
+              </Badge>
+            </div>
+            <h1 className="mt-2.5 text-2xl font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-[28px]">
+              {project.title}
+            </h1>
+            <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-ink-muted sm:text-sm">
+              {project.objective || project.description}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" onClick={() => openPrimaryTab("settings")}>
+                Project settings
+              </Button>
+              <Link
+                href={`/projects/${project.id}/report`}
+                className={buttonClasses({ variant: "ghost", size: "sm" })}
+              >
+                Open report
+              </Link>
+            </div>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <Button size="sm" variant="secondary" onClick={() => openPrimaryTab("settings")}>
-              Project settings
-            </Button>
-            <Link
-              href={`/projects/${project.id}/report`}
-              className={buttonClasses({ variant: "ghost", size: "sm" })}
-            >
-              Open report
-            </Link>
+
+          <div className="flex flex-col justify-between gap-4 border-t border-line bg-shell/40 p-4 sm:p-5 lg:border-l lg:border-t-0 lg:border-l-line">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <SectionLabel>Project progress</SectionLabel>
+                <span className="font-mono text-[11px] text-ink-muted">
+                  {roadmap.overallProgressPercent}%
+                </span>
+              </div>
+              <Progress
+                value={roadmap.overallProgressPercent}
+                label="Overall project progress"
+                className="mt-2.5 h-1.5"
+              />
+              <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2.5 font-mono text-[10px]">
+                <div>
+                  <dt className="text-ink-faint">Stages</dt>
+                  <dd className="mt-0.5 text-[13px] text-ink">
+                    {roadmap.completedStages}/{roadmap.totalStages}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-ink-faint">Tasks</dt>
+                  <dd className="mt-0.5 text-[13px] text-ink">
+                    {roadmap.completedTasks}/{roadmap.totalTasks}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <div className="border-t border-line pt-3">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                Current phase
+              </p>
+              {roadmap.currentStage ? (
+                <div className="mt-1 flex items-center gap-2">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "h-1.5 w-1.5 shrink-0 rounded-full",
+                      roadmap.currentStage.status === "blocked" ? "bg-danger" : "bg-accent",
+                    )}
+                  />
+                  <span className="truncate text-[13px] font-medium text-ink">
+                    {String(roadmap.currentStage.number).padStart(2, "0")} ·{" "}
+                    {roadmap.currentStage.title}
+                  </span>
+                </div>
+              ) : (
+                <p className="mt-1 flex items-center gap-2 text-[13px] font-medium text-ok">
+                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-ok" />
+                  Roadmap complete
+                </p>
+              )}
+              {roadmap.currentStage ? (
+                <p className="mt-1 text-[11px] leading-relaxed text-ink-faint">
+                  {roadmap.completedStages} of {roadmap.totalStages} stages complete
+                </p>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Phase 7: consolidated project navigation + optional advanced tools */}
+      {/* Project navigation: primary sections and optional advanced tools */}
       <div className="space-y-2">
-        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-line">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div
             role="tablist"
             aria-label="Project sections"
-            className="-mx-1 inline-flex max-w-full gap-0.5 overflow-x-auto px-1 pb-0"
+            className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-md border border-line bg-surface-subtle p-1"
           >
             {PRIMARY_TABS.map((tab, index) => {
               const isActive = activeTab === tab.id;
@@ -2049,10 +2094,10 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                   onClick={() => openPrimaryTab(tab.id)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
                   className={cn(
-                    "-mb-px inline-flex items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                     isActive
-                      ? "border-accent bg-surface-raised/50 text-ink"
-                      : "border-transparent text-ink-muted hover:text-ink",
+                      ? "border-line bg-surface-raised text-ink"
+                      : "border-transparent text-ink-muted hover:bg-surface-raised/50 hover:text-ink",
                   )}
                 >
                   <Icon
@@ -2061,7 +2106,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                   />
                   {tab.label}
                   {count && count !== "0" ? (
-                    <span className="font-mono text-[11px] font-normal text-ink-faint">{count}</span>
+                    <span className="font-mono text-[10px] font-normal text-ink-faint">{count}</span>
                   ) : null}
                 </button>
               );
@@ -2078,11 +2123,19 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               }
               setAdvancedOpen((value) => !value);
             }}
-            className="mb-1 inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors duration-150 hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+              advancedOpen
+                ? "border-accent/35 bg-accent/10 text-ink"
+                : "border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink",
+            )}
           >
-            <ListTree className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
+            <ListTree
+              className={cn("h-3.5 w-3.5", advancedOpen ? "text-accent" : "text-ink-faint")}
+              aria-hidden
+            />
             Advanced tools
-            <span className="font-mono text-[11px] font-normal text-ink-faint">
+            <span className="font-mono text-[10px] font-normal text-ink-faint">
               {advancedOpen ? "Hide" : ADVANCED_TABS.length}
             </span>
           </button>
@@ -2091,7 +2144,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
         {advancedOpen ? (
           <div
             id="advanced-tools-panel"
-            className="rounded-md border border-line bg-surface-subtle p-3"
+            className="animate-pop-in rounded-md border border-line bg-surface p-3"
           >
             <p className="mb-2 text-[11px] leading-relaxed text-ink-faint">
               Direct access to the full engineering tools. The roadmap and blueprint organize the same
@@ -2119,10 +2172,10 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                     onClick={() => openLegacyTool(tab.id)}
                     onKeyDown={(event) => handleAdvancedTabKeyDown(event, index)}
                     className={cn(
-                      "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                      "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                       isActive
-                        ? "border-accent/40 bg-accent/10 text-ink"
-                        : "border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink",
+                        ? "border-accent/35 bg-accent/10 text-ink"
+                        : "border-line bg-surface-subtle text-ink-muted hover:border-line-strong hover:text-ink",
                     )}
                   >
                     <Icon
@@ -2131,7 +2184,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                     />
                     {tab.label}
                     {count ? (
-                      <span className="font-mono text-[11px] font-normal text-ink-faint">
+                      <span className="font-mono text-[10px] font-normal text-ink-faint">
                         {count}
                       </span>
                     ) : null}
@@ -2156,7 +2209,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               })}
               <Link
                 href={`/projects/${project.id}/report`}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors duration-150 hover:border-line-strong hover:text-ink"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-line bg-surface-subtle px-2 py-1.5 text-xs font-medium text-ink-muted transition-colors duration-150 hover:border-line-strong hover:text-ink"
               >
                 <ExternalLink className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
                 Open report

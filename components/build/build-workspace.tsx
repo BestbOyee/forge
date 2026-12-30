@@ -107,51 +107,113 @@ export function BuildWorkspace({
   return (
     <div className="space-y-4">
       {embedded ? null : (
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <p className="font-mono text-[11px] tracking-[0.08em] text-accent">Phase 6 · Build Workspace</p>
-            <h2 className="mt-1 text-xl font-semibold tracking-[-0.01em] text-ink">Build Workspace</h2>
-            <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-muted">
-              Move from simulated design to physical construction: follow project stages, record measurements and build logs,
-              compare reality with predictions, run tests, troubleshoot, and improve the design with approval.
-            </p>
+        <div className="overflow-hidden rounded-md border border-line bg-surface bg-forge-panel">
+          <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-accent">
+                  Phase 06 · Build Workspace
+                </p>
+              </div>
+              <h2 className="mt-2 text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
+                Build Workspace
+              </h2>
+              <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-ink-muted">
+                Move from simulated design to physical construction: follow project stages, record
+                measurements and build logs, compare reality with predictions, run tests,
+                troubleshoot, and improve the design with approval.
+              </p>
+            </div>
+            <dl className="grid shrink-0 grid-cols-3 divide-x divide-line rounded-md border border-line bg-shell/50 sm:w-auto">
+              <div className="px-3 py-2">
+                <dt className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-faint">Tasks</dt>
+                <dd className="mt-1 font-mono text-sm text-ink">
+                  {overview.progress.completedTasks}/{overview.progress.totalTasks}
+                </dd>
+              </div>
+              <div className="px-3 py-2">
+                <dt className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-faint">Measured</dt>
+                <dd className="mt-1 font-mono text-sm text-ink">{workspace.measurements.length}</dd>
+              </div>
+              <div className="px-3 py-2">
+                <dt className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-faint">Open issues</dt>
+                <dd className="mt-1 font-mono text-sm text-ink">{openIssues}</dd>
+              </div>
+            </dl>
           </div>
         </div>
       )}
 
-      <div className="-mx-1 overflow-x-auto px-1 pb-1">
-        <div role="tablist" aria-label="Build Workspace sections" className="inline-flex min-w-full gap-0.5 border-b border-line">
-          {BUILD_SECTIONS.map((section) => {
-            const isActive = activeSection === section.id;
-            const Icon = section.icon;
-            const count = sectionCount(section.id);
-            return (
-              <button
-                key={section.id}
-                type="button"
-                role="tab"
-                id={`build-tab-${section.id}`}
-                aria-selected={isActive}
-                aria-controls={`build-panel-${section.id}`}
-                tabIndex={isActive ? 0 : -1}
-                onClick={() => navigate(section.id)}
-                className={cn(
-                  "-mb-px inline-flex items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
-                  isActive
-                    ? "border-accent bg-surface-raised/50 text-ink"
-                    : "border-transparent text-ink-muted hover:text-ink",
-                )}
-              >
-                <Icon className={cn("h-3.5 w-3.5", isActive ? "text-accent" : "text-ink-faint")} aria-hidden />
-                {section.label}
-                {count ? <span className="font-mono text-[11px] font-normal text-ink-faint">{count}</span> : null}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <div className="grid items-start gap-4 xl:grid-cols-[232px_minmax(0,1fr)]">
+        <aside className="overflow-hidden rounded-md border border-line bg-surface p-2 xl:sticky xl:top-[72px]">
+          <div className="flex items-center justify-between gap-2 px-2 pb-1.5 pt-1">
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+              Build sections
+            </p>
+            <span className="font-mono text-[10px] text-ink-faint">10</span>
+          </div>
+          <div
+            role="tablist"
+            aria-label="Build Workspace sections"
+            className="flex gap-1 overflow-x-auto pb-1 xl:block xl:space-y-0.5 xl:overflow-visible xl:pb-0"
+          >
+            {BUILD_SECTIONS.map((section) => {
+              const isActive = activeSection === section.id;
+              const Icon = section.icon;
+              const count = sectionCount(section.id);
+              const groupLabel =
+                section.group === "plan"
+                  ? "Plan"
+                  : section.group === "build"
+                    ? "Build"
+                    : section.group === "measure"
+                      ? "Measure"
+                      : "Improve";
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  role="tab"
+                  id={`build-tab-${section.id}`}
+                  aria-selected={isActive}
+                  aria-controls={`build-panel-${section.id}`}
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => navigate(section.id)}
+                  className={cn(
+                    "relative flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md border px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 xl:w-full",
+                    isActive
+                      ? "border-line bg-surface-raised text-ink"
+                      : "border-transparent text-ink-muted hover:bg-surface-raised/50 hover:text-ink",
+                  )}
+                >
+                  {isActive ? (
+                    <span
+                      aria-hidden
+                      className="absolute inset-y-1.5 left-0 hidden w-[2px] rounded-full bg-accent xl:block"
+                    />
+                  ) : null}
+                  <Icon
+                    className={cn("h-3.5 w-3.5 shrink-0", isActive ? "text-accent" : "text-ink-faint")}
+                    aria-hidden
+                  />
+                  <span className="min-w-0 flex-1">{section.label}</span>
+                  {count ? (
+                    <span className="font-mono text-[10px] font-normal text-ink-faint">{count}</span>
+                  ) : null}
+                  <span className="sr-only">({groupLabel})</span>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
 
-      <div role="tabpanel" id={`build-panel-${activeSection}`} aria-labelledby={`build-tab-${activeSection}`}>
+        <div
+          role="tabpanel"
+          id={`build-panel-${activeSection}`}
+          aria-labelledby={`build-tab-${activeSection}`}
+          className="min-w-0"
+        >
+
         {activeSection === "overview" ? (
           <OverviewSection project={project} overview={overview} onNavigate={navigate} notice={notice} />
         ) : null}
@@ -193,6 +255,7 @@ export function BuildWorkspace({
           <IssuesSection project={project} onProjectChange={handleProjectChange} onNotice={setNotice} />
         ) : null}
         {activeSection === "history" ? <HistorySection project={project} notice={notice} /> : null}
+        </div>
       </div>
     </div>
   );

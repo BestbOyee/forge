@@ -768,43 +768,51 @@ export function SimulationLab({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-4 rounded-md border border-line bg-surface bg-forge-panel p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <FlaskConical className="h-4 w-4 text-accent" aria-hidden />
-              <SectionLabel>Interactive Engineering Simulation Lab</SectionLabel>
+      <div className="overflow-hidden rounded-md border border-line bg-surface">
+        <div className="bg-forge-panel p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <FlaskConical className="h-4 w-4 text-accent" aria-hidden />
+                <SectionLabel className="text-accent">Interactive Engineering Simulation Lab</SectionLabel>
+                <span aria-hidden className="text-line-strong">/</span>
+                <span className="font-mono text-[10px] text-ink-faint">DETERMINISTIC MODELS</span>
+              </div>
+              <h2 className="mt-2 text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
+                Simulate, experiment, and improve before you build
+              </h2>
+              <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-ink-muted">
+                Choose a subsystem, load real component data, configure a validated model, and
+                observe calculated behavior. Every number on this page comes from a documented
+                deterministic model. AI only explains results.
+              </p>
             </div>
-            <h2 className="mt-1.5 text-xl font-semibold tracking-[-0.02em] text-ink">
-              Simulate, experiment, and improve before you build
-            </h2>
-            <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-ink-muted">
-              Choose a project subsystem, load its real component data when available, configure a
-              validated engineering model, and observe calculated behavior. Every number on this
-              page comes from a documented deterministic model. AI only explains results.
-            </p>
+            <Badge tone="info" dot>
+              Deterministic engine
+            </Badge>
           </div>
-          <Badge tone="info" dot>
-            Deterministic engine
-          </Badge>
         </div>
 
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="grid gap-3 border-t border-line bg-shell/40 p-4 sm:grid-cols-2 lg:grid-cols-[220px_220px_minmax(0,1fr)] lg:items-end sm:p-5">
           {lockedProject ? (
             <div className="min-w-0">
-              <p className="text-[11px] font-mono text-ink-faint">Project</p>
-              <p className="mt-1 text-sm font-medium text-ink">
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                Project
+              </p>
+              <p className="mt-1.5 truncate text-[13px] font-medium text-ink">
                 {project?.title ?? "No project open"}
               </p>
             </div>
           ) : (
-            <label className="block min-w-[180px] max-w-xs text-xs font-medium text-ink">
-              Project
+            <label className="block min-w-0 text-[11px] font-medium text-ink-muted">
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                Project
+              </span>
               <select
                 aria-label="Project"
                 value={projectId}
                 onChange={(event) => handleProjectChange(event.target.value)}
-                className="mt-1 h-9 w-full rounded-md border border-line bg-surface-subtle px-2.5 pr-8 text-sm text-ink outline-none transition-colors hover:border-line-strong focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
+                className="mt-1.5 h-9 w-full rounded-md border border-line bg-surface-subtle px-2.5 pr-8 text-[13px] text-ink outline-none transition-colors hover:border-line-strong focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
               >
                 <option value="">Standalone (illustrative values)</option>
                 {projects.map((item) => (
@@ -815,14 +823,16 @@ export function SimulationLab({
               </select>
             </label>
           )}
-          <label className="block min-w-[180px] max-w-xs text-xs font-medium text-ink">
-            Project subsystem
+          <label className="block min-w-0 text-[11px] font-medium text-ink-muted">
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+              Subsystem
+            </span>
             <select
               aria-label="Project subsystem"
               value={workbench.subsystemId ?? ""}
               onChange={(event) => handleSubsystemChange(event.target.value)}
               disabled={!project || subsystems.length === 0}
-              className="mt-1 h-9 w-full rounded-md border border-line bg-surface-subtle px-2.5 pr-8 text-sm text-ink outline-none transition-colors hover:border-line-strong focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15 disabled:opacity-60"
+              className="mt-1.5 h-9 w-full rounded-md border border-line bg-surface-subtle px-2.5 pr-8 text-[13px] text-ink outline-none transition-colors hover:border-line-strong focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15 disabled:opacity-60"
             >
               <option value="">All project components</option>
               {subsystems.map((subsystem) => (
@@ -832,7 +842,7 @@ export function SimulationLab({
               ))}
             </select>
           </label>
-          <p className="max-w-md pb-1 text-[11px] leading-relaxed text-ink-faint">
+          <p className="text-[11px] leading-relaxed text-ink-faint sm:col-span-2 lg:col-span-1 lg:pb-1">
             {project
               ? project.blueprint
                 ? "Load project values reads linked catalog specifications. Every input shows its source and confidence label; missing values stay clearly marked as Assumed or Unknown."
@@ -842,32 +852,43 @@ export function SimulationLab({
         </div>
       </div>
 
-      {/* Simulation picker */}
+      {/* Simulation model selector: instrument rail */}
       <div>
-        <SectionLabel>Simulation models ({listSimulationDefinitions().length})</SectionLabel>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-          {listSimulationDefinitions().map((item) => {
+        <div className="flex items-center justify-between gap-2 pb-2">
+          <SectionLabel>Simulation models ({listSimulationDefinitions().length})</SectionLabel>
+          <span className="font-mono text-[10px] text-ink-faint">Select one model</span>
+        </div>
+        <div className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 xl:grid-cols-5">
+          {listSimulationDefinitions().map((item, index) => {
             const active = item.id === workbench.simulationId;
             return (
               <button
                 key={item.id}
                 type="button"
                 aria-pressed={active}
+                aria-label={item.name}
                 onClick={() => handleSimulationSelect(item.id)}
-                className={`rounded-md border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 ${
-                  active
-                    ? "border-accent/45 border-l-2 border-l-accent bg-surface-raised"
-                    : "border-line bg-surface hover:border-line-strong hover:bg-surface-raised"
+                className={`relative p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/45 ${
+                  active ? "bg-surface-raised" : "bg-surface hover:bg-surface-raised/50"
                 }`}
               >
-                <span className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="text-sm font-semibold text-ink">{item.name}</span>
+                {active ? (
+                  <span aria-hidden className="absolute inset-x-0 top-0 h-[2px] bg-accent" />
+                ) : null}
+                <span className="flex items-center justify-between gap-1.5">
+                  <span className="font-mono text-[10px] text-ink-faint">
+                    M{String(index + 1).padStart(2, "0")}
+                  </span>
                   {active ? <Badge tone="accent">Active</Badge> : null}
                 </span>
-                <span className="mt-1 block font-mono text-[11px] text-ink-faint">
-                  {SIMULATION_CATEGORY_LABELS[item.category]} · {SIMULATION_MODEL_KIND_LABELS[item.modelKind]}
+                <span className="mt-1.5 block text-[13px] font-semibold text-ink">
+                  {item.name}
                 </span>
-                <span className="mt-1.5 block text-[11px] leading-relaxed text-ink-muted">
+                <span className="mt-0.5 block font-mono text-[10px] text-ink-faint">
+                  {SIMULATION_CATEGORY_LABELS[item.category]} ·{" "}
+                  {SIMULATION_MODEL_KIND_LABELS[item.modelKind]}
+                </span>
+                <span className="mt-1.5 line-clamp-2 block text-[11px] leading-relaxed text-ink-muted">
                   {item.summary}
                 </span>
               </button>

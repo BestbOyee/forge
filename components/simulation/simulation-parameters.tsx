@@ -204,9 +204,9 @@ export function SimulationParametersPanel({
 
   return (
     <Card>
-      <CardHeader className="pb-3 sm:pb-3">
+      <CardHeader className="border-b border-line bg-shell/40 pb-3.5 sm:pb-4">
         <div>
-          <SectionLabel>Configure</SectionLabel>
+          <SectionLabel className="text-accent">Configure</SectionLabel>
           <CardTitle as="h3" className="mt-1 text-base">
             Input parameters
           </CardTitle>
@@ -219,7 +219,7 @@ export function SimulationParametersPanel({
           Load project values
         </Button>
       </CardHeader>
-      <CardContent className="space-y-4 pt-0 sm:pt-0">
+      <CardContent className="space-y-4 pt-4 sm:pt-4">
         {!hasProject ? (
           <p className="rounded-md border border-line bg-surface-subtle px-3 py-2 text-xs text-ink-muted">
             No project selected. Values are illustrative examples for exploration and cannot be

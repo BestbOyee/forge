@@ -424,7 +424,7 @@ export function ComponentManager({
           No components are selected yet. Add a catalog part above or update the blueprint.
         </p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-line overflow-hidden rounded-md border border-line bg-surface">
           {components.map((component) => {
             const catalog = catalogById(component.catalogComponentId);
             const evidence = componentEvidenceConfidence(component, catalog);
@@ -456,8 +456,8 @@ export function ComponentManager({
               : findCatalogMatches(component.name, { limit: 2 });
 
             return (
-              <li key={component.id} className="rounded-md border border-line bg-surface">
-                <div className="space-y-3 p-3.5">
+              <li key={component.id} className="bg-surface">
+                <div className="space-y-3 p-4 sm:px-4.5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">

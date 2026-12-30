@@ -57,11 +57,13 @@ function AssessTile({
   children?: ReactNode;
 }) {
   return (
-    <div className="rounded-md border border-line bg-surface-subtle p-3.5">
+    <div className="min-w-0 bg-surface p-4 sm:p-4.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Icon className="h-4 w-4 text-ink-faint" aria-hidden />
-          <h3 className="text-sm font-semibold text-ink">{title}</h3>
+          <span className="flex h-6 w-6 items-center justify-center rounded-[4px] border border-line bg-surface-raised">
+            <Icon className="h-3.5 w-3.5 text-ink-muted" aria-hidden />
+          </span>
+          <h3 className="text-[13px] font-semibold text-ink">{title}</h3>
         </div>
         {badge}
       </div>
@@ -81,7 +83,7 @@ function DataRow({
   tone?: "ok" | "warn" | "danger";
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 py-0.5 text-xs">
+    <div className="flex items-baseline justify-between gap-3 border-b border-line/50 py-1 text-xs last:border-b-0">
       <span className="text-ink-faint">{label}</span>
       <span
         className={
@@ -178,7 +180,7 @@ export function FeasibilitySummary({
         {report.overallAssessment.summary}
       </Alert>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-2">
         <AssessTile
           icon={Wallet}
           title="Budget"

@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, Clock } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { EngineeringProject } from "@/types/project";
-import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { buttonClasses } from "@/components/ui/button";
 import {
@@ -13,7 +12,7 @@ import {
 import { buildProjectRoadmap } from "@/lib/workflow/roadmap";
 import { formatDate } from "@/lib/utils/format";
 
-export function ProjectCard({
+export function ProjectRow({
   project,
   actions,
 }: {
@@ -31,57 +30,57 @@ export function ProjectCard({
     : { hasBlueprint: false, completedStages: 0, totalStages: 0, percent: 0 };
 
   return (
-    <Card className="flex h-full flex-col transition-colors duration-150 hover:border-line-strong">
-      <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
+    <li className="grid gap-3 px-4 py-4 transition-colors duration-150 hover:bg-surface-raised/25 sm:px-5 lg:grid-cols-[minmax(0,1fr)_180px_110px_auto] lg:items-center lg:gap-5">
+      <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
           <ProjectStatusBadge status={project.status} />
           <DisciplineBadge discipline={project.discipline} />
           <ComplexityBadge complexity={project.complexity} />
         </div>
-
-        <div>
-          <h3 className="text-[15px] font-semibold leading-snug tracking-[-0.01em] text-ink">
-            <Link
-              href={`/projects/${project.id}`}
-              className="rounded-sm transition-colors hover:text-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/55"
-            >
-              {project.title}
-            </Link>
-          </h3>
-          <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-muted">
-            {project.description || project.originalIdea}
-          </p>
-        </div>
-
-        <div className="mt-auto space-y-2 pt-1">
-          <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-            {progress.hasBlueprint ? (
-              <span>
-                {progress.completedStages} of {progress.totalStages} stages complete
-              </span>
-            ) : (
-              <span>Blueprint not generated yet</span>
-            )}
-            <span className="font-mono text-[11px] text-ink-faint">{progress.percent}%</span>
-          </div>
-          <Progress value={progress.percent} label={`${project.title} stage progress`} />
-          <p className="flex items-center gap-1.5 text-xs text-ink-faint">
-            <Clock className="h-3.5 w-3.5" aria-hidden />
-            Updated {formatDate(project.updatedAt)}
-          </p>
-        </div>
+        <h3 className="mt-2 text-sm font-semibold leading-snug tracking-[-0.01em] text-ink">
+          <Link
+            href={`/projects/${project.id}`}
+            className="rounded-sm transition-colors hover:text-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+          >
+            {project.title}
+          </Link>
+        </h3>
+        <p className="mt-0.5 line-clamp-1 text-xs leading-relaxed text-ink-muted">
+          {project.description || project.originalIdea}
+        </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5 sm:px-5">
+      <div className="min-w-0">
+        <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-ink-faint">
+          <span>
+            {progress.hasBlueprint
+              ? `${progress.completedStages}/${progress.totalStages} stages`
+              : "Blueprint pending"}
+          </span>
+          <span className="text-ink-muted">{progress.percent}%</span>
+        </div>
+        <Progress
+          value={progress.percent}
+          label={`${project.title} stage progress`}
+          className="mt-2"
+        />
+      </div>
+
+      <div className="font-mono text-[11px] text-ink-faint lg:text-right">
+        <span className="lg:hidden">Updated </span>
+        {formatDate(project.updatedAt)}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-end">
         <Link
           href={`/projects/${project.id}`}
           className={buttonClasses({ variant: "secondary", size: "sm" })}
         >
-          Open workspace
+          Open
           <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
         {actions}
       </div>
-    </Card>
+    </li>
   );
 }

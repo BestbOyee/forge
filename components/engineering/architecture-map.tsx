@@ -341,7 +341,7 @@ export function ArchitectureMap({
                 markerHeight="6"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#ee7425" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#e87932" />
               </marker>
               <marker
                 id={mutedMarker}
@@ -352,7 +352,7 @@ export function ArchitectureMap({
                 markerHeight="6"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#3c434c" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#3d444d" />
               </marker>
             </defs>
 
@@ -364,21 +364,21 @@ export function ArchitectureMap({
                 width={rootW}
                 height={rootH}
                 rx={8}
-                fill="#121416"
-                stroke="#363c44"
+                fill="#141619"
+                stroke="#3d444d"
               />
-              <rect x={rootX + 10} y={rootY + 12} width={3} height={rootH - 24} rx={1.5} fill="#ee7425" />
+              <rect x={rootX + 10} y={rootY + 12} width={3} height={rootH - 24} rx={1.5} fill="#e87932" />
               <text
                 x={rootX + 22}
                 y={rootY + 21}
-                fill="#a4abb5"
+                fill="#9299a2"
                 fontSize="8.5"
                 fontFamily={FONT_MONO}
                 letterSpacing="1.4"
               >
                 PROJECT
               </text>
-              <text x={rootX + 22} y={rootY + 38} fill="#eef0f2" fontSize="12.5" fontWeight="600">
+              <text x={rootX + 22} y={rootY + 38} fill="#f0f1f2" fontSize="12.5" fontWeight="600">
                 {truncateText(title, 31)}
               </text>
             </g>
@@ -395,7 +395,7 @@ export function ArchitectureMap({
                   key={`root-${node.subsystem.id}`}
                   d={`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`}
                   fill="none"
-                  stroke="#363c44"
+                  stroke="#3d444d"
                   strokeWidth="1"
                   strokeDasharray="2 4"
                   opacity="0.55"
@@ -422,7 +422,7 @@ export function ArchitectureMap({
                   key={edge.id}
                   d={`M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`}
                   fill="none"
-                  stroke={highlighted ? "#ee7425" : "#3c434c"}
+                  stroke={highlighted ? "#e87932" : "#3d444d"}
                   strokeWidth={highlighted ? 2 : 1.3}
                   markerEnd={`url(#${highlighted ? accentMarker : mutedMarker})`}
                   opacity={resolvedSelectedId && !highlighted ? 0.4 : 1}
@@ -465,8 +465,8 @@ export function ArchitectureMap({
                     width={NODE_W}
                     height={height}
                     rx={8}
-                    fill={isSelected ? "rgba(255, 122, 26, 0.09)" : "#0e1012"}
-                    stroke={isSelected ? "#ee7425" : "#24282d"}
+                    fill={isSelected ? "rgba(232, 121, 50, 0.09)" : "#0d0f11"}
+                    stroke={isSelected ? "#e87932" : "#2b3036"}
                     strokeWidth={isSelected ? 1.6 : 1}
                   />
                   <rect
@@ -475,12 +475,12 @@ export function ArchitectureMap({
                     width={3}
                     height={height - 20}
                     rx={1.5}
-                    fill={isSelected ? "#ee7425" : "#363c44"}
+                    fill={isSelected ? "#e87932" : "#3d444d"}
                   />
                   <text
                     x={14}
                     y={isCollapsed ? 28 : 24}
-                    fill="#eef0f2"
+                    fill="#f0f1f2"
                     fontSize="12.5"
                     fontWeight="600"
                   >
@@ -494,7 +494,7 @@ export function ArchitectureMap({
                           key={index}
                           x={14}
                           y={43 + index * 13}
-                          fill="#a4abb5"
+                          fill="#9299a2"
                           fontSize="10"
                         >
                           {line}
@@ -503,7 +503,7 @@ export function ArchitectureMap({
                       <text
                         x={14}
                         y={height - 12}
-                        fill="#868e99"
+                        fill="#757d87"
                         fontSize="8.5"
                         fontFamily={FONT_MONO}
                         letterSpacing="0.6"
@@ -534,7 +534,7 @@ export function ArchitectureMap({
                       <polyline
                         points="8,6 14,11 8,16"
                         fill="none"
-                        stroke="#a4abb5"
+                        stroke="#9299a2"
                         strokeWidth="1.6"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -543,7 +543,7 @@ export function ArchitectureMap({
                       <polyline
                         points="6,9 11,14 16,9"
                         fill="none"
-                        stroke="#a4abb5"
+                        stroke="#9299a2"
                         strokeWidth="1.6"
                         strokeLinecap="round"
                         strokeLinejoin="round"

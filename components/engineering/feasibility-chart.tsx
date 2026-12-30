@@ -53,16 +53,16 @@ export function FeasibilityChart({ components }: { components: ProjectComponent[
       <div className="h-52 w-full" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#24282d" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#2b3036" vertical={false} />
             <XAxis
               dataKey="name"
-              tick={{ fill: "#a4abb5", fontSize: 11 }}
+              tick={{ fill: "#9299a2", fontSize: 11 }}
               tickLine={false}
-              axisLine={{ stroke: "#24282d" }}
+              axisLine={{ stroke: "#2b3036" }}
               interval={0}
             />
             <YAxis
-              tick={{ fill: "#a4abb5", fontSize: 11 }}
+              tick={{ fill: "#9299a2", fontSize: 11 }}
               tickLine={false}
               axisLine={false}
               width={56}
@@ -71,16 +71,16 @@ export function FeasibilityChart({ components }: { components: ProjectComponent[
             <Tooltip
               cursor={{ fill: "rgba(255,255,255,0.04)" }}
               contentStyle={{
-                backgroundColor: "#121416",
-                border: "1px solid #24282d",
+                backgroundColor: "#141619",
+                border: "1px solid #2b3036",
                 borderRadius: 6,
                 fontSize: 12,
-                color: "#eef0f2",
+                color: "#f0f1f2",
               }}
-              labelStyle={{ color: "#a4abb5" }}
+              labelStyle={{ color: "#9299a2" }}
               formatter={(value) => [formatUsd(Number(Array.isArray(value) ? value[0] : value)), "Known estimate (Estimated)"]}
             />
-            <Bar dataKey="cost" fill="#ee7425" radius={[3, 3, 0, 0]} maxBarSize={44} />
+            <Bar dataKey="cost" fill="#e87932" radius={[3, 3, 0, 0]} maxBarSize={44} />
           </BarChart>
         </ResponsiveContainer>
       </div>

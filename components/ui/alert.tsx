@@ -12,7 +12,7 @@ const TONE_STYLES: Record<
   warn: { box: "border-warn/25 bg-warn-soft/70", icon: "text-warn", Icon: CircleExclamationPoint },
   danger: { box: "border-danger/30 bg-danger-soft/70", icon: "text-danger", Icon: ShieldExclamationPoint },
   ok: { box: "border-ok/25 bg-ok-soft/70", icon: "text-ok", Icon: CircleCheck },
-  accent: { box: "border-accent/25 bg-accent/10", icon: "text-accent", Icon: Info },
+  accent: { box: "border-accent/25 bg-accent/[0.07]", icon: "text-accent", Icon: Info },
 };
 
 export interface AlertProps {
@@ -28,13 +28,13 @@ export function Alert({ tone = "info", title, children, className, role }: Alert
   return (
     <div
       role={role ?? (tone === "danger" ? "alert" : undefined)}
-      className={cn("flex gap-3 rounded-md border px-3.5 py-3 text-sm", box, className)}
+      className={cn("flex gap-2.5 rounded-md border px-3 py-2.5 text-[13px]", box, className)}
     >
-      <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", icon)} aria-hidden />
+      <Icon className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", icon)} aria-hidden />
       <div className="min-w-0 flex-1">
         {title ? <p className="font-medium text-ink">{title}</p> : null}
         {children ? (
-          <div className={cn("text-sm leading-relaxed text-ink-muted", title ? "mt-0.5" : undefined)}>
+          <div className={cn("text-[13px] leading-relaxed text-ink-muted", title ? "mt-0.5" : undefined)}>
             {children}
           </div>
         ) : null}

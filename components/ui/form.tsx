@@ -8,7 +8,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils/format";
 
 export const inputClasses =
-  "w-full rounded-md border border-line bg-surface-subtle px-3 py-2 text-sm text-ink placeholder:text-ink-faint transition-colors duration-150 hover:border-line-strong focus:border-accent/60 focus:bg-canvas focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger/60";
+  "w-full rounded-md border border-line bg-surface-subtle px-3 py-2 text-[13px] leading-5 text-ink placeholder:text-ink-faint transition-[border-color,box-shadow,background-color] duration-150 hover:border-line-strong focus:border-accent/60 focus:bg-canvas focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-55 aria-[invalid=true]:border-danger/60";
 
 export interface FieldProps {
   label: ReactNode;
@@ -24,7 +24,7 @@ export function Field({ label, htmlFor, hint, error, optional, className, childr
   return (
     <div className={cn("space-y-1.5", className)}>
       <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={htmlFor} className="text-sm font-medium text-ink">
+        <label htmlFor={htmlFor} className="text-[13px] font-medium text-ink">
           {label}
           {optional ? (
             <span className="ml-1.5 text-xs font-normal text-ink-faint">optional</span>

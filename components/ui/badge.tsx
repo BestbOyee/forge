@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils/format";
 export type BadgeTone = "neutral" | "accent" | "ok" | "warn" | "danger" | "info" | "outline";
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: "border-line bg-surface-raised text-ink-muted",
-  accent: "border-accent/30 bg-accent/10 text-accent",
+  neutral: "border-line bg-surface-raised/80 text-ink-muted",
+  accent: "border-accent/25 bg-accent/10 text-accent",
   ok: "border-ok/25 bg-ok-soft text-ok",
   warn: "border-warn/25 bg-warn-soft text-warn",
   danger: "border-danger/25 bg-danger-soft text-danger",
@@ -23,7 +23,7 @@ export function Badge({ tone = "neutral", dot = false, className, children, ...p
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-[4px] border px-1.5 py-0.5 font-mono text-[11px] font-medium leading-4 tracking-[0.01em]",
+        "inline-flex items-center gap-1.5 rounded-[3px] border px-1.5 py-px font-mono text-[11px] font-medium leading-4 tracking-[0.01em]",
         TONE_CLASSES[tone],
         className,
       )}

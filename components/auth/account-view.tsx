@@ -102,7 +102,7 @@ function AccountViewContent({
 
   if (!hydrated || !ready) {
     return (
-      <div className="mx-auto max-w-3xl animate-pulse space-y-4" aria-hidden>
+      <div className="mx-auto max-w-5xl animate-pulse space-y-4" aria-hidden>
         <div className="h-16 rounded bg-surface-raised" />
         <div className="h-72 rounded-md border border-line bg-surface" />
       </div>
@@ -111,7 +111,7 @@ function AccountViewContent({
 
   if (authMode === "demo") {
     return (
-      <div className="mx-auto max-w-3xl">
+      <div className="mx-auto max-w-5xl">
         <PageHeader
           title="Account"
           description="Public demo workspace. Use the DEMO bar to reset or exit."
@@ -145,9 +145,16 @@ function AccountViewContent({
   }
 
   const showSignedIn = authMode === "registered" && Boolean(user) && mode !== "new-password" && mode !== "demo";
+  const showModePicker = !user || mode === "demo";
+
+  const modeOptions = [
+    { id: "signin", label: "Sign in", detail: "Existing FORGE account", icon: LogIn },
+    { id: "signup", label: "Create account", detail: "Sync projects across devices", icon: UserPlus },
+    { id: "demo", label: "Demo account", detail: "Explore a prepared workspace", icon: Play },
+  ] as const;
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-5xl">
       <PageHeader
         title="Account"
         description="Continue as a guest, try the public demo, or sign in to save projects to your account."
@@ -172,128 +179,131 @@ function AccountViewContent({
         </Alert>
       ) : null}
 
-      {showSignedIn && user ? (
-        <>
-          <Card className="mb-5">
-            <CardHeader>
-              <div>
-                <SectionLabel className="text-accent">Registered account</SectionLabel>
-                <CardTitle as="h2" className="mt-1 text-base">
-                  Signed in
-                </CardTitle>
-                <CardDescription className="break-all">{user.email || "Your account"}</CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <p className="text-sm leading-relaxed text-ink-muted">
-                Projects are saved to your account and available when you sign in on any device.
-              </p>
-              {signOutError ? (
-                <Alert tone="danger" role="alert">
-                  {signOutError}
-                </Alert>
-              ) : null}
-              <div className="flex flex-wrap gap-2">
-                <Link href="/projects" className={buttonClasses({ variant: "primary" })}>
-                  Go to My Projects
-                </Link>
-                <Button
-                  variant="secondary"
-                  loading={signingOut}
-                  onClick={() => void handleSignOut()}
-                >
-                  <LogOut className="h-4 w-4" aria-hidden />
-                  Sign out
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-          <GuestImportCard />
-        </>
-      ) : (
-        <>
-          {!user || mode === "demo" ? (
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-              <div
-                className="inline-flex flex-wrap gap-0.5 rounded-md border border-line bg-surface-subtle p-1"
-                role="group"
-                aria-label="Account options"
-              >
-                {(
-                  [
-                    { id: "signin", label: "Sign in", icon: LogIn },
-                    { id: "signup", label: "Create account", icon: UserPlus },
-                    { id: "demo", label: "Demo account", icon: Play },
-                  ] as const
-                ).map(({ id, label, icon: Icon }) => {
-                  const active = mode === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => selectMode(id)}
+      <div className="grid items-start gap-5 lg:grid-cols-[290px_minmax(0,1fr)]">
+        <aside className="rounded-md border border-line bg-surface p-2 lg:sticky lg:top-[72px]">
+          {showModePicker ? (
+            <div role="group" aria-label="Account options" className="space-y-0.5">
+              <SectionLabel className="px-2.5 pb-1.5 pt-2">Access options</SectionLabel>
+              {modeOptions.map(({ id, label, detail, icon: Icon }) => {
+                const active = mode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={label}
+                    onClick={() => selectMode(id)}
+                    className={cn(
+                      "relative flex w-full items-start gap-2.5 rounded-md border px-2.5 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                      active
+                        ? "border-line bg-surface-raised text-ink"
+                        : "border-transparent text-ink-muted hover:bg-surface-raised/50 hover:text-ink",
+                    )}
+                  >
+                    {active ? (
+                      <span aria-hidden className="absolute inset-y-2 left-0 w-[2px] rounded-full bg-accent" />
+                    ) : null}
+                    <Icon
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
-                        active
-                          ? "border-line bg-surface-raised text-ink"
-                          : "border-transparent text-ink-muted hover:bg-surface-raised/50 hover:text-ink",
+                        "mt-0.5 h-4 w-4 shrink-0",
+                        active ? "text-accent" : "text-ink-faint",
                       )}
-                    >
-                      <Icon
-                        className={cn("h-3.5 w-3.5", active ? "text-accent" : "text-ink-faint")}
-                        aria-hidden
-                      />
-                      {label}
-                    </button>
-                  );
-                })}
+                      aria-hidden
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-[13px] font-medium">{label}</span>
+                      <span className="mt-0.5 block text-[11px] leading-snug text-ink-faint">
+                        {detail}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+              <div className="mt-1 border-t border-line pt-1">
+                <Link
+                  href="/dashboard"
+                  className="flex items-center gap-2.5 rounded-md px-2.5 py-2.5 text-[13px] font-medium text-ink-muted transition-colors hover:bg-surface-raised/50 hover:text-ink"
+                >
+                  <UserRound className="h-4 w-4 shrink-0 text-ink-faint" aria-hidden />
+                  Continue as guest
+                </Link>
               </div>
-              <Link
-                href="/dashboard"
-                className={buttonClasses({ variant: "ghost", size: "sm" })}
-              >
-                <UserRound className="h-3.5 w-3.5" aria-hidden />
-                Continue as guest
-              </Link>
             </div>
           ) : null}
 
-          {mode === "signin" ? (
-            <SignInForm onSignedIn={goToProjects} onForgotPassword={() => selectMode("reset")} />
-          ) : null}
-          {mode === "signup" ? (
-            <SignUpForm onSignedIn={goToProjects} onSwitchToSignIn={() => selectMode("signin")} />
-          ) : null}
-          {mode === "reset" ? (
-            <ResetRequestForm onBack={() => selectMode("signin")} />
-          ) : null}
-          {mode === "new-password" ? (
-            <NewPasswordForm
-              onGoToProjects={goToProjects}
-              onRequestReset={() => selectMode("reset")}
-            />
-          ) : null}
-          {mode === "demo" ? <DemoSignInForm onEntered={goToDemoProject} /> : null}
+          <div className={cn("px-2.5 pb-2.5 pt-2", showModePicker && "mt-1 border-t border-line")}>
+            <SectionLabel>Guest mode</SectionLabel>
+            <p className="mt-1.5 text-[13px] font-medium text-ink">No account needed</p>
+            <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+              Guest projects are saved in this browser only and do not sync to other devices.
+              Create an account at any time and choose whether to import your guest projects.
+            </p>
+          </div>
+        </aside>
 
-          {!user && mode !== "new-password" ? (
-            <Card className="mt-5">
-              <CardHeader>
-                <div>
-                  <SectionLabel className="text-accent">Guest mode</SectionLabel>
-                  <CardTitle as="h2" className="mt-1">
-                    No account needed
-                  </CardTitle>
-                  <CardDescription>
-                    Guest projects are saved in this browser only and do not sync to other devices.
-                    Create an account at any time and choose whether to import your guest projects.
-                  </CardDescription>
-                </div>
-              </CardHeader>
-            </Card>
-          ) : null}
-        </>
-      )}
+        <div className="min-w-0">
+          {showSignedIn && user ? (
+            <div className="space-y-5">
+              <Card>
+                <CardHeader>
+                  <div>
+                    <SectionLabel className="text-accent">Registered account</SectionLabel>
+                    <CardTitle as="h2" className="mt-1 text-base">
+                      Signed in
+                    </CardTitle>
+                    <CardDescription className="break-all">
+                      {user.email || "Your account"}
+                    </CardDescription>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <p className="text-sm leading-relaxed text-ink-muted">
+                    Projects are saved to your account and available when you sign in on any device.
+                  </p>
+                  {signOutError ? (
+                    <Alert tone="danger" role="alert">
+                      {signOutError}
+                    </Alert>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    <Link href="/projects" className={buttonClasses({ variant: "primary" })}>
+                      Go to My Projects
+                    </Link>
+                    <Button
+                      variant="secondary"
+                      loading={signingOut}
+                      onClick={() => void handleSignOut()}
+                    >
+                      <LogOut className="h-4 w-4" aria-hidden />
+                      Sign out
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+              <GuestImportCard />
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {mode === "signin" ? (
+                <SignInForm onSignedIn={goToProjects} onForgotPassword={() => selectMode("reset")} />
+              ) : null}
+              {mode === "signup" ? (
+                <SignUpForm onSignedIn={goToProjects} onSwitchToSignIn={() => selectMode("signin")} />
+              ) : null}
+              {mode === "reset" ? (
+                <ResetRequestForm onBack={() => selectMode("signin")} />
+              ) : null}
+              {mode === "new-password" ? (
+                <NewPasswordForm
+                  onGoToProjects={goToProjects}
+                  onRequestReset={() => selectMode("reset")}
+                />
+              ) : null}
+              {mode === "demo" ? <DemoSignInForm onEntered={goToDemoProject} /> : null}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

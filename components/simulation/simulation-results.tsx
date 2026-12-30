@@ -210,9 +210,9 @@ export function SimulationResultsPanel({
 
   return (
     <Card>
-      <CardHeader className="border-b border-line pb-3 sm:pb-3">
+      <CardHeader className="border-b border-line bg-shell/40 pb-3.5 sm:pb-4">
         <div className="min-w-0">
-          <SectionLabel>Observe</SectionLabel>
+          <SectionLabel className="text-accent">Observe</SectionLabel>
           <CardTitle as="h3" className="mt-1 text-base">
             {result.definitionName} result
           </CardTitle>
@@ -275,18 +275,23 @@ export function SimulationResultsPanel({
 
         {/* Outputs */}
         <section aria-label="Calculated outputs">
-          <h4 className="text-xs font-semibold text-ink">
-            Calculated outputs
-          </h4>
-          <dl className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="flex items-center justify-between gap-2">
+            <SectionLabel>Calculated outputs</SectionLabel>
+            <span className="font-mono text-[10px] text-ink-faint">
+              {result.outputs.length} values
+            </span>
+          </div>
+          <dl className="mt-2 grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
             {result.outputs.map((output) => (
-              <div key={output.id} className="rounded-md border border-line bg-surface-subtle px-3 py-2.5">
-                <dt className="text-[11px] text-ink-muted">{output.label}</dt>
-                <dd className="mt-0.5 font-mono text-sm font-semibold text-ink">
+              <div key={output.id} className="bg-surface-subtle px-3 py-3">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-faint">
+                  {output.label}
+                </dt>
+                <dd className="mt-1 font-mono text-[17px] font-medium leading-tight text-ink">
                   {formatOutputValue(output.value, output.unit)}
                 </dd>
                 {output.note ? (
-                  <p className="mt-1 text-[11px] leading-relaxed text-ink-faint">{output.note}</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-ink-muted">{output.note}</p>
                 ) : null}
               </div>
             ))}

@@ -14,11 +14,11 @@ export function CardTitle({
   as: Tag = "h2",
   ...props
 }: HTMLAttributes<HTMLHeadingElement> & { as?: "h2" | "h3" | "h4" }) {
-  return <Tag className={cn("text-[15px] font-semibold leading-snug tracking-[-0.01em] text-ink", className)} {...props} />;
+  return <Tag className={cn("text-sm font-semibold leading-5 tracking-[-0.01em] text-ink", className)} {...props} />;
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("mt-1 text-sm leading-relaxed text-ink-muted", className)} {...props} />;
+  return <p className={cn("mt-1 text-[13px] leading-relaxed text-ink-muted", className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -37,7 +37,7 @@ export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElemen
 export function SectionLabel({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
   return (
     <p
-      className={cn("font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-faint", className)}
+      className={cn("font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-ink-faint", className)}
       {...props}
     />
   );

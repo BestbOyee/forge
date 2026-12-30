@@ -9,7 +9,7 @@ import type { EngineeringProject } from "@/types/project";
 import { PageHeader } from "@/components/layout/page-header";
 import { Alert } from "@/components/ui/alert";
 import { buttonClasses } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardHeader, CardDescription, SectionLabel } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/form";
 import {
@@ -22,7 +22,7 @@ import { AssistantPanel } from "@/components/assistant/assistant-panel";
 import { getProjectRepository, ProjectStorageError } from "@/lib/storage/project-repository";
 import { useAuthRevision } from "@/components/auth/auth-context";
 import { nowIso } from "@/lib/utils/id";
-import { cn, formatDate } from "@/lib/utils/format";
+import { formatDate } from "@/lib/utils/format";
 
 function PanelSkeleton() {
   return (
@@ -163,12 +163,12 @@ function AssistantViewContent() {
             </Alert>
           ) : null}
 
-          <Card>
-            <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-12 lg:items-end">
-              <div className="lg:col-span-4">
+          <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+            <aside className="overflow-hidden rounded-md border border-line bg-surface lg:sticky lg:top-[72px]">
+              <div className="border-b border-line bg-shell/40 p-3.5">
                 <label
                   htmlFor="assistant-project-select"
-                  className="mb-1.5 block font-mono text-[11px] tracking-[0.01em] text-ink-faint"
+                  className="mb-1.5 block font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint"
                 >
                   Project context
                 </label>
@@ -184,51 +184,61 @@ function AssistantViewContent() {
                   ))}
                 </Select>
               </div>
-              <div className="lg:col-span-8">
+              <div className="space-y-3 p-3.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <ProjectStatusBadge status={selected.status} />
                   <DisciplineBadge discipline={selected.discipline} />
                   <ComplexityBadge complexity={selected.complexity} />
-                  <span className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
-                    Updated {formatDate(selected.updatedAt)}
-                  </span>
                 </div>
-                <p className="mt-2 text-sm leading-relaxed text-ink-muted">{selected.objective}</p>
+                <p className="text-[13px] leading-relaxed text-ink-muted">{selected.objective}</p>
+                <p className="font-mono text-[10px] text-ink-faint">
+                  Updated {formatDate(selected.updatedAt)}
+                </p>
                 <Link
                   href={`/projects/${selected.id}`}
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-strong"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-accent transition-colors hover:text-accent-strong"
                 >
                   Open project workspace
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden />
                 </Link>
-              </div>
-            </div>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-3 sm:pb-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle>Project assistant</CardTitle>
-                  <AiProvenanceBadge />
+                <div className="border-t border-line pt-3">
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+                    Grounded answers
+                  </p>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-ink-faint">
+                    What-if questions about budget, tools, materials, or time use FORGE&apos;s
+                    deterministic feasibility engine. Answers are checked against this project
+                    only, never general assumptions.
+                  </p>
                 </div>
-                <CardDescription>
-                  What-if questions about budget, tools, materials, or time use FORGE&apos;s
-                  deterministic feasibility engine. Answers are checked against this project only.
-                </CardDescription>
               </div>
-            </CardHeader>
-            <div className={cn("px-4 pb-4 sm:px-5 sm:pb-5")}>
-              <AssistantPanel
-                key={selected.id}
-                project={selected}
-                messages={selected.assistantHistory}
-                onMessagesChange={handleMessagesChange}
-                suggestions={suggestions}
-                className="h-[560px]"
-              />
-            </div>
-          </Card>
+            </aside>
+
+            <Card className="min-w-0">
+              <CardHeader className="border-b border-line bg-shell/40 pb-3.5 sm:pb-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SectionLabel className="text-accent">Project assistant</SectionLabel>
+                    <AiProvenanceBadge />
+                  </div>
+                  <CardDescription>
+                    Ask about this project&apos;s objective, components, stages, constraints, or
+                    feasibility. AI explains; deterministic checks decide.
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              <div className="p-4 sm:p-5">
+                <AssistantPanel
+                  key={selected.id}
+                  project={selected}
+                  messages={selected.assistantHistory}
+                  onMessagesChange={handleMessagesChange}
+                  suggestions={suggestions}
+                  className="h-[min(62vh,620px)] min-h-[380px]"
+                />
+              </div>
+            </Card>
+          </div>
         </div>
       ) : null}
     </div>

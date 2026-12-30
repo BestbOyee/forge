@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  ChevronRight,
   CircleHelp,
   Cog,
   Cpu,
@@ -679,50 +678,70 @@ export function NewProjectWizard() {
   const stepNumber = currentIndex + 1;
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <ol className="mb-5 flex flex-wrap items-center gap-2" aria-label="Project creation steps">
-        {STEPS.map((item, index) => {
-          const state = index < currentIndex ? "done" : index === currentIndex ? "current" : "todo";
-          return (
-            <li key={item.id} className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleStepClick(item.id)}
-                disabled={index >= currentIndex || busy || clarifyLoading}
-                aria-current={state === "current" ? "step" : undefined}
-                className={cn(
-                  "flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
-                  state === "current"
-                    ? "border-accent/50 bg-accent/10 text-ink"
-                    : state === "done"
-                      ? "border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink"
-                      : "border-line/70 bg-transparent text-ink-faint",
-                  index >= currentIndex && "cursor-default",
-                )}
-              >
-                <span
+    <div className="grid items-start gap-5 lg:grid-cols-[216px_minmax(0,1fr)]">
+      <aside className="rounded-md border border-line bg-surface p-2.5 lg:sticky lg:top-[72px]">
+        <div className="flex items-center justify-between px-1.5 pb-1.5 pt-1">
+          <SectionLabel>Project setup</SectionLabel>
+          <span className="font-mono text-[10px] text-ink-faint">
+            {stepNumber}/{STEPS.length}
+          </span>
+        </div>
+        <ol className="flex flex-wrap gap-1 lg:block lg:space-y-0.5" aria-label="Project creation steps">
+          {STEPS.map((item, index) => {
+            const state = index < currentIndex ? "done" : index === currentIndex ? "current" : "todo";
+            return (
+              <li key={item.id} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => handleStepClick(item.id)}
+                  disabled={index >= currentIndex || busy || clarifyLoading}
+                  aria-current={state === "current" ? "step" : undefined}
                   className={cn(
-                    "flex h-5 w-5 items-center justify-center rounded-sm font-mono text-[11px]",
+                    "relative flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 lg:px-2.5 lg:py-2",
                     state === "current"
-                      ? "bg-accent text-accent-ink"
+                      ? "border-line bg-surface-raised text-ink"
                       : state === "done"
-                        ? "bg-ok-soft text-ok"
-                        : "bg-surface-raised text-ink-faint",
+                        ? "border-transparent text-ink-muted hover:bg-surface-raised/60 hover:text-ink"
+                        : "border-transparent text-ink-faint",
+                    index >= currentIndex && "cursor-default",
                   )}
-                  aria-hidden
                 >
-                  {state === "done" ? <Check className="h-3 w-3" /> : index + 1}
-                </span>
-                {item.label}
-              </button>
-              {index < STEPS.length - 1 ? (
-                <ChevronRight className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
-              ) : null}
-            </li>
-          );
-        })}
-      </ol>
+                  {state === "current" ? (
+                    <span
+                      aria-hidden
+                      className="absolute inset-y-1.5 left-0 hidden w-[2px] rounded-full bg-accent lg:block"
+                    />
+                  ) : null}
+                  <span
+                    className={cn(
+                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] border font-mono text-[10px]",
+                      state === "current"
+                        ? "border-accent/50 bg-accent/10 text-accent"
+                        : state === "done"
+                          ? "border-ok/30 bg-ok-soft text-ok"
+                          : "border-line bg-surface-subtle text-ink-faint",
+                    )}
+                    aria-hidden
+                  >
+                    {state === "done" ? <Check className="h-3 w-3" /> : index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {state === "current" ? (
+                    <span className="hidden font-mono text-[9px] uppercase tracking-[0.1em] text-accent lg:inline">
+                      Now
+                    </span>
+                  ) : null}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="mt-2 hidden border-t border-line px-1.5 pb-1 pt-2.5 text-[11px] leading-relaxed text-ink-faint lg:block">
+          Your draft saves in this browser as you work through each step.
+        </p>
+      </aside>
 
+      <div className="min-w-0">
       {apiError ? (
         <Alert tone="danger" title="The AI request failed" className="mb-4" role="alert">
           {apiError}
@@ -1697,6 +1716,7 @@ export function NewProjectWizard() {
           ) : null}
         </div>
       </Card>
+      </div>
     </div>
   );
 }
