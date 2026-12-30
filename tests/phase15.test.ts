@@ -46,7 +46,9 @@ describe("Phase 15 interactive task-based roadmap", () => {
       expect(stage.nextStepId).toBe(
         stage.steps.find((step) => step.required && !step.done)?.id ?? null,
       );
-      expect(stage.requiredTasksComplete).toBe(stage.steps.every((step) => step.done));
+      expect(stage.requiredTasksComplete).toBe(
+        stage.steps.filter((step) => step.required).every((step) => step.done),
+      );
       expect(stage.progressPercent).toBe(
         Math.round(
           (stage.steps.filter((step) => step.required && step.done).length /
@@ -60,7 +62,8 @@ describe("Phase 15 interactive task-based roadmap", () => {
         expect(step.description.trim().length).toBeGreaterThan(0);
         expect(step.instructions.length).toBeGreaterThan(0);
         expect(step.criteria.length).toBeGreaterThan(0);
-        expect(step.required).toBe(true);
+        // 3D Studio is an optional Design-phase task and never blocks required progress.
+        expect(step.required || step.id === "design-studio").toBe(true);
         expect(WORKFLOW_TOOL_IDS).toContain(step.tool);
         expect(step.actionLabel.trim().length).toBeGreaterThan(0);
         expect(step.criteriaMet).toBe(step.criteria.every((criterion) => criterion.met));

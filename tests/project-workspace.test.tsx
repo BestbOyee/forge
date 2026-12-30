@@ -42,9 +42,9 @@ describe("ProjectWorkspace", () => {
       await screen.findByRole("heading", { level: 1, name: validInterpretation.title }),
     ).toBeInTheDocument();
 
-    // Three primary destinations; the visual roadmap is the default view.
-    expect(screen.getAllByRole("tab")).toHaveLength(3);
-    for (const label of [/^Roadmap/, /^Blueprint/, /^Resources/]) {
+    // Four primary destinations; the visual roadmap is the default view.
+    expect(screen.getAllByRole("tab")).toHaveLength(4);
+    for (const label of [/^Roadmap/, /^Blueprint/, /^3D Studio/, /^Resources/]) {
       expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
     }
     expect(screen.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute(
@@ -73,7 +73,7 @@ describe("ProjectWorkspace", () => {
 
     // Detailed engineering tools remain available under Resources.
     await user.click(screen.getByRole("tab", { name: /^Resources/ }));
-    expect(screen.getAllByRole("tab")).toHaveLength(3);
+    expect(screen.getAllByRole("tab")).toHaveLength(4);
     for (const label of [
       /^Build Plan/,
       /^Build Workspace/,

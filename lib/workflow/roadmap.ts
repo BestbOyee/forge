@@ -45,6 +45,7 @@ import { allMissingResources } from "@/lib/build/resources";
 import { isTaskCompletionValid } from "@/lib/blueprint/dependencies";
 import { getBlueprintProgress } from "@/lib/blueprint/progress";
 import { getBuildHistory } from "@/lib/build/report";
+import { normalizeStudioDesign } from "@/lib/studio/design";
 
 const STAGE_ORDER: WorkflowStageId[] = [
   "define",
@@ -101,7 +102,9 @@ export function latestTestsByIdentity(allTests: ReadonlyArray<PhysicalTest>): Ph
   return Array.from(latestByRoot.values());
 }
 
-type RoadmapStepSeed = Pick<WorkflowStageStep, "id" | "label" | "done" | "detail">;
+type RoadmapStepSeed = Pick<WorkflowStageStep, "id" | "label" | "done" | "detail"> & {
+  required?: boolean;
+};
 
 interface StageDraft {
   id: WorkflowStageId;
@@ -341,6 +344,9 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
   );
   const proposedProposals = workspaceProposals.filter((proposal) => proposal.status === "proposed");
   const analysis = project.engineeringAnalysis ?? null;
+  const studioDesign = normalizeStudioDesign(project.studioDesign, project.id);
+  const studioComponentCount = studioDesign?.components.length ?? 0;
+  const designStudioDone = studioComponentCount > 0;
 
   /* ---------------------------------------------------------------------- */
   /* Stage drafts and stage-specific actions                                */
@@ -576,6 +582,15 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
           componentsAll.length > 0
             ? `${componentsAll.length} components across ${subsystemsAll.length} subsystems.`
             : "Choose components for each subsystem.",
+      },
+      {
+        id: "design-studio",
+        label: "Design your physical assembly",
+        done: designStudioDone,
+        required: false,
+        detail: designStudioDone
+          ? `${studioComponentCount} placed ${plural(studioComponentCount, "component")} saved in 3D Studio.`
+          : "Arrange the project's physical components in 3D Studio and save the assembly.",
       },
       {
         id: "design-compatibility",
@@ -1288,7 +1303,7 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     let taskId: string | null = null;
     let actionId: string | null = null;
     let actionLabel = "Open tool";
-    const required = true;
+    const required = seed.required ?? true;
 
     switch (seed.id) {
       case "define-objective":
@@ -1349,6 +1364,23 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
         tool = "components";
         actionId = "design-components";
         actionLabel = "Open components";
+        break;
+      case "design-studio":
+        description =
+          "Arrange the project's physical components in 3D Studio to plan their positions and orientation.";
+        instructions = [
+          "Open 3D Studio to work inside this project.",
+          "Add physical components from the library, then move and rotate them to plan the assembly.",
+          "Save the design, then return to this task.",
+        ];
+        criteria = [
+          {
+            label: "A saved 3D assembly contains at least one placed component.",
+            met: designStudioDone,
+          },
+        ];
+        tool = "studio";
+        actionLabel = "Open 3D Studio";
         break;
       case "design-compatibility":
         description = "Run deterministic checks on the selected parts.";

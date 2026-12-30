@@ -385,6 +385,7 @@ export function RoadmapView({
   onReopenStep,
   onToggleSubtask,
   onOpenSettings,
+  onOpenStudio,
   renderTool,
 }: {
   projectId: string;
@@ -414,6 +415,7 @@ export function RoadmapView({
     completed: boolean,
   ) => Promise<boolean>;
   onOpenSettings: () => void;
+  onOpenStudio?: (stageId: WorkflowStageId, stepId: string) => void;
   renderTool: (tool: WorkflowToolId, options: StageToolRenderOptions) => ReactNode;
 }) {
   const expandedIndex = roadmap.stages.findIndex((stage) => stage.id === expandedStageId);
@@ -458,6 +460,7 @@ export function RoadmapView({
           onReopenStep={onReopenStep}
           onToggleSubtask={onToggleSubtask}
           onOpenSettings={onOpenSettings}
+          onOpenStudio={onOpenStudio}
           renderTool={renderTool}
         />
       </div>

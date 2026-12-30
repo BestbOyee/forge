@@ -38,6 +38,7 @@ export const WORKFLOW_TOOL_IDS = [
   "development-roadmap",
   "proposals",
   "report",
+  "studio",
 ] as const;
 export type WorkflowToolId = (typeof WORKFLOW_TOOL_IDS)[number];
 

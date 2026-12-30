@@ -32,8 +32,8 @@ describe("Phase 7 unified project experience", () => {
     expect(
       screen.getAllByRole("progressbar", { name: "Overall project progress" }).length,
     ).toBeGreaterThan(0);
-    expect(screen.getAllByRole("tab")).toHaveLength(3);
-    for (const label of [/^Roadmap/, /^Blueprint/, /^Resources/]) {
+    expect(screen.getAllByRole("tab")).toHaveLength(4);
+    for (const label of [/^Roadmap/, /^Blueprint/, /^3D Studio/, /^Resources/]) {
       expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
     }
     expect(screen.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute("aria-selected", "true");

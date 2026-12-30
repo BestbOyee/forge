@@ -10,6 +10,7 @@ import {
   CircleCheck,
   CircleDashed,
   Clock,
+  Box,
   Play,
   RotateCcw,
   ShieldExclamationPoint,
@@ -23,6 +24,7 @@ import type {
   WorkflowStageStep,
   WorkflowToolId,
 } from "@/types/workflow";
+import { taskOffersStudio } from "@/lib/studio/access";
 import {
   TASK_STATE_LABELS,
   deriveTaskState,
@@ -57,6 +59,7 @@ const TOOL_INFO: Record<
   "development-roadmap": { label: "Blueprint stages", description: "Original blueprint stages and criteria." },
   proposals: { label: "Proposals", description: "Approve or reject design changes with an impact analysis." },
   report: { label: "Report", description: "Open the printable engineering report." },
+  studio: { label: "3D Studio", description: "Arrange physical components in three dimensions and save the assembly." },
 };
 
 const STATE_TONES: Record<TaskWorkspaceState, BadgeTone> = {
@@ -118,6 +121,7 @@ export interface TaskWorkspaceViewProps {
     completed: boolean,
   ) => Promise<boolean>;
   onOpenSettings: () => void;
+  onOpenStudio?: (stageId: WorkflowStage["id"], stepId: string) => void;
   renderTool: (tool: WorkflowToolId, options: StageToolRenderOptions) => ReactNode;
 }
 
@@ -144,6 +148,7 @@ export function TaskWorkspaceView({
   onReopenStep,
   onToggleSubtask,
   onOpenSettings,
+  onOpenStudio,
   renderTool,
 }: TaskWorkspaceViewProps) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -164,6 +169,7 @@ export function TaskWorkspaceView({
   const toolLabel = toolInfo.label;
   const buildSection = focusBuildSection ?? step.buildSection;
   const embeddedTaskId = focusTaskId ?? step.taskId;
+  const offersStudio = taskOffersStudio(step, buildTask);
   const nextTarget = findNextActionableTask(roadmap, buildTasks);
   const allComplete = roadmap.currentStageId === null;
   const phaseComplete = stage.requiredTasksComplete;
@@ -389,6 +395,18 @@ export function TaskWorkspaceView({
               {step.id === "define-objective" ? (
                 <Button size="sm" variant="secondary" onClick={onOpenSettings}>
                   Open Project Settings
+                </Button>
+              ) : null}
+              {offersStudio && onOpenStudio ? (
+                <Button
+                  size="sm"
+                  variant={step.tool === "studio" ? "primary" : "secondary"}
+                  className="min-h-10 sm:min-h-8"
+                  onClick={() => onOpenStudio(stage.id, step.id)}
+                >
+                  <Box className="h-3.5 w-3.5" aria-hidden />
+                  Open 3D Studio
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden />
                 </Button>
               ) : null}
             </div>

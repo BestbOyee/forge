@@ -28,6 +28,7 @@ import type {
 import type { EngineeringExperiment } from "./simulation";
 import type { BuildWorkspace } from "./build";
 import type { ProjectRoadmapTasks } from "./workflow";
+import type { StudioDesign } from "./studio";
 
 export const PROJECT_STATUSES = [
   "interpreted",
@@ -136,4 +137,7 @@ export interface EngineeringProject {
   /* Phase 15 extensions (optional for projects saved before Phase 15). */
   /** Persisted interactive roadmap subtask completion, scoped to this project. */
   roadmapTasks?: ProjectRoadmapTasks | null;
+  /* Studio Phase 1 extension (optional for projects saved before Studio). */
+  /** Saved 3D assembly belonging to this project. */
+  studioDesign?: StudioDesign | null;
 }

@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
+  Box,
   ChevronRight,
   CircleCheck,
   Cpu,
@@ -40,6 +43,7 @@ import type {
   StageStatus,
 } from "@/types/engineering";
 import type { EngineeringProject, ProjectConstraints } from "@/types/project";
+import type { StudioDesign, StudioSaveResult } from "@/types/studio";
 import { WORKFLOW_TOOL_IDS } from "@/types/workflow";
 import type {
   WorkflowAction,
@@ -161,7 +165,22 @@ import { RoadmapView } from "@/components/workflow/roadmap-view";
 import type { StageToolRenderOptions } from "@/components/workflow/stage-workspace";
 import { useAuth, useAuthRevision, type AccountMode } from "@/components/auth/auth-context";
 
-type PrimaryTabId = "blueprint" | "roadmap" | "resources";
+const StudioWorkspace = dynamic(
+  () => import("@/components/studio/studio-workspace").then((module) => module.StudioWorkspace),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        role="status"
+        className="flex min-h-[320px] items-center justify-center rounded-md border border-line bg-surface text-xs text-ink-muted"
+      >
+        Loading 3D Studio…
+      </div>
+    ),
+  },
+);
+
+type PrimaryTabId = "blueprint" | "roadmap" | "studio" | "resources";
 type LegacyTabId = Exclude<WorkflowToolId, "report">;
 type ResourceTabId = LegacyTabId | "activity" | "settings";
 type TabId = PrimaryTabId | ResourceTabId;
@@ -173,6 +192,7 @@ const PRIMARY_TABS: {
 }[] = [
   { id: "roadmap", label: "Roadmap", icon: Route },
   { id: "blueprint", label: "Blueprint", icon: BookOpen },
+  { id: "studio", label: "3D Studio", icon: Box },
   { id: "resources", label: "Resources", icon: Wrench },
 ];
 
@@ -221,7 +241,7 @@ const RESOURCE_GROUPS: { id: string; label: string; tools: ResourceTool[] }[] = 
 const ALL_RESOURCE_TOOLS: ResourceTool[] = RESOURCE_GROUPS.flatMap((group) => group.tools);
 
 function isResourceTab(tab: TabId): tab is ResourceTabId {
-  return tab !== "roadmap" && tab !== "blueprint" && tab !== "resources";
+  return tab !== "roadmap" && tab !== "blueprint" && tab !== "studio" && tab !== "resources";
 }
 
 function isResourceTabId(value: string | null): value is ResourceTabId {
@@ -242,7 +262,7 @@ const BUILD_SECTION_IDS = new Set<BuildSectionId>([
 ]);
 
 interface LocationFocus {
-  tab: "blueprint" | "resources" | null;
+  tab: "blueprint" | "studio" | "resources" | null;
   resource: ResourceTabId | null;
   stageId: WorkflowStageId | null;
   tool: WorkflowToolId | null;
@@ -276,7 +296,7 @@ function readLocationFocus(): LocationFocus {
     tab:
       resource != null
         ? "resources"
-        : tabParam === "blueprint" || tabParam === "resources"
+        : tabParam === "blueprint" || tabParam === "studio" || tabParam === "resources"
           ? tabParam
           : null,
     resource,
@@ -333,9 +353,11 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     initialFocus.resource ??
     (initialFocus.tab === "blueprint"
       ? "blueprint"
-      : initialFocus.tab === "resources"
-        ? "resources"
-        : "roadmap");
+      : initialFocus.tab === "studio"
+        ? "studio"
+        : initialFocus.tab === "resources"
+          ? "resources"
+          : "roadmap");
   const [project, setProject] = useState<EngineeringProject | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [activeTab, setActiveTab] = useState<TabId>(initialTab);
@@ -550,6 +572,38 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
         }
       : next;
     return (await persistDetailed(prepared)).saved;
+  }
+
+  async function handleSaveStudioDesign(design: StudioDesign): Promise<StudioSaveResult> {
+    const base = projectRef.current ?? project;
+    if (!base) {
+      return {
+        saved: false,
+        error: "The project is not loaded yet. Reload and try again.",
+      };
+    }
+    const existing =
+      base.studioDesign && base.studioDesign.id === design.id ? base.studioDesign : null;
+    const now = nowIso();
+    const savedDesign: StudioDesign = {
+      ...design,
+      projectId: base.id,
+      version: existing
+        ? Math.max(existing.version, design.version) + 1
+        : Math.max(1, Math.floor(design.version) || 1),
+      createdAt: existing?.createdAt ?? design.createdAt,
+      updatedAt: now,
+    };
+    const next: EngineeringProject = {
+      ...base,
+      studioDesign: savedDesign,
+      updatedAt: now,
+    };
+    const result = await persistDetailed(next);
+    if (!result.saved) {
+      return { saved: false, error: result.error ?? undefined };
+    }
+    return { saved: true, design: projectRef.current?.studioDesign ?? savedDesign };
   }
 
   async function handleSaveSettings(
@@ -1246,6 +1300,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams();
     if (state.tab === "blueprint") params.set("tab", "blueprint");
+    if (state.tab === "studio") params.set("tab", "studio");
     if (state.tab === "resources") {
       params.set("tab", "resources");
       if (state.resource) params.set("resource", state.resource);
@@ -1297,6 +1352,15 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
       setActiveTab("blueprint");
       setActiveTask(null);
       setReturnTask(null);
+      return;
+    }
+    if (focus.tab === "studio") {
+      setActiveTab("studio");
+      setActiveTask(null);
+      setStageToolFocus(null);
+      setStageBuildSection(null);
+      setStageTaskId(null);
+      setReturnTask(resolveReturnTask(focus, currentRoadmap));
       return;
     }
     if (focus.tab === "resources") {
@@ -1415,6 +1479,14 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     if (tab === "blueprint") {
       setReturnTask(null);
       syncUrl({ tab: "blueprint" });
+      return;
+    }
+    if (tab === "studio") {
+      setReturnTask(null);
+      setStageToolFocus(null);
+      setStageBuildSection(null);
+      setStageTaskId(null);
+      syncUrl({ tab: "studio" });
       return;
     }
     setReturnTask(null);
@@ -1568,6 +1640,29 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
 
   function handleOpenRoadmapTask(stageId: WorkflowStageId, step: WorkflowStageStep) {
     openTaskFocus(stageId, step.id);
+  }
+
+  function handleOpenStudioFromTask(stageId: WorkflowStageId, stepId: string) {
+    const base = projectRef.current ?? project;
+    if (!base) return;
+    const currentRoadmap = buildProjectRoadmap(base);
+    const stage = currentRoadmap.stages.find((item) => item.id === stageId);
+    const step = stage?.steps.find((item) => item.id === stepId || item.taskId === stepId);
+    const nextReturn = {
+      stageId,
+      stepId: step?.id ?? stepId,
+      label: step?.label ?? "Roadmap task",
+    };
+    setActiveTask(null);
+    setSelectedStageId(stageId);
+    expandedStageOverrideRef.current = stageId;
+    setExpandedStageOverride(stageId);
+    setStageToolFocus(null);
+    setStageBuildSection(null);
+    setStageTaskId(null);
+    setReturnTask(nextReturn);
+    setActiveTab("studio");
+    syncUrl({ tab: "studio", returnTask: nextReturn });
   }
 
   function handleActivityItem(item: WorkflowActivityItem) {
@@ -2214,6 +2309,27 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
             emptyText="No design-improvement proposals yet. Record a measurement, test, or issue and FORGE can connect the evidence to an improvement decision."
           />
         );
+      case "studio":
+        return (
+          <div className="space-y-3">
+            <p className="text-sm leading-relaxed text-ink-muted">
+              Arrange this project&apos;s physical components in FORGE Studio. The assembly is
+              saved with the project so it can inform later build and analysis steps.
+            </p>
+            <Button
+              size="sm"
+              onClick={() =>
+                resolvedActiveTask
+                  ? handleOpenStudioFromTask(resolvedActiveTask.stageId, resolvedActiveTask.stepId)
+                  : handleOpenStudioFromTask(stageId, options.taskId ?? "design-studio")
+              }
+            >
+              <Box className="h-3.5 w-3.5" aria-hidden />
+              Open 3D Studio
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            </Button>
+          </div>
+        );
       case "report":
         return (
           <div className="space-y-3">
@@ -2236,9 +2352,12 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   };
 
   const selectedPrimaryTab: PrimaryTabId =
-    activeTab === "blueprint" || activeTab === "roadmap" ? activeTab : "resources";
+    activeTab === "blueprint" || activeTab === "roadmap" || activeTab === "studio"
+      ? activeTab
+      : "resources";
   const activeResource: ResourceTabId | null = isResourceTab(activeTab) ? activeTab : null;
-  const showPrimaryPanel = activeTab === "blueprint" || activeTab === "roadmap";
+  const showPrimaryPanel =
+    activeTab === "blueprint" || activeTab === "roadmap" || activeTab === "studio";
   const showResourcesPanel = selectedPrimaryTab === "resources";
   const resolvedActiveTask =
     activeTask &&
@@ -2267,6 +2386,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
         {taskAnnouncement}
       </p>
       {/* Project header: identity, state, and progress in one block */}
+      {activeTab !== "studio" ? (
       <div className="overflow-hidden rounded-md border border-line bg-surface bg-forge-panel">
         <div className="grid lg:grid-cols-[minmax(0,1fr)_280px]">
           <div className="min-w-0 p-4 sm:p-5">
@@ -2450,7 +2570,9 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
         </div>
       </div>
 
-      {/* Project navigation: three primary destinations */}
+      ) : null}
+
+      {/* Project navigation: four primary destinations */}
       <div
         role="tablist"
         aria-label="Project sections"
@@ -2658,6 +2780,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               }
               onToggleSubtask={handleToggleSubtask}
               onOpenSettings={() => openLegacyTool("settings")}
+              onOpenStudio={handleOpenStudioFromTask}
               renderTool={(tool, options) =>
                 renderStageTool(
                   tool,
@@ -2665,6 +2788,18 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                   resolvedActiveTask?.stageId ?? expandedStageId ?? stageForWorkspace.id,
                 )
               }
+            />
+          ) : null}
+
+          {activeTab === "studio" ? (
+            <StudioWorkspace
+              projectId={project.id}
+              projectTitle={project.title}
+              initialDesign={project.studioDesign ?? null}
+              returnTask={returnTask}
+              onReturnToTask={handleReturnToTask}
+              onBackToProject={() => applyPrimaryTab("roadmap")}
+              onSaveDesign={handleSaveStudioDesign}
             />
           ) : null}
         </div>
