@@ -33,6 +33,8 @@ export interface InstructionsSectionProps {
   onSelectTask: (taskId: string) => void;
   onProjectChange: ProjectChangeHandler;
   onNotice?: (message: string) => void;
+  /** Hide duplicate start, complete, and reopen controls when embedded in a roadmap task. */
+  externalCompletion?: boolean;
 }
 
 export function InstructionsSection({
@@ -41,6 +43,7 @@ export function InstructionsSection({
   onSelectTask,
   onProjectChange,
   onNotice,
+  externalCompletion = false,
 }: InstructionsSectionProps) {
   const blueprint = project.buildBlueprint;
   const tasks = blueprint?.tasks ?? [];
@@ -124,25 +127,29 @@ export function InstructionsSection({
               <CardTitle>Project-specific build instructions</CardTitle>
             </div>
             <CardDescription>
-              Choose a construction task to see what you are building, why it matters, how to verify it, and its safety precautions.
+              {externalCompletion
+                ? "See what you are building, why it matters, how to verify it, and its safety precautions."
+                : "Choose a construction task to see what you are building, why it matters, how to verify it, and its safety precautions."}
             </CardDescription>
           </div>
         </CardHeader>
-        <CardContent>
-          <Field label="Construction task" htmlFor="instruction-task-select">
-            <Select id="instruction-task-select" value={activeTaskId} onChange={(event) => onSelectTask(event.target.value)}>
-              {stageOptions.map((stage) => (
-                <optgroup key={stage.stageId} label={stage.title}>
-                  {stage.tasks.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.title} — {item.status.replace("-", " ")}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </Select>
-          </Field>
-        </CardContent>
+        {externalCompletion ? null : (
+          <CardContent>
+            <Field label="Construction task" htmlFor="instruction-task-select">
+              <Select id="instruction-task-select" value={activeTaskId} onChange={(event) => onSelectTask(event.target.value)}>
+                {stageOptions.map((stage) => (
+                  <optgroup key={stage.stageId} label={stage.title}>
+                    {stage.tasks.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.title} — {item.status.replace("-", " ")}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </Select>
+            </Field>
+          </CardContent>
+        )}
       </Card>
 
       {instruction && task ? (
@@ -160,7 +167,9 @@ export function InstructionsSection({
                     </Badge>
                   ) : null}
                 </div>
-                <CardTitle className="mt-2 text-lg">{instruction.title}</CardTitle>
+                {externalCompletion ? null : (
+                  <CardTitle className="mt-2 text-lg">{instruction.title}</CardTitle>
+                )}
               </div>
               <div className="w-full max-w-[200px] space-y-1">
                 <p className="text-xs text-ink-muted">Progress: {task.progressPercent != null ? `${task.progressPercent}%` : task.status === "completed" ? "100%" : "not recorded"}</p>
@@ -361,6 +370,7 @@ export function InstructionsSection({
                 </Alert>
               ) : null}
 
+              {!externalCompletion ? (
               <div className="flex flex-wrap items-center gap-2">
                 {task.status === "ready" || task.status === "needs-revision" || task.status === "not-started" ? (
                   <Button
@@ -402,6 +412,7 @@ export function InstructionsSection({
                   </div>
                 ) : null}
               </div>
+              ) : null}
 
               {task.status !== "completed" ? (
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -435,6 +446,7 @@ export function InstructionsSection({
                     </Button>
                   </div>
 
+                  {externalCompletion ? null : (
                   <div className="rounded-md border border-line bg-surface-subtle p-3">
                     <SectionLabel>Mark complete</SectionLabel>
                     <Field label="Completion note" htmlFor="task-complete-note" optional className="mt-2">
@@ -469,6 +481,7 @@ export function InstructionsSection({
                       Mark complete
                     </Button>
                   </div>
+                  )}
                 </div>
               ) : null}
 

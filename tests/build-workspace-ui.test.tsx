@@ -55,6 +55,7 @@ function withBuildWorkspace(): EngineeringProject {
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.history.replaceState(null, "", "/projects/proj-1");
 });
 
 afterEach(() => {

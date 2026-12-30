@@ -58,6 +58,8 @@ export interface BuildWorkspaceProps {
   initialTaskId?: string | null;
   /** Compact mode when embedded in a roadmap stage workspace. */
   embedded?: boolean;
+  /** Hide duplicate task completion controls when the roadmap task owns completion. */
+  externalCompletion?: boolean;
 }
 
 export function BuildWorkspace({
@@ -66,6 +68,7 @@ export function BuildWorkspace({
   initialSection = "overview",
   initialTaskId = null,
   embedded = false,
+  externalCompletion = false,
 }: BuildWorkspaceProps) {
   const [activeSection, setActiveSection] = useState<BuildSectionId>(initialSection);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(initialTaskId);
@@ -234,6 +237,7 @@ export function BuildWorkspace({
             onSelectTask={setSelectedTaskId}
             onProjectChange={handleProjectChange}
             onNotice={setNotice}
+            externalCompletion={externalCompletion}
           />
         ) : null}
         {activeSection === "resources" ? (

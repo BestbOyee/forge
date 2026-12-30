@@ -26,6 +26,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 describe("ProjectWorkspace", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.history.replaceState(null, "", "/projects/proj-1");
   });
 
   afterEach(() => {
@@ -145,8 +146,7 @@ describe("ProjectWorkspace", () => {
       expect(saved?.status).toBe("in-progress");
     });
 
-    // The next-step card now offers to complete the stage.
-    const completeButton = await screen.findByRole("button", { name: /Mark stage complete/i });
+    const completeButton = await screen.findByRole("button", { name: /Mark complete/i });
     await user.click(completeButton);
 
     await waitFor(async () => {

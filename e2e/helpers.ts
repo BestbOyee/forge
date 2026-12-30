@@ -152,3 +152,50 @@ export async function approveMotorReplacement(page: Page): Promise<void> {
     replacement: /Replace with .*100:1 Gear Ratio for/i,
   });
 }
+
+export async function ensureStageExpanded(page: Page, title: string): Promise<void> {
+  const toggle = page.getByRole("button", {
+    name: new RegExp(`^(Expand|Collapse) ${title} stage,`),
+  });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
+    await toggle.click();
+  }
+  await expect(
+    page.getByRole("button", { name: new RegExp(`^Collapse ${title} stage,`) }),
+  ).toHaveAttribute("aria-expanded", "true");
+}
+
+export async function openRoadmapTask(
+  page: Page,
+  stageTitle: string,
+  stageId: string,
+  stepId: string,
+): Promise<void> {
+  await ensureStageExpanded(page, stageTitle);
+  await page
+    .locator(`#roadmap-stage-${stageId} [data-task-id="${stepId}"] button`)
+    .click();
+  await expect(page.locator(`[data-task-workspace="${stepId}"]`)).toBeVisible();
+}
+
+export async function completeRoadmapBuildTask(
+  page: Page,
+  stepId: string,
+  expectedTitle?: string,
+): Promise<void> {
+  await openRoadmapTask(page, "Build", "build", stepId);
+  if (expectedTitle) {
+    await expect(page.getByRole("heading", { level: 2, name: expectedTitle })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Start task" }).click();
+  const pending = page.getByRole("checkbox", { name: /Mark subtask complete:/ });
+  const total = await pending.count();
+  expect(total).toBeGreaterThan(0);
+  for (let remaining = total - 1; remaining >= 0; remaining -= 1) {
+    await pending.first().click();
+    await expect(pending).toHaveCount(remaining);
+  }
+  await expect(page.getByRole("button", { name: "Complete task" })).toBeEnabled();
+  await page.getByRole("button", { name: "Complete task" }).click();
+  await expect(page.getByText("Task completed.").first()).toBeVisible();
+}

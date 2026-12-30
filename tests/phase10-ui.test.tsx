@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProjectWorkspace } from "@/components/projects/project-workspace";
 import { getProjectRepository } from "@/lib/storage/project-repository";
@@ -21,16 +21,35 @@ async function ensureStageExpanded(user: User, title: string) {
   });
 }
 
+function panel(id: string): HTMLElement {
+  const element = document.querySelector(`#roadmap-stage-${id}`);
+  expect(element).not.toBeNull();
+  return element as HTMLElement;
+}
+
+async function openTask(user: User, stageId: string, stepId: string) {
+  const row = document.querySelector(
+    `#roadmap-stage-${stageId} [data-task-id="${stepId}"] button`,
+  ) as HTMLElement | null;
+  expect(row).not.toBeNull();
+  await user.click(row!);
+}
+
+async function backToPhase(user: User, title: string) {
+  await user.click(screen.getByRole("button", { name: `Back to ${title} phase` }));
+}
+
 describe("Phase 10 visual roadmap and project blueprint", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.history.replaceState(null, "", "/projects/proj-1");
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("expands each roadmap stage inline with only its relevant project content", async () => {
+  it("opens each phase task list and embeds only the relevant engineering work area", async () => {
     let project = rerunProjectCompatibility(makeProject(), FIXED_TIME);
     project = generateProjectBuildBlueprint(project, FIXED_TIME);
     await getProjectRepository().save(project);
@@ -42,45 +61,60 @@ describe("Phase 10 visual roadmap and project blueprint", () => {
     expect(screen.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute("aria-selected", "true");
 
     await ensureStageExpanded(user, "Define");
-    expect(screen.getAllByText("What to do").length).toBeGreaterThan(0);
-    expect(screen.queryByText("Finished when")).not.toBeInTheDocument();
-    expect(screen.getAllByText("Do it here").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Requirements").length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Architecture" })).toBeInTheDocument();
+    await openTask(user, "define", "define-architecture");
+    expect(screen.getByRole("heading", { level: 2, name: "Record the system architecture" })).toBeInTheDocument();
+    expect(screen.getByText("What to do")).toBeInTheDocument();
+    expect(screen.getByText("Task completion")).toBeInTheDocument();
+    expect(screen.getByText("Component relationship map")).toBeInTheDocument();
+    await backToPhase(user, "Define");
 
     await ensureStageExpanded(user, "Design");
-    expect(screen.getAllByText("Components").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Compatibility").length).toBeGreaterThan(0);
-    await user.click(screen.getByRole("button", { name: "Architecture" }));
-    expect(screen.getByText("Component relationship map")).toBeInTheDocument();
+    expect(within(panel("design")).getByText("Run compatibility checks")).toBeInTheDocument();
+    await openTask(user, "design", "design-compatibility");
+    expect(screen.getAllByText(/Compatibility summary/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Check results/i).length).toBeGreaterThan(0);
+    await backToPhase(user, "Design");
 
     await ensureStageExpanded(user, "Validate");
-    expect(screen.getAllByText("Feasibility").length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Alternatives" })).toBeInTheDocument();
+    await openTask(user, "validate", "validate-feasibility");
+    expect(screen.getByRole("button", { name: "Re-check" })).toBeInTheDocument();
+    expect(screen.getAllByText(/Feasibility/i).length).toBeGreaterThan(0);
+    await backToPhase(user, "Validate");
 
     await ensureStageExpanded(user, "Simulate");
+    await openTask(user, "simulate", "simulate-run");
     expect(screen.getByText("Interactive Engineering Simulation Lab")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Save experiment/ }).length).toBeGreaterThan(0);
+    await backToPhase(user, "Simulate");
 
     await ensureStageExpanded(user, "Build");
-    expect(screen.getByRole("tab", { name: /Build Instructions/ })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Materials & Tools/ })).toBeInTheDocument();
+    await openTask(user, "build", `build-task-${project.buildBlueprint!.tasks[0].id}`);
     expect(
       screen.getAllByText(project.buildBlueprint!.tasks[0].title).length,
     ).toBeGreaterThan(0);
+    expect(screen.getByRole("tab", { name: /Build Instructions/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Materials & Tools/ })).toBeInTheDocument();
+    expect(screen.getByText("Required subtasks")).toBeInTheDocument();
+    await backToPhase(user, "Build");
 
     await ensureStageExpanded(user, "Test");
-    expect(screen.getByRole("tab", { name: /Measurements/ })).toBeInTheDocument();
+    await openTask(user, "test", "test-measurement");
+    expect(screen.getByRole("tab", { name: /Measurements/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     expect(screen.getByRole("tab", { name: /Simulation vs Reality/ })).toBeInTheDocument();
+    await backToPhase(user, "Test");
 
     await ensureStageExpanded(user, "Improve");
-    expect(screen.getByRole("button", { name: "Proposals" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Troubleshooting" })).toBeInTheDocument();
-    expect(screen.getAllByText("Goal:").length).toBeGreaterThan(0);
+    expect(within(panel("improve")).getByText("Decide pending design improvement proposals")).toBeInTheDocument();
+    await openTask(user, "improve", "improve-proposals");
+    expect(screen.getAllByText(/proposal/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Objective:").length).toBeGreaterThan(0);
     expect(screen.queryByText("Finished when")).not.toBeInTheDocument();
   });
 
-  it("keeps stage expansion state when switching to the blueprint and back", async () => {
+  it("keeps phase selection when switching to the blueprint and back", async () => {
     const project = generateProjectBuildBlueprint(
       rerunProjectCompatibility(makeProject(), FIXED_TIME),
       FIXED_TIME,
@@ -91,7 +125,9 @@ describe("Phase 10 visual roadmap and project blueprint", () => {
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
 
     await ensureStageExpanded(user, "Build");
-    expect(screen.getByRole("tab", { name: /Build Instructions/ })).toBeInTheDocument();
+    expect(within(panel("build")).getByText("Gather the required components, tools, and materials")).toBeInTheDocument();
+    await openTask(user, "build", "build-resources");
+    expect(screen.getByText("Task completion")).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /^Blueprint/ }));
     expect(screen.getByRole("heading", { name: "Project blueprint" })).toBeInTheDocument();
@@ -100,7 +136,7 @@ describe("Phase 10 visual roadmap and project blueprint", () => {
     expect(
       screen.getByRole("button", { name: /^Collapse Build stage,/ }),
     ).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("tab", { name: /Build Instructions/ })).toBeInTheDocument();
+    expect(within(panel("build")).getByText("Gather the required components, tools, and materials")).toBeInTheDocument();
   });
 
   it("shows one organized project blueprint with parts, costs, tools, constraints, safety, and architecture", async () => {

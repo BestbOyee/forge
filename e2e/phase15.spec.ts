@@ -1,93 +1,121 @@
-import { test, expect, type Page } from "@playwright/test";
-import { linkedProject, readProjects, seedProjects } from "./helpers";
-
-async function ensureExpanded(page: Page, title: string) {
-  const toggle = page.getByRole("button", {
-    name: new RegExp(`^(Expand|Collapse) ${title} stage,`),
-  });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
-    await toggle.click();
-  }
-  await expect(
-    page.getByRole("button", { name: new RegExp(`^Collapse ${title} stage,`) }),
-  ).toHaveAttribute("aria-expanded", "true");
-}
+import { test, expect } from "@playwright/test";
+import {
+  ensureStageExpanded,
+  linkedProject,
+  openRoadmapTask,
+  readProjects,
+  seedProjects,
+} from "./helpers";
 
 test.describe("FORGE Phase 15 interactive task roadmap", () => {
-  test("reopens a task, guards stage completion, completes it again, and keeps status after reload", async ({
+  test("reopens a validated task, completes it again, and keeps the task workspace after reload", async ({
     page,
   }) => {
     await seedProjects(page, [linkedProject]);
     await page.goto("/projects/proj-1");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await ensureExpanded(page, "Define");
 
-    const definePanel = page.locator("#roadmap-stage-define");
-    const taskCard = definePanel.locator('[data-task-id="define-objective"]');
-    await expect(taskCard).toBeVisible();
+    await openRoadmapTask(page, "Define", "define", "define-objective");
+    const workspace = page.locator('[data-task-workspace="define-objective"]');
+    await expect(
+      page.getByRole("heading", {
+        level: 2,
+        name: "Write the project objective and desired outcome",
+      }),
+    ).toBeVisible();
+    await expect(workspace.getByText("Completed").first()).toBeVisible();
+    await expect(workspace.getByText("Validation criteria")).toBeVisible();
 
-    const checkedToggle = taskCard.getByRole("checkbox", {
-      name: /Reopen task.*Write the project objective/i,
-    });
-    await expect(checkedToggle).toHaveAttribute("aria-checked", "true");
-    await checkedToggle.click();
-
-    await expect(taskCard.getByText("Reopened")).toBeVisible();
-    await expect(definePanel.getByText(/Finish \d+ required task/)).toBeVisible();
-    await expect(definePanel.getByRole("button", { name: "Complete stage" })).toBeDisabled();
-    await expect(page.getByRole("status")).toHaveText(
-      /Task reopened: Write the project objective/i,
-    );
-
+    await workspace.getByRole("button", { name: /Reopen task/ }).click();
     await expect
       .poll(
         async () =>
           (await readProjects(page))[0]?.roadmapTasks?.records["define:define-objective"]?.status,
       )
       .toBe("reopened");
+    await expect(workspace.getByText("Ready to complete").first()).toBeVisible();
+    const completeButton = workspace.getByRole("button", { name: "Complete task" });
+    await expect(completeButton).toBeEnabled();
+    await completeButton.click();
 
-    await taskCard.getByRole("button", { name: /Write the project objective/i }).click();
-    await expect(taskCard.getByText("Done when")).toBeVisible();
-    await taskCard.getByRole("button", { name: "Mark task complete", exact: true }).click();
-    await expect(page.getByRole("status")).toHaveText(
-      /Task marked complete: Write the project objective/i,
-    );
+    await expect(workspace.getByText("Task completed.").first()).toBeVisible();
     await expect
       .poll(
         async () =>
           (await readProjects(page))[0]?.roadmapTasks?.records["define:define-objective"]?.status,
       )
       .toBe("completed");
-
-    await ensureExpanded(page, "Define");
     await expect(
-      definePanel.locator('[data-task-id="define-objective"]').getByText("Completion saved"),
+      workspace.getByRole("button", { name: /Continue to next task|Continue to next phase/ }),
     ).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await ensureExpanded(page, "Define");
-    const reloadedCard = page.locator('#roadmap-stage-define [data-task-id="define-objective"]');
-    await expect(reloadedCard.getByText("Completion saved")).toBeVisible();
-    await expect(
-      reloadedCard.getByRole("checkbox", { name: /Reopen task.*Write the project objective/i }),
-    ).toHaveAttribute("aria-checked", "true");
+    await expect(workspace).toBeVisible();
+    await expect(workspace.getByRole("button", { name: /Reopen task/ })).toBeVisible();
+
+    await workspace.getByRole("button", { name: "Return to roadmap" }).click();
+    await expect(page.getByRole("heading", { name: "Engineering roadmap" })).toBeVisible();
   });
 
-  test("keeps task cards usable on a phone viewport", async ({ page }) => {
+  test("opens a blocked task, explains why, and routes to the resolution", async ({ page }) => {
+    await seedProjects(page, [linkedProject]);
+    await page.goto("/projects/proj-1");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+    await ensureStageExpanded(page, "Test");
+    const simulateRow = page.locator('#roadmap-stage-test [data-task-id="test-measurement"]');
+    await expect(simulateRow).toContainText("Blocked");
+
+    await openRoadmapTask(page, "Test", "test", "test-measurement");
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Record a physical measurement" }),
+    ).toBeVisible();
+    await expect(page.getByText("Complete Build before completing this task.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Complete task" })).toBeDisabled();
+
+    await page.getByRole("button", { name: "Open Build" }).click();
+    await expect(
+      page.getByRole("heading", {
+        level: 2,
+        name: "Gather the required components, tools, and materials",
+      }),
+    ).toBeVisible();
+    await expect(page.getByText(/Missing required resources/i)).toBeVisible();
+    await page.getByRole("button", { name: "Open Project Settings" }).click();
+    await expect(page.getByLabel("Project title")).toBeVisible();
+  });
+
+  test("completes a build task on a phone viewport with the sticky completion area", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedProjects(page, [linkedProject]);
     await page.goto("/projects/proj-1");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await ensureExpanded(page, "Define");
 
-    const card = page.locator('#roadmap-stage-define [data-task-id="define-objective"]');
-    await expect(card).toBeVisible();
-    const box = await card
-      .getByRole("checkbox", { name: /Reopen task/i })
-      .boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(28);
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(28);
+    await openRoadmapTask(page, "Build", "build", "build-task-bt-prepare-requirements");
+    await page.getByRole("button", { name: "Start task" }).click();
+    const completion = page.getByRole("region", { name: "Task completion" });
+    await expect(completion).toBeVisible();
+    await expect(completion.getByText(/Required steps: 0 of \d+ completed/)).toBeVisible();
+    await expect(completion.getByText("Outstanding")).toBeVisible();
+    await expect(completion.getByRole("button", { name: "Complete task" })).toBeDisabled();
+
+    const firstSubtask = page.getByRole("checkbox", { name: /Mark subtask complete:/ }).first();
+    const box = await firstSubtask.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(36);
+
+    const pending = page.getByRole("checkbox", { name: /Mark subtask complete:/ });
+    const total = await pending.count();
+    for (let remaining = total - 1; remaining >= 0; remaining -= 1) {
+      await pending.first().click();
+      await expect(pending).toHaveCount(remaining);
+    }
+    await expect(completion.getByText("Ready to complete").first()).toBeVisible();
+    await expect(completion.getByRole("button", { name: "Complete task" })).toBeEnabled();
+    await completion.getByRole("button", { name: "Complete task" }).click();
+    await expect(completion.getByText("Task completed.").first()).toBeVisible();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,

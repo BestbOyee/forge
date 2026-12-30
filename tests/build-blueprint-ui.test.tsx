@@ -32,6 +32,7 @@ async function savedProject(): Promise<EngineeringProject> {
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.history.replaceState(null, "", "/projects/proj-1");
 });
 
 afterEach(() => {
@@ -204,12 +205,12 @@ describe("Phase 4 build plan UI", () => {
       "",
     );
     await user.click(learningTaskButtons[0]);
-    expect(screen.getByRole("button", { name: /^Build Plan/ })).toHaveAttribute(
-      "aria-pressed",
+    expect(screen.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute(
+      "aria-selected",
       "true",
     );
     expect(
-      await screen.findByRole("heading", { level: 3, name: learningTitle }),
+      await screen.findByRole("heading", { level: 2, name: learningTitle }),
     ).toBeInTheDocument();
 
     // Persistence roundtrip: remount reads the same saved plan and reopened state.

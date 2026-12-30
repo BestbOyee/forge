@@ -100,6 +100,15 @@ export interface WorkflowTaskCompletionRecord {
   reopenedAt: string | null;
 }
 
+/** Persisted checklist state for one manual task subtask. */
+export interface WorkflowSubtaskCompletionRecord {
+  stageId: WorkflowStageId;
+  stepId: string;
+  subtaskId: string;
+  completed: boolean;
+  updatedAt: string;
+}
+
 /**
  * Phase 15 project data: student completion state for roadmap subtasks.
  * Missing/invalid records are ignored so older projects keep working.
@@ -108,11 +117,24 @@ export interface ProjectRoadmapTasks {
   version: 1;
   /** Keyed by `${stageId}:${stepId}`. */
   records: Record<string, WorkflowTaskCompletionRecord>;
+  /** Keyed by `${stageId}:${stepId}:${subtaskId}`. Manual checklists only. */
+  subtasks?: Record<string, WorkflowSubtaskCompletionRecord>;
 }
 
 export interface WorkflowTaskCriterion {
   label: string;
   met: boolean;
+}
+
+export type WorkflowTaskSubtaskStatus = "manual" | "validated";
+
+/** One required task step: a manual checklist item or an engineering validation. */
+export interface WorkflowTaskSubtask {
+  id: string;
+  label: string;
+  kind: WorkflowTaskSubtaskStatus;
+  required: boolean;
+  done: boolean;
 }
 
 export interface WorkflowStageStep {
@@ -128,6 +150,8 @@ export interface WorkflowStageStep {
   instructions: string[];
   /** Explicit criteria that prove this subtask is complete. */
   criteria: WorkflowTaskCriterion[];
+  /** Unified checklist: manual actions plus validated engineering requirements. */
+  subtasks: WorkflowTaskSubtask[];
   /** True when current project data satisfies all task criteria. */
   criteriaMet: boolean;
   /** Required subtasks must be complete before the phase is complete. */

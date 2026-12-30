@@ -17,6 +17,7 @@ import { getProjectRepository } from "@/lib/storage/project-repository";
 import { SUGGESTED_IDEAS, buildIdeaPrefillHref } from "@/lib/projects/suggested-ideas";
 import { DISCIPLINE_INFO } from "@/lib/engineering/disciplines";
 import { buildProjectRoadmap } from "@/lib/workflow/roadmap";
+import { findStepForAction } from "@/lib/workflow/task-state";
 import { cn, formatUsd } from "@/lib/utils/format";
 
 function DashboardSkeleton() {
@@ -28,12 +29,14 @@ function DashboardSkeleton() {
   );
 }
 
-function actionHref(projectId: string, action: WorkflowAction): string {
+function actionHref(projectId: string, action: WorkflowAction, roadmap: ProjectRoadmap): string {
   const params = new URLSearchParams();
-  params.set("stage", action.targetStageId || action.stageId);
+  const target = findStepForAction(roadmap, action);
+  params.set("stage", target?.stage.id ?? (action.targetStageId || action.stageId));
   params.set("tool", action.tool);
   if (action.buildSection) params.set("section", action.buildSection);
-  if (action.taskId) params.set("task", action.taskId);
+  if (target?.step.id) params.set("task", target.step.id);
+  else if (action.taskId) params.set("task", action.taskId);
   return `/projects/${projectId}?${params.toString()}`;
 }
 
@@ -287,7 +290,7 @@ function DashboardViewContent() {
                     ) : null}
                     <div className="mt-4">
                       <Link
-                        href={actionHref(primary.id, topAction)}
+                        href={actionHref(primary.id, topAction, roadmap)}
                         className={buttonClasses({ variant: "primary" })}
                       >
                         {topAction.actionLabel}

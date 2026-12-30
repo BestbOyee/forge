@@ -6,12 +6,15 @@ import interpretationData from "./fixtures/interpretation.json";
 import {
   STORAGE_KEY,
   approveMotorReplacement,
+  completeRoadmapBuildTask,
   componentCard,
   createProjectViaWizard,
+  ensureStageExpanded,
   linkedProject,
   makeDraftProject,
   mockAiRoutes,
   openAdvancedTab,
+  openRoadmapTask,
   readProjects,
   seedProjects,
 } from "./helpers";
@@ -71,21 +74,29 @@ test.describe("FORGE Phase 8 browser workflows", () => {
     await expect(page.getByRole("heading", { level: 2, name: "Build", exact: true })).toBeVisible();
 
     // A blocked task cannot be completed prematurely.
-    const toolGroup = page.getByRole("group", { name: "Stage work tools" });
-    await toolGroup.getByRole("button", { name: /^Build plan$/i }).click();
-    await page
-      .getByRole("button", { name: /Open task Inspect and organize components/ })
-      .first()
-      .click();
-    await expect(page.getByText("Blocked by prerequisites", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Mark task complete" })).toHaveCount(0);
+    await ensureStageExpanded(page, "Build");
+    await openRoadmapTask(
+      page,
+      "Build",
+      "build",
+      "build-task-bt-prepare-inspect-components",
+    );
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Inspect and organize components" }),
+    ).toBeVisible();
+    await expect(page.getByText("Blocked").first()).toBeVisible();
+    await expect(
+      page.getByText("Complete prerequisite: Understand the project requirements."),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Complete task" })).toBeDisabled();
 
-    // Start and complete the ready prerequisite task in the same stage workspace.
-    await toolGroup.getByRole("button", { name: "Build workspace" }).click();
-    await page.getByRole("button", { name: "Start task" }).click();
-    await page.getByLabel(/I completed this task and checked/i).check();
-    await page.getByRole("button", { name: "Mark complete", exact: true }).click();
-    await expect(page.getByText("Task marked complete.").first()).toBeVisible();
+    // Start and complete the ready prerequisite task in the same task workspace.
+    await page.getByRole("button", { name: "Back to Build phase" }).click();
+    await completeRoadmapBuildTask(
+      page,
+      "build-task-bt-prepare-requirements",
+      "Understand the project requirements",
+    );
 
     const saved = (await readProjects(page))[0];
     const tasks = saved.buildBlueprint!.tasks;
@@ -94,9 +105,14 @@ test.describe("FORGE Phase 8 browser workflows", () => {
     expect(tasks.find((task) => task.id === "bt-stage-1-comp-sensor")?.status).toBe("blocked");
     expect(saved.taskHistory?.some((entry) => entry.taskId === "bt-prepare-requirements")).toBe(true);
 
-    // The next available task is identified in the workspace.
-    await expect(page.getByText(/Inspect and organize components/).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Start task" }).first()).toBeVisible();
+    // The next available task is identified and reachable from the completed task.
+    await expect(
+      page.getByRole("button", { name: /Continue to next task|Continue to next phase/ }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Back to Build phase" }).click();
+    await expect(
+      page.locator('#roadmap-stage-build [data-task-id="build-task-bt-prepare-inspect-components"]'),
+    ).toContainText("Next task");
   });
 
   test("TEST 3 — compatible component alternative propagates and preserves unaffected work", async ({
@@ -414,10 +430,11 @@ test.describe("FORGE Phase 8 browser workflows", () => {
   }) => {
     await seedProjects(page, [linkedProject]);
     await page.goto("/projects/proj-1");
-    await page.getByRole("button", { name: "Start task" }).click();
-    await page.getByLabel(/I completed this task and checked/i).check();
-    await page.getByRole("button", { name: "Mark complete", exact: true }).click();
-    await expect(page.getByText("Task marked complete.").first()).toBeVisible();
+    await completeRoadmapBuildTask(
+      page,
+      "build-task-bt-prepare-requirements",
+      "Understand the project requirements",
+    );
 
     await approveMotorReplacement(page);
     await page.waitForFunction(
@@ -556,8 +573,9 @@ test.describe("FORGE Phase 8 browser workflows", () => {
     // The saved package is complete and survives a reload.
     await page.reload();
     await expect(page.getByRole("heading", { level: 1, name: "E2E Recovery Project" })).toBeVisible();
-    await page.getByRole("tab", { name: /^Roadmap/ }).click();
-    await expect(page.getByRole("heading", { level: 3, name: "Build" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Engineering roadmap" })).toBeVisible();
+    await ensureStageExpanded(page, "Build");
+    await expect(page.getByRole("heading", { level: 2, name: "Build" })).toBeVisible();
   });
 
   test("TEST 12 — a failed build save reports the real error, leaves data unchanged, and persists on retry", async ({

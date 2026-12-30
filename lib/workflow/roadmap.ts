@@ -29,10 +29,16 @@ import type {
   WorkflowStageStep,
   WorkflowStageVisual,
   WorkflowTaskCriterion,
+  WorkflowTaskSubtask,
   WorkflowToolId,
 } from "@/types/workflow";
 import { WORKFLOW_STAGE_TITLES } from "@/types/workflow";
-import { getRoadmapTaskRecords, roadmapTaskKey } from "@/lib/workflow/tasks";
+import {
+  getRoadmapSubtaskRecords,
+  getRoadmapTaskRecords,
+  roadmapSubtaskKey,
+  roadmapTaskKey,
+} from "@/lib/workflow/tasks";
 import { computeProjectCompatibility, computeProjectFeasibility } from "@/lib/projects/workflow";
 import { ensureBuildWorkspace } from "@/lib/build/workspace";
 import { allMissingResources } from "@/lib/build/resources";
@@ -858,7 +864,7 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
               ? `Missing: ${missingResourceNames.slice(0, 4).join(", ")}${missingResourceCount > 4 ? `, +${missingResourceCount - 4} more` : ""}`
               : "All listed resources are available.",
         },
-        ...tasks.slice(0, 6).map((task) => ({
+        ...tasks.map((task) => ({
           id: `build-task-${task.id}`,
           label: task.title,
           done: task.status === "completed" && isTaskCompletionValid(task),
@@ -875,16 +881,6 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
                     ? task.progressNote || "In progress."
                     : `${task.estimatedDuration}${task.subsystemName ? ` · ${task.subsystemName}` : ""}.`,
         })),
-        ...(tasks.length > 6
-          ? [
-              {
-                id: "build-more-tasks",
-                label: `Complete the remaining ${tasks.length - 6} build ${plural(tasks.length - 6, "task")}`,
-                done: tasks.slice(6).every((task) => task.status === "completed" && isTaskCompletionValid(task)),
-                detail: "Use the task list in Build Workspace below.",
-              },
-            ]
-          : []),
         {
           id: "build-final-check",
           label: "Check the required connections before power-on",
@@ -1280,11 +1276,13 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
 
   /* Phase 15: turn each ordered step into a concrete, tool-linked subtask.  */
   const taskRecords = getRoadmapTaskRecords(project);
+  const subtaskRecords = getRoadmapSubtaskRecords(project);
 
   const resolveStep = (draft: StageDraft, seed: RoadmapStepSeed): WorkflowStageStep => {
     let description = seed.detail ?? "Complete this task.";
     let instructions: string[] = [seed.detail ?? seed.label];
     let criteria: WorkflowTaskCriterion[] = [{ label: seed.label, met: seed.done }];
+    let manualSubtasks: WorkflowTaskSubtask[] = [];
     let tool: WorkflowToolId = draft.primaryTool;
     let buildSection: BuildSectionId | null = null;
     let taskId: string | null = null;
@@ -1660,6 +1658,13 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
               matchedTask.instructions.length > 0
                 ? matchedTask.instructions.slice(0, 8)
                 : [matchedTask.description || matchedTask.purpose || "Follow the task in Build Workspace."];
+            manualSubtasks = instructions.map((instruction, index) => ({
+              id: `instruction-${index}`,
+              label: shortText(instruction, 180),
+              kind: "manual" as const,
+              required: true,
+              done: false,
+            }));
             criteria =
               matchedTask.completionCriteria.length > 0
                 ? matchedTask.completionCriteria.slice(0, 5).map((label) => ({ label, met: taskDone }))
@@ -1694,14 +1699,32 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     const record = taskRecords[key] ?? null;
     const completionStatus = record?.status ?? "none";
     const criteriaMet = criteria.length > 0 ? criteria.every((item) => item.met) : seed.done;
+    const taskDone = criteriaMet && completionStatus !== "reopened";
+    const subtasks: WorkflowTaskSubtask[] =
+      manualSubtasks.length > 0
+        ? manualSubtasks.map((subtask) => ({
+            ...subtask,
+            done:
+              taskDone ||
+              (subtaskRecords[roadmapSubtaskKey(draft.id, seed.id, subtask.id)]?.completed ??
+                false),
+          }))
+        : criteria.map((criterion, index) => ({
+            id: `criterion-${index}`,
+            label: criterion.label,
+            kind: "validated" as const,
+            required: true,
+            done: criterion.met,
+          }));
     return {
       id: seed.id,
       label: seed.label,
-      done: criteriaMet && completionStatus !== "reopened",
+      done: taskDone,
       detail: seed.detail,
       description: shortText(description),
       instructions,
       criteria,
+      subtasks,
       criteriaMet,
       required,
       tool,

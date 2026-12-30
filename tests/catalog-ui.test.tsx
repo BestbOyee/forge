@@ -261,6 +261,7 @@ describe("Component comparison", () => {
 describe("Workspace compatibility workflow", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.history.replaceState(null, "", "/projects/ui-phase3-project");
     searchParamsState.params = new URLSearchParams();
   });
 

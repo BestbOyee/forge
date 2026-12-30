@@ -1,20 +1,15 @@
 import { test, expect } from "@playwright/test";
-import { linkedProject, readProjects, seedProjects } from "./helpers";
-
-async function ensureExpanded(page: import("@playwright/test").Page, title: string) {
-  const toggle = page.getByRole("button", {
-    name: new RegExp(`^(Expand|Collapse) ${title} stage,`),
-  });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
-    await toggle.click();
-  }
-  await expect(
-    page.getByRole("button", { name: new RegExp(`^Collapse ${title} stage,`) }),
-  ).toHaveAttribute("aria-expanded", "true");
-}
+import {
+  completeRoadmapBuildTask,
+  ensureStageExpanded,
+  linkedProject,
+  openRoadmapTask,
+  readProjects,
+  seedProjects,
+} from "./helpers";
 
 test.describe("FORGE Phase 12 action-driven roadmap", () => {
-  test("completes a build task and records a measurement without leaving the roadmap", async ({
+  test("completes a build task and records a measurement from roadmap tasks", async ({
     page,
   }) => {
     await seedProjects(page, [linkedProject]);
@@ -27,28 +22,35 @@ test.describe("FORGE Phase 12 action-driven roadmap", () => {
     );
     await expect(page.getByText("Open full stage tools")).toHaveCount(0);
 
-    await ensureExpanded(page, "Build");
-    const buildPanel = page.locator("#roadmap-stage-build");
-    await expect(buildPanel.getByText("What to do")).toBeVisible();
-    await expect(buildPanel.getByText("Finished when")).toHaveCount(0);
-    await expect(buildPanel.getByText("Do it here")).toBeVisible();
-    await expect(buildPanel.getByText("Project-specific build instructions")).toBeVisible();
-
-    await buildPanel.getByRole("button", { name: "Start task" }).click();
-    await buildPanel.getByLabel(/I completed this task and checked/i).check();
-    await buildPanel.getByRole("button", { name: "Mark complete", exact: true }).click();
-    await expect(buildPanel.getByText("Task marked complete.").first()).toBeVisible();
+    await completeRoadmapBuildTask(
+      page,
+      "build-task-bt-prepare-requirements",
+      "Understand the project requirements",
+    );
 
     const afterTask = (await readProjects(page))[0];
-    expect(afterTask.buildBlueprint!.tasks.some((task) => task.status === "completed")).toBe(true);
+    expect(afterTask.buildBlueprint!.tasks[0].status).toBe("completed");
+    expect(afterTask.taskHistory?.some((entry) => entry.taskId === "bt-prepare-requirements")).toBe(
+      true,
+    );
+    await expect(
+      page.getByRole("button", { name: /Continue to next task|Continue to next phase/ }),
+    ).toBeVisible();
 
-    await ensureExpanded(page, "Test");
+    await page.getByRole("button", { name: "Return to roadmap" }).click();
+    await ensureStageExpanded(page, "Test");
     const testPanel = page.locator("#roadmap-stage-test");
-    await expect(testPanel.getByText("Record a measurement")).toBeVisible();
-    await testPanel.getByLabel("Measurement name").fill("Supply voltage");
-    await testPanel.getByRole("spinbutton", { name: "Value" }).fill("5");
-    await testPanel.getByRole("button", { name: "Save measurement" }).click();
-    await expect(testPanel.getByText("Recorded Supply voltage: 5 V.").first()).toBeVisible();
+    await expect(testPanel.getByText("Record a physical measurement")).toBeVisible();
+
+    await openRoadmapTask(page, "Test", "test", "test-measurement");
+    await expect(page.getByRole("tab", { name: /Measurements/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await page.getByLabel("Measurement name").fill("Supply voltage");
+    await page.getByRole("spinbutton", { name: "Value" }).fill("5");
+    await page.getByRole("button", { name: "Save measurement" }).click();
+    await expect(page.getByText("Recorded Supply voltage: 5 V.").first()).toBeVisible();
 
     const updated = (await readProjects(page))[0];
     expect(updated.buildWorkspace?.measurements).toHaveLength(1);

@@ -371,6 +371,38 @@ export function reopenBuildTask(
 }
 
 /**
+ * Clear a student-reported blocker on a task so the deterministic prerequisite
+ * checks decide whether it is ready again. Only the blocked flag is removed.
+ */
+export function unblockBuildTask(
+  project: EngineeringProject,
+  taskId: string,
+  now?: string,
+): EngineeringProject {
+  const blueprint = requireBlueprint(project);
+  const timestamp = now ?? new Date().toISOString();
+  const target = blueprint.tasks.find((item) => item.id === taskId);
+  if (!target) throw new Error("That build task was not found in the current blueprint.");
+  if (target.status !== "blocked" || !target.blockedReason) return project;
+  const cleared: BuildTask = { ...target, blockedReason: null, updatedAt: timestamp };
+  const statuses = computeTaskStatuses(
+    blueprint.tasks.map((item) => (item.id === taskId ? cleared : item)),
+  );
+  const history = makeHistoryEntry({
+    taskId: target.id,
+    taskTitle: target.title,
+    at: timestamp,
+    type: "updated",
+    previousStatus: target.status,
+    nextStatus: statuses.tasks.find((item) => item.id === taskId)?.status ?? null,
+    validity: null,
+    note: `Reported blocker cleared by student: ${target.blockedReason}`.slice(0, 500),
+    revision: blueprint.revision,
+  });
+  return writeTasks(project, statuses.tasks, [history], timestamp);
+}
+
+/**
  * Store validated AI guidance on a task. Additive only: status, prerequisites,
  * instructions, criteria, and completion metadata are left untouched.
  */
