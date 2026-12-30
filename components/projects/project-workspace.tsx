@@ -48,6 +48,7 @@ import type {
   WorkflowAction,
   WorkflowActivityItem,
   WorkflowStageId,
+  WorkflowStageStep,
   WorkflowToolId,
 } from "@/types/workflow";
 import {
@@ -75,6 +76,11 @@ import {
   ProjectStorageError,
 } from "@/lib/storage/project-repository";
 import { buildProjectRoadmap } from "@/lib/workflow/roadmap";
+import {
+  getRoadmapTaskRecords,
+  roadmapTaskKey,
+  setRoadmapTaskCompletion,
+} from "@/lib/workflow/tasks";
 import { buildBlueprintGuidanceContext } from "@/lib/blueprint/ai-payload";
 import { getBlueprintProgress } from "@/lib/blueprint/progress";
 import {
@@ -346,7 +352,29 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   }
 
   async function persist(next: EngineeringProject): Promise<boolean> {
-    return (await persistDetailed(next)).saved;
+    // Save derived task completions when criteria become true from real project
+    // work. Reopened/student decisions stay untouched.
+    const roadmapForSave = buildProjectRoadmap(next);
+    const records = { ...getRoadmapTaskRecords(next) };
+    let changed = false;
+    for (const stage of roadmapForSave.stages) {
+      for (const step of stage.steps) {
+        if (!step.required || !step.criteriaMet || step.completionStatus !== "none") continue;
+        records[roadmapTaskKey(stage.id, step.id)] = {
+          stageId: stage.id,
+          stepId: step.id,
+          status: "completed",
+          updatedAt: next.updatedAt,
+          completedAt: next.updatedAt,
+          reopenedAt: null,
+        };
+        changed = true;
+      }
+    }
+    const prepared: EngineeringProject = changed
+      ? { ...next, roadmapTasks: { version: 1 as const, records } }
+      : next;
+    return (await persistDetailed(prepared)).saved;
   }
 
   async function handleSaveSettings(
@@ -1073,6 +1101,48 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
       void handleGenerateBuildPlan(true);
     }
     openStageFocus(action.targetStageId, action.tool, action.buildSection, action.taskId);
+  }
+
+  async function handleRoadmapTaskCompletion(
+    stageId: WorkflowStageId,
+    stepId: string,
+    completed: boolean,
+  ) {
+    const base = projectRef.current ?? project;
+    if (!base) return;
+    const currentRoadmap = buildProjectRoadmap(base);
+    const step = currentRoadmap.stages
+      .find((stage) => stage.id === stageId)
+      ?.steps.find((item) => item.id === stepId);
+    if (!step) return;
+    if (completed && !step.criteriaMet) {
+      setActionError("Complete the task criteria before marking this task complete.");
+      return;
+    }
+    setActionError(null);
+    const next = setRoadmapTaskCompletion(base, stageId, stepId, completed, nowIso());
+    await persist(next);
+  }
+
+  function handleOpenRoadmapTask(stageId: WorkflowStageId, step: WorkflowStageStep) {
+    const base = projectRef.current ?? project;
+    if (!base) return;
+    if (activeTab === "current-stage") {
+      setStageToolFocus(step.tool);
+      setStageBuildSection(step.buildSection);
+      setStageTaskId(step.taskId);
+      setStageNonce((value) => value + 1);
+      return;
+    }
+    const currentRoadmap = buildProjectRoadmap(base);
+    const action = step.actionId
+      ? currentRoadmap.nextActions.find((item) => item.id === step.actionId)
+      : null;
+    if (action) {
+      handleWorkflowAction(action);
+      return;
+    }
+    openStageFocus(stageId, step.tool, step.buildSection, step.taskId);
   }
 
   function handleActivityItem(item: WorkflowActivityItem) {
@@ -2051,6 +2121,10 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               focusNonce={stageNonce}
               onToggleStage={handleToggleStage}
               onAction={handleWorkflowAction}
+              onOpenTask={handleOpenRoadmapTask}
+              onSetTaskCompletion={(stageId, stepId, completed) =>
+                void handleRoadmapTaskCompletion(stageId, stepId, completed)
+              }
               renderTool={(tool, options) =>
                 renderStageTool(tool, options, expandedStageId ?? stageForWorkspace.id)
               }
@@ -2068,6 +2142,10 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               initialTaskId={stageTaskId}
               onAction={handleWorkflowAction}
               onOpenStage={(stageId) => openStageFocus(stageId, null)}
+              onOpenTask={handleOpenRoadmapTask}
+              onSetTaskCompletion={(stageId, stepId, completed) =>
+                void handleRoadmapTaskCompletion(stageId, stepId, completed)
+              }
               onOpenCurrentStage={() => openPrimaryTab("current-stage")}
               onMessagesChange={handleMessages}
               renderTool={(tool, options) => renderStageTool(tool, options, stageForWorkspace.id)}

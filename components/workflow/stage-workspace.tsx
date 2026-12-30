@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import {
   ArrowRight,
   BookOpen,
+  RotateCcw,
   Bot,
   Check,
   ChevronDown,
@@ -85,49 +86,258 @@ function StatusGlyph({ status }: { status: WorkflowStageStatus }) {
   return <CircleDashed className="h-4 w-4 text-ink-faint" aria-hidden />;
 }
 
-function StepIcon({ step }: { step: WorkflowStageStep }) {
-  if (step.done) {
-    return (
-      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-ok/40 bg-ok-soft text-ok">
-        <Check className="h-3.5 w-3.5" aria-hidden />
-      </span>
-    );
-  }
+function TaskCompletionToggle({
+  step,
+  onToggle,
+}: {
+  step: WorkflowStageStep;
+  onToggle?: (completed: boolean) => void;
+}) {
+  const disabled = !step.done && !step.criteriaMet;
   return (
-    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-line bg-surface-raised text-ink-faint">
-      <CircleDashed className="h-3.5 w-3.5" aria-hidden />
-    </span>
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={step.done}
+      aria-label={
+        step.done
+          ? `Reopen task (undo completion): ${step.label}`
+          : `Mark task complete: ${step.label}`
+      }
+      aria-disabled={disabled || undefined}
+      disabled={disabled}
+      title={disabled ? "Complete the task criteria first" : undefined}
+      onClick={() => onToggle?.(!step.done)}
+      className={cn(
+        "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+        step.done
+          ? "border-ok/40 bg-ok-soft text-ok"
+          : disabled
+            ? "cursor-not-allowed border-line bg-surface-raised/50 text-ink-faint/60"
+            : "border-accent/50 bg-accent/10 text-accent hover:bg-accent/20",
+      )}
+    >
+      {step.done ? <Check className="h-3.5 w-3.5" aria-hidden /> : <CircleDashed className="h-3.5 w-3.5" aria-hidden />}
+    </button>
   );
 }
 
-export function StageActionPlan({ stage }: { stage: WorkflowStage }) {
+export function StageActionPlan({
+  stage,
+  showProgress = false,
+  onOpenTask,
+  onSetTaskCompletion,
+}: {
+  stage: WorkflowStage;
+  /** Show progress here only when the parent has no stage progress indicator. */
+  showProgress?: boolean;
+  onOpenTask?: (step: WorkflowStageStep) => void;
+  onSetTaskCompletion?: (step: WorkflowStageStep, completed: boolean) => void;
+}) {
+  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
+  const requiredSteps = stage.steps.filter((step) => step.required);
+  const doneRequired = requiredSteps.filter((step) => step.done).length;
+  const pendingRequired = requiredSteps.filter((step) => !step.done);
+
   return (
     <div className="grid gap-4 lg:grid-cols-12">
-      <section className="min-w-0 lg:col-span-7">
-        <SectionLabel>What to do</SectionLabel>
-        <ol className="mt-2 space-y-2">
-          {stage.steps.map((step, index) => (
-            <li key={step.id} className="flex items-start gap-2.5 text-xs leading-relaxed">
-              <StepIcon step={step} />
-              <div className="min-w-0">
-                <p className={cn("font-medium", step.done ? "text-ink-muted" : "text-ink")}>
-                  <span className="mr-1.5 font-mono text-[10px] text-ink-faint">{index + 1}.</span>
-                  {step.label}
-                </p>
-                {step.detail ? (
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-ink-faint">{step.detail}</p>
+      <section className="min-w-0 lg:col-span-7" aria-label={`${stage.title} tasks`}>
+        <div className="flex items-center justify-between gap-2">
+          <SectionLabel>What to do</SectionLabel>
+          <span className="font-mono text-[10px] text-ink-faint">
+            {doneRequired}/{requiredSteps.length} tasks
+          </span>
+        </div>
+        <ol className="mt-2 space-y-2" aria-label={`${stage.title} subtasks`}>
+          {stage.steps.map((step, index) => {
+            const isNext =
+              stage.status !== "upcoming" && stage.nextStepId === step.id && !step.done;
+            const isExpanded = expandedTaskId === step.id;
+            const detailId = `task-${stage.id}-${step.id}`;
+            const statusLabel = step.done
+              ? "Completed"
+              : isNext
+                ? "Next task"
+                : step.criteriaMet
+                  ? "Ready to complete"
+                  : "Upcoming";
+            const toolLabel = TOOL_INFO[step.tool]?.label ?? "Tool";
+            return (
+              <li
+                key={step.id}
+                data-task-id={step.id}
+                aria-current={isNext ? "step" : undefined}
+                className={cn(
+                  "rounded-lg border transition-colors",
+                  isNext
+                    ? "border-accent/50 bg-accent/[0.045]"
+                    : step.done
+                      ? "border-ok/25 bg-ok-soft/10"
+                      : "border-line bg-surface-subtle/40",
+                )}
+              >
+                <div className="flex items-start gap-2.5 p-2.5">
+                  <TaskCompletionToggle
+                    step={step}
+                    onToggle={
+                      onSetTaskCompletion ? (completed) => onSetTaskCompletion(step, completed) : undefined
+                    }
+                  />
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      aria-controls={detailId}
+                      onClick={() => setExpandedTaskId(isExpanded ? null : step.id)}
+                      className="flex w-full items-start justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+                    >
+                      <span className="min-w-0">
+                        <span
+                          className={cn(
+                            "block text-xs font-medium leading-relaxed",
+                            step.done ? "text-ink-muted" : "text-ink",
+                          )}
+                        >
+                          <span className="mr-1.5 font-mono text-[10px] text-ink-faint">{index + 1}.</span>
+                          {step.label}
+                        </span>
+                        <span className="mt-0.5 block text-[11px] leading-relaxed text-ink-faint">
+                          {step.description}
+                        </span>
+                        {step.detail && step.detail !== step.description ? (
+                          <span className="mt-0.5 block text-[10px] leading-relaxed text-ink-faint/80">
+                            {step.detail}
+                          </span>
+                        ) : null}
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint transition-transform",
+                          isExpanded && "rotate-180 text-accent",
+                        )}
+                        aria-hidden
+                      />
+                    </button>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                      <span
+                        className={cn(
+                          "rounded px-1.5 py-0.5 font-mono uppercase tracking-[0.08em]",
+                          step.done
+                            ? "bg-ok-soft text-ok"
+                            : isNext
+                              ? "bg-accent/15 text-accent"
+                              : "bg-surface-raised text-ink-faint",
+                        )}
+                      >
+                        {statusLabel}
+                      </span>
+                      {step.done && step.completionStatus === "none" ? (
+                        <span className="text-ink-faint">Verified by project data</span>
+                      ) : null}
+                      {step.done && step.completionStatus === "completed" ? (
+                        <span className="text-ok">Completion saved</span>
+                      ) : null}
+                      {step.completionStatus === "reopened" ? (
+                        <span className="text-warn">Reopened</span>
+                      ) : null}
+                      {isNext ? <span className="text-ink-faint">Current</span> : null}
+                    </div>
+                  </div>
+                </div>
+
+                {isExpanded ? (
+                  <div
+                    id={detailId}
+                    className="space-y-3 border-t border-line/70 px-2.5 pb-3 pt-2.5 sm:px-3"
+                  >
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                        Steps
+                      </p>
+                      <ol className="mt-1 list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-ink-muted">
+                        {step.instructions.map((instruction) => (
+                          <li key={instruction}>{instruction}</li>
+                        ))}
+                      </ol>
+                    </div>
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                        Done when
+                      </p>
+                      <ul className="mt-1 space-y-1">
+                        {step.criteria.map((criterion) => (
+                          <li
+                            key={criterion.label}
+                            className="flex items-start gap-1.5 text-[11px] leading-relaxed"
+                          >
+                            {criterion.met ? (
+                              <CircleCheck className="mt-0.5 h-3 w-3 shrink-0 text-ok" aria-hidden />
+                            ) : (
+                              <CircleDashed className="mt-0.5 h-3 w-3 shrink-0 text-ink-faint" aria-hidden />
+                            )}
+                            <span className={criterion.met ? "text-ink-muted" : "text-ink"}>
+                              {criterion.label}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    {!step.criteriaMet && !step.done ? (
+                      <p className="text-[11px] leading-relaxed text-warn">
+                        Complete the criteria in {toolLabel} before marking this task complete.
+                      </p>
+                    ) : null}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button size="sm" variant="secondary" onClick={() => onOpenTask?.(step)}>
+                        {step.actionLabel}
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                      </Button>
+                      {step.done ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          aria-label={`Reopen task (undo completion): ${step.label}`}
+                          onClick={() => onSetTaskCompletion?.(step, false)}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                          Reopen task
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={!step.criteriaMet}
+                          onClick={() => onSetTaskCompletion?.(step, true)}
+                        >
+                          <Check className="h-3.5 w-3.5" aria-hidden />
+                          Mark task complete
+                        </Button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setExpandedTaskId(null)}
+                        className="text-[11px] text-ink-faint underline decoration-line underline-offset-2 hover:text-ink"
+                      >
+                        Back to phase overview
+                      </button>
+                    </div>
+                  </div>
                 ) : null}
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ol>
       </section>
       <section className="min-w-0 lg:col-span-5">
         <div className="flex items-center justify-between gap-2">
           <SectionLabel>Finished when</SectionLabel>
-          <span className="font-mono text-[10px] text-ink-faint">{stage.progressPercent}%</span>
+          {showProgress ? (
+            <span className="font-mono text-[10px] text-ink-faint">{stage.progressPercent}%</span>
+          ) : null}
         </div>
-        <Progress value={stage.progressPercent} label={`${stage.title} stage progress`} className="mt-2 h-1" />
+        {showProgress ? (
+          <Progress value={stage.progressPercent} label={`${stage.title} stage progress`} className="mt-2 h-1" />
+        ) : null}
         <ul className="mt-2.5 space-y-1.5">
           {stage.criteria.map((criterion) => (
             <li key={criterion.label} className="flex items-start gap-2 text-xs leading-relaxed text-ink-muted">
@@ -140,6 +350,21 @@ export function StageActionPlan({ stage }: { stage: WorkflowStage }) {
             </li>
           ))}
         </ul>
+        {stage.requiredTasksComplete ? (
+          <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-ok">
+            <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            All required tasks in this phase are complete.
+          </p>
+        ) : (
+          <p className="mt-3 text-[11px] leading-relaxed text-ink-faint">
+            {pendingRequired.length} required {pendingRequired.length === 1 ? "task" : "tasks"} left
+            {pendingRequired.length > 0
+              ? `: ${pendingRequired.slice(0, 2).map((step) => step.label).join("; ")}${
+                  pendingRequired.length > 2 ? ` +${pendingRequired.length - 2} more` : ""
+                }`
+              : "."}
+          </p>
+        )}
       </section>
     </div>
   );
@@ -267,6 +492,8 @@ export function StageWorkspace({
   initialTaskId = null,
   onAction,
   onOpenStage,
+  onOpenTask,
+  onSetTaskCompletion,
   onMessagesChange,
   renderTool,
 }: {
@@ -278,6 +505,12 @@ export function StageWorkspace({
   initialTaskId?: string | null;
   onAction: (action: WorkflowAction) => void;
   onOpenStage: (stageId: WorkflowStage["id"]) => void;
+  onOpenTask?: (stageId: WorkflowStage["id"], step: WorkflowStageStep) => void;
+  onSetTaskCompletion?: (
+    stageId: WorkflowStage["id"],
+    stepId: string,
+    completed: boolean,
+  ) => void;
   onOpenCurrentStage?: () => void;
   onMessagesChange: (messages: AssistantMessage[]) => void | Promise<void>;
   renderTool: (tool: WorkflowToolId, options: StageToolRenderOptions) => ReactNode;
@@ -335,7 +568,16 @@ export function StageWorkspace({
 
       <Card>
         <CardContent className="pt-4 sm:pt-4">
-          <StageActionPlan stage={stage} />
+          <StageActionPlan
+            stage={stage}
+            showProgress
+            onOpenTask={onOpenTask ? (step) => onOpenTask(stage.id, step) : undefined}
+            onSetTaskCompletion={
+              onSetTaskCompletion
+                ? (step, completed) => onSetTaskCompletion(stage.id, step.id, completed)
+                : undefined
+            }
+          />
         </CardContent>
       </Card>
 

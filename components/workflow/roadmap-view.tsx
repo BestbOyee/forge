@@ -17,6 +17,7 @@ import type {
   WorkflowAction,
   WorkflowStage,
   WorkflowStageStatus,
+  WorkflowStageStep,
   WorkflowToolId,
 } from "@/types/workflow";
 import { cn } from "@/lib/utils/format";
@@ -76,6 +77,8 @@ function TimelineStage({
   focusNonce,
   onToggle,
   onOpenStage,
+  onOpenTask,
+  onSetTaskCompletion,
   renderTool,
 }: {
   stage: WorkflowStage;
@@ -88,10 +91,18 @@ function TimelineStage({
   focusNonce: number;
   onToggle: () => void;
   onOpenStage: (stageId: WorkflowStage["id"]) => void;
+  onOpenTask: (stageId: WorkflowStage["id"], step: WorkflowStageStep) => void;
+  onSetTaskCompletion: (
+    stageId: WorkflowStage["id"],
+    stepId: string,
+    completed: boolean,
+  ) => void;
   renderTool: (tool: WorkflowToolId, options: StageToolRenderOptions) => ReactNode;
 }) {
   const detailId = `roadmap-stage-${stage.id}`;
-  const pendingSteps = stage.steps.filter((step) => !step.done).length;
+  const requiredSteps = stage.steps.filter((step) => step.required);
+  const pendingRequired = requiredSteps.filter((step) => !step.done);
+  const pendingSteps = pendingRequired.length;
   const railTone =
     stage.status === "completed"
       ? "bg-gradient-to-b from-ok/70 via-ok/35 to-line"
@@ -140,11 +151,11 @@ function TimelineStage({
                 <StatusGlyph status={stage.status} />
                 {STATUS_LABELS[stage.status]}
               </Badge>
-              {pendingSteps === 0 ? (
-                <span className="text-[11px] text-ok">All steps complete</span>
+              {stage.requiredTasksComplete ? (
+                <span className="text-[11px] text-ok">All required tasks complete</span>
               ) : (
                 <span className="text-[11px] text-ink-faint">
-                  {pendingSteps} {pendingSteps === 1 ? "step" : "steps"} left
+                  {pendingSteps} required {pendingSteps === 1 ? "task" : "tasks"} left
                 </span>
               )}
             </div>
@@ -185,7 +196,13 @@ function TimelineStage({
               </div>
             ) : null}
 
-            <StageActionPlan stage={stage} />
+            <StageActionPlan
+              stage={stage}
+              onOpenTask={(step) => onOpenTask(stage.id, step)}
+              onSetTaskCompletion={(step, completed) =>
+                onSetTaskCompletion(stage.id, step.id, completed)
+              }
+            />
 
             <div className="rounded-lg border border-line bg-surface-subtle/40 p-3.5 sm:p-4">
               <div>
@@ -206,14 +223,38 @@ function TimelineStage({
               </div>
             </div>
 
-            {stage.status === "completed" && nextStage ? (
-              <div className="flex justify-end">
-                <Button size="sm" variant="secondary" onClick={() => onOpenStage(nextStage.id)}>
-                  Stage complete. View {nextStage.title}
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            {stage.requiredTasksComplete ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ok/30 bg-ok-soft/20 px-3.5 py-3">
+                <p className="flex items-center gap-2 text-xs text-ink-muted">
+                  <CircleCheck className="h-4 w-4 shrink-0 text-ok" aria-hidden />
+                  All required tasks complete. This phase is complete.
+                </p>
+                {nextStage ? (
+                  <Button size="sm" variant="secondary" onClick={() => onOpenStage(nextStage.id)}>
+                    Stage complete. View {nextStage.title}
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                  </Button>
+                ) : null}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface-subtle/40 px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-ink">Phase not complete</p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-ink-faint">
+                    Finish {pendingRequired.length} required {pendingRequired.length === 1 ? "task" : "tasks"} first
+                    {pendingRequired.length > 0
+                      ? `: ${pendingRequired.slice(0, 2).map((step) => step.label).join("; ")}${
+                          pendingRequired.length > 2 ? ` +${pendingRequired.length - 2} more` : ""
+                        }`
+                      : "."}
+                  </p>
+                </div>
+                <Button size="sm" variant="secondary" disabled title="Complete all required tasks first">
+                  <Check className="h-3.5 w-3.5" aria-hidden />
+                  Complete phase
                 </Button>
               </div>
-            ) : null}
+            )}
           </div>
         ) : null}
       </div>
@@ -231,6 +272,8 @@ export function RoadmapView({
   focusNonce = 0,
   onToggleStage,
   onAction,
+  onOpenTask,
+  onSetTaskCompletion,
   renderTool,
 }: {
   project: EngineeringProject;
@@ -242,6 +285,12 @@ export function RoadmapView({
   focusNonce?: number;
   onToggleStage: (stageId: WorkflowStage["id"]) => void;
   onAction: (action: WorkflowAction) => void;
+  onOpenTask: (stageId: WorkflowStage["id"], step: WorkflowStageStep) => void;
+  onSetTaskCompletion: (
+    stageId: WorkflowStage["id"],
+    stepId: string,
+    completed: boolean,
+  ) => void;
   renderTool: (tool: WorkflowToolId, options: StageToolRenderOptions) => ReactNode;
 }) {
   const topAction = roadmap.topAction;
@@ -261,7 +310,7 @@ export function RoadmapView({
                 </Badge>
               </div>
               <p className="mt-1 text-xs text-ink-muted">
-                {roadmap.completedStages} of {roadmap.totalStages} stages complete · {roadmap.overallProgressPercent}%
+                {roadmap.completedTasks} of {roadmap.totalTasks} tasks complete · {roadmap.completedStages} of {roadmap.totalStages} stages · {roadmap.overallProgressPercent}%
               </p>
             </div>
             <div className="flex w-full items-center gap-3 sm:w-48">
@@ -316,6 +365,8 @@ export function RoadmapView({
                   focusNonce={focusNonce}
                   onToggle={() => onToggleStage(stage.id)}
                   onOpenStage={onToggleStage}
+                  onOpenTask={onOpenTask}
+                  onSetTaskCompletion={onSetTaskCompletion}
                   renderTool={renderTool}
                 />
               );

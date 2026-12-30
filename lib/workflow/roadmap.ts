@@ -28,9 +28,11 @@ import type {
   WorkflowStageStatus,
   WorkflowStageStep,
   WorkflowStageVisual,
+  WorkflowTaskCriterion,
   WorkflowToolId,
 } from "@/types/workflow";
 import { WORKFLOW_STAGE_TITLES } from "@/types/workflow";
+import { getRoadmapTaskRecords, roadmapTaskKey } from "@/lib/workflow/tasks";
 import { computeProjectCompatibility, computeProjectFeasibility } from "@/lib/projects/workflow";
 import { ensureBuildWorkspace } from "@/lib/build/workspace";
 import { allMissingResources } from "@/lib/build/resources";
@@ -93,6 +95,8 @@ export function latestTestsByIdentity(allTests: ReadonlyArray<PhysicalTest>): Ph
   return Array.from(latestByRoot.values());
 }
 
+type RoadmapStepSeed = Pick<WorkflowStageStep, "id" | "label" | "done" | "detail">;
+
 interface StageDraft {
   id: WorkflowStageId;
   objective: string;
@@ -109,10 +113,19 @@ interface StageDraft {
   materials: string[];
   completionCriteria: string[];
   met: boolean[];
-  steps: WorkflowStageStep[];
+  steps: RoadmapStepSeed[];
   primaryTool: WorkflowToolId;
   relatedTools: WorkflowToolId[];
   blockerTitles: string[];
+}
+
+type ResolvedStageDraft = Omit<StageDraft, "steps"> & { steps: WorkflowStageStep[] };
+
+/** Short one-line text for task cards; detailed steps stay in the task workspace. */
+function shortText(value: string, max = 150): string {
+  const text = value.replace(/\s+/g, " ").trim();
+  if (text.length <= max) return text;
+  return `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
 function action(input: Omit<WorkflowAction, "targetStageId" | "buildSection" | "taskId"> & {
@@ -834,7 +847,7 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     buildPlanExists && missingResourceCount === 0,
     buildPlanExists && blockedTasks.length === 0 && revisionTasks.length === 0,
   ];
-  const buildSteps: WorkflowStageStep[] = buildPlanExists
+  const buildSteps: RoadmapStepSeed[] = buildPlanExists
     ? [
         {
           id: "build-resources",
@@ -1265,8 +1278,495 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     improveDraft,
   ];
 
+  /* Phase 15: turn each ordered step into a concrete, tool-linked subtask.  */
+  const taskRecords = getRoadmapTaskRecords(project);
+
+  const resolveStep = (draft: StageDraft, seed: RoadmapStepSeed): WorkflowStageStep => {
+    let description = seed.detail ?? "Complete this task.";
+    let instructions: string[] = [seed.detail ?? seed.label];
+    let criteria: WorkflowTaskCriterion[] = [{ label: seed.label, met: seed.done }];
+    let tool: WorkflowToolId = draft.primaryTool;
+    let buildSection: BuildSectionId | null = null;
+    let taskId: string | null = null;
+    let actionId: string | null = null;
+    let actionLabel = "Open tool";
+    const required = true;
+
+    switch (seed.id) {
+      case "define-objective":
+        description = "State what the project should accomplish and what success looks like.";
+        instructions = [
+          "Review the recorded problem statement and objective in Requirements.",
+          "Write one clear objective in Project Settings.",
+          "Describe the desired outcome as a result you can check.",
+        ];
+        criteria = [
+          { label: "Project objective is written.", met: project.objective.trim().length > 0 },
+          { label: "Desired outcome is written.", met: project.desiredOutcome.trim().length > 0 },
+        ];
+        tool = "requirements";
+        actionId = "define-objective";
+        actionLabel = "Open requirements";
+        break;
+      case "define-requirements":
+        description = "Run the analysis to record requirements, disciplines, and technical challenges.";
+        instructions = [
+          "Open Requirements.",
+          "Run Analyze idea if no engineering analysis is stored yet.",
+          "Review the problem definition, disciplines, and challenges.",
+        ];
+        criteria = [
+          { label: "Engineering analysis is stored for the project.", met: analysis != null },
+        ];
+        tool = "requirements";
+        actionId = "define-requirements";
+        actionLabel = "Open analysis";
+        break;
+      case "define-architecture":
+        description = "Record the subsystems and component roles that make up the system.";
+        instructions = [
+          "Open Architecture.",
+          "Check that each subsystem has a purpose and function.",
+          "Confirm which components belong to each subsystem.",
+        ];
+        criteria = [
+          { label: "System blueprint is recorded.", met: blueprint != null },
+          { label: "At least one subsystem is recorded.", met: subsystemsAll.length > 0 },
+        ];
+        tool = "architecture";
+        actionId = "define-architecture";
+        actionLabel = "Open architecture";
+        break;
+      case "design-parts":
+        description = "Assign at least one selected component to each subsystem.";
+        instructions = [
+          "Open Components.",
+          "Add or link parts from the catalog for each subsystem.",
+          "Assign each component to its subsystem.",
+        ];
+        criteria = [
+          { label: "At least one subsystem is recorded.", met: subsystemsAll.length > 0 },
+          { label: "At least one component is selected.", met: componentsAll.length > 0 },
+        ];
+        tool = "components";
+        actionId = "design-components";
+        actionLabel = "Open components";
+        break;
+      case "design-compatibility":
+        description = "Run deterministic checks on the selected parts.";
+        instructions = [
+          "Open Compatibility.",
+          "Run checks for the current component selection.",
+          "Review incompatible, conditional, and unknown results.",
+        ];
+        criteria = [
+          { label: "Compatibility checks have been run.", met: compatibilityHasRun },
+          { label: "At least one compatibility check was evaluated.", met: checksTotal > 0 },
+        ];
+        tool = "compatibility";
+        actionId = "design-run-compatibility";
+        actionLabel = "Run checks";
+        break;
+      case "design-resolve-conflicts":
+        description = "Resolve incompatible checks or review conditional findings.";
+        instructions = [
+          "Open Compatibility and inspect each incompatible result.",
+          "Use a suggested replacement or change the component selection.",
+          "Run checks again until no incompatible results remain.",
+        ];
+        criteria = [
+          { label: "At least one compatibility check is recorded.", met: checksTotal > 0 },
+          { label: "No incompatible component checks remain.", met: checksTotal > 0 && incompatibleCount === 0 },
+        ];
+        tool = "compatibility";
+        actionId =
+          incompatibleCount > 0
+            ? "design-fix-incompatibility"
+            : conditionalCount > 0
+              ? "design-review-conditional"
+              : compatibilityHasRun && unknownCount > 0
+                ? "design-review-unknown"
+                : null;
+        actionLabel = "Review checks";
+        break;
+      case "validate-feasibility":
+        description = "Check the design against your budget, tools, materials, software, skills, and time.";
+        instructions = [
+          "Open Feasibility.",
+          "Run the feasibility check for the current design.",
+          "Read the overall assessment and limiting constraints.",
+        ];
+        criteria = [{ label: "A feasibility report is saved.", met: hasFeasibility }];
+        tool = "feasibility";
+        actionId = "validate-run-feasibility";
+        actionLabel = "Open feasibility";
+        break;
+      case "validate-constraints":
+        description = "Confirm budget, resources, and time are workable for this design.";
+        instructions = [
+          "Review the feasibility summary and budget result.",
+          "If a constraint blocks the plan, compare alternatives or reduce scope.",
+          "Run the feasibility check again after changes.",
+        ];
+        criteria = [
+          { label: "A feasibility report is saved.", met: hasFeasibility },
+          {
+            label: "Assessment is feasible or feasible with caveats.",
+            met: hasFeasibility && feasibilityOk,
+          },
+        ];
+        tool = "feasibility";
+        actionId =
+          feasibilityStatus === "not-feasible"
+            ? "validate-resolve-feasibility"
+            : feasibilityStatus === "unknown"
+              ? "validate-add-information"
+              : null;
+        actionLabel = "Review constraints";
+        break;
+      case "validate-compatibility":
+        description = "Confirm no incompatible component checks remain before validation.";
+        instructions = [
+          "Open Compatibility.",
+          "Run checks if no report is stored.",
+          "Resolve every incompatible result.",
+        ];
+        criteria = [
+          { label: "Compatibility checks have been run.", met: checksTotal > 0 },
+          { label: "No incompatible component checks remain.", met: checksTotal > 0 && incompatibleCount === 0 },
+        ];
+        tool = "compatibility";
+        actionLabel = "Open compatibility";
+        break;
+      case "simulate-run":
+        description = "Choose a model, check its inputs, and save a simulation experiment.";
+        instructions = [
+          "Open Simulation Lab.",
+          "Choose a model and check the project inputs.",
+          "Run the simulation with a hypothesis and save the experiment.",
+        ];
+        criteria = [
+          { label: "A current simulation experiment is saved.", met: currentExperiments.length > 0 },
+        ];
+        tool = "simulation";
+        actionId = "simulate-run-experiment";
+        actionLabel = "Run simulation";
+        break;
+      case "build-generate-plan":
+        description = "Turn the current architecture into ordered construction tasks.";
+        instructions = [
+          "Open Build Plan.",
+          "Generate the plan from the current design.",
+          "Review task order, prerequisites, and safety notes.",
+        ];
+        criteria = [{ label: "A build plan with tasks exists.", met: buildPlanExists }];
+        tool = "build-plan";
+        actionId = "build-generate-plan";
+        actionLabel = "Open build plan";
+        break;
+      case "build-resources":
+        description = "Gather or mark available every component, tool, and material in the plan.";
+        instructions = [
+          "Open Resources.",
+          "Mark what you own and acquire or install missing items.",
+          "Review catalog alternatives for unavailable components.",
+        ];
+        criteria = [
+          {
+            label: "All required components, tools, and materials are available.",
+            met: missingResourceCount === 0,
+          },
+        ];
+        tool = "build-workspace";
+        buildSection = "resources";
+        actionId = missingResourceCount > 0 ? "build-resolve-resources" : null;
+        actionLabel = "Open resources";
+        break;
+      case "build-more-tasks":
+        description = "Complete the remaining construction tasks in Build Workspace.";
+        instructions = [
+          "Open Build Workspace and review the remaining tasks.",
+          "Complete each ready task in order.",
+          "Record blockers or revision needs when found.",
+        ];
+        criteria = [
+          {
+            label: "Every remaining build task is completed and valid.",
+            met: tasks.slice(6).every((task) => task.status === "completed" && isTaskCompletionValid(task)),
+          },
+        ];
+        tool = "build-workspace";
+        buildSection = "instructions";
+        actionLabel = "Open task list";
+        break;
+      case "build-final-check":
+        description = "Verify every connection and integration check before power-on.";
+        instructions = [
+          "Open Build Workspace and review the final integration checks.",
+          "Verify each required connection against the component documentation.",
+          "Record any fixes in the build log and confirm the safety notes.",
+        ];
+        criteria = [
+          {
+            label: "All build tasks are complete and valid.",
+            met: tasks.length > 0 && validCompletedTasks === tasks.length,
+          },
+          {
+            label: "All required resources are available.",
+            met: missingResourceCount === 0,
+          },
+          {
+            label: "No build task is blocked or needs revision.",
+            met: blockedTasks.length === 0 && revisionTasks.length === 0,
+          },
+        ];
+        tool = "build-workspace";
+        buildSection = "instructions";
+        actionLabel = "Open integration check";
+        break;
+      case "test-measurement":
+        description = "Measure the real prototype and record the value, unit, instrument, and conditions.";
+        instructions = [
+          "Open Measurements.",
+          "Use a real instrument and record the test conditions.",
+          "Enter the measured value and unit.",
+        ];
+        criteria = [
+          { label: "At least one physical measurement is recorded.", met: workspaceMeasurements.length > 0 },
+        ];
+        tool = "build-workspace";
+        buildSection = "measurements";
+        actionId = "test-first-measurement";
+        actionLabel = "Open measurements";
+        break;
+      case "test-result":
+        description = "Run a physical test and record what actually happened.";
+        instructions = [
+          "Open Tests.",
+          "Create or open the latest test and follow its procedure.",
+          "Record the actual result and conclusion.",
+        ];
+        criteria = [
+          { label: "At least one physical test has a recorded result.", met: latestTestsWithResults.length > 0 },
+        ];
+        tool = "build-workspace";
+        buildSection = "tests";
+        actionId = latestPendingTests[0]
+          ? `test-record-result-${latestPendingTests[0].id}`
+          : "test-create-test";
+        actionLabel = "Open tests";
+        break;
+      case "test-comparison":
+        description = "Link a measured value to a simulation prediction and compare them.";
+        instructions = [
+          "Open Simulation vs Reality.",
+          "Link the measured value to the saved experiment.",
+          "Confirm the test and simulation conditions are equivalent.",
+        ];
+        criteria = [
+          {
+            label: "At least one measurement is compared with a simulation prediction.",
+            met: readyComparisons.length > 0,
+          },
+        ];
+        tool = "build-workspace";
+        buildSection = "comparisons";
+        actionId = "test-compare-prediction";
+        actionLabel = "Open comparisons";
+        break;
+      case "test-resolve-failures":
+        description = "Resolve failed or inconclusive tests with new evidence.";
+        instructions = [
+          "Open Tests and review failed or inconclusive results.",
+          "Investigate the cause and make a correction.",
+          "Repeat the test so the latest result passes.",
+        ];
+        criteria = [
+          { label: "At least one physical test exists.", met: latestTests.length > 0 },
+          {
+            label: "Every latest test result passes.",
+            met: latestTests.length > 0 && latestTests.every((test) => test.result?.status === "passed"),
+          },
+        ];
+        tool = "build-workspace";
+        buildSection = "tests";
+        actionId = latestFailedTests[0] ? `test-review-failed-${latestFailedTests[0].id}` : null;
+        actionLabel = "Open tests";
+        break;
+      case "improve-problems":
+        description = "Close open issues and troubleshooting records with documented fixes.";
+        instructions = [
+          "Open Issues or Troubleshooting.",
+          "Investigate each open problem using recorded evidence.",
+          "Record the resolution or defer it with a reason.",
+        ];
+        criteria = [
+          { label: "No open engineering issues remain.", met: openIssues.length === 0 },
+          { label: "No open troubleshooting records remain.", met: openTroubleshooting.length === 0 },
+        ];
+        tool = openTroubleshooting.length > 0 && openIssues.length === 0 ? "troubleshooting" : "build-workspace";
+        buildSection =
+          openTroubleshooting.length > 0 && openIssues.length === 0 ? null : "issues";
+        actionId = openIssues[0]
+          ? `improve-issue-${openIssues[0].id}`
+          : openTroubleshooting[0]
+            ? `improve-troubleshooting-${openTroubleshooting[0].id}`
+            : null;
+        actionLabel = openTroubleshooting.length > 0 && openIssues.length === 0 ? "Open troubleshooting" : "Open issues";
+        break;
+      case "improve-proposals":
+        description = "Approve or reject each design improvement proposal.";
+        instructions = [
+          "Open Proposals.",
+          "Review the evidence, expected benefit, and trade-offs.",
+          "Approve or reject the proposal with a clear decision.",
+        ];
+        criteria = [
+          { label: "Every improvement proposal has a decision.", met: proposedProposals.length === 0 },
+        ];
+        tool = "proposals";
+        actionId = proposedProposals[0] ? `improve-proposal-${proposedProposals[0].id}` : null;
+        actionLabel = "Open proposals";
+        break;
+      case "improve-retest":
+        description = "Repeat failed tests after fixing the cause.";
+        instructions = [
+          "Open Tests and review the failed result.",
+          "Fix the cause and repeat the test.",
+          "Confirm the latest iteration passes.",
+        ];
+        criteria = [
+          { label: "No failed or inconclusive latest test remains.", met: improveMet[2] },
+        ];
+        tool = "build-workspace";
+        buildSection = "tests";
+        actionId = latestFailedTests[0] ? `improve-retest-${latestFailedTests[0].id}` : null;
+        actionLabel = "Open tests";
+        break;
+      default: {
+        if (seed.id.startsWith("build-task-")) {
+          const matchedId = seed.id.slice("build-task-".length);
+          const matchedTask = tasks.find((task) => task.id === matchedId) ?? null;
+          const taskDone = matchedTask
+            ? matchedTask.status === "completed" && isTaskCompletionValid(matchedTask)
+            : seed.done;
+          if (matchedTask) {
+            description = shortText(
+              matchedTask.purpose ||
+                matchedTask.description ||
+                `Complete this construction task for ${matchedTask.subsystemName ?? "the prototype"}.`,
+            );
+            instructions =
+              matchedTask.instructions.length > 0
+                ? matchedTask.instructions.slice(0, 8)
+                : [matchedTask.description || matchedTask.purpose || "Follow the task in Build Workspace."];
+            criteria =
+              matchedTask.completionCriteria.length > 0
+                ? matchedTask.completionCriteria.slice(0, 5).map((label) => ({ label, met: taskDone }))
+                : [
+                    {
+                      label: "The build task is marked complete and the completion is valid.",
+                      met: taskDone,
+                    },
+                  ];
+          }
+          taskId = matchedTask?.id ?? matchedId;
+          tool = "build-workspace";
+          buildSection = "instructions";
+          actionId = matchedTask
+            ? matchedTask.status === "ready"
+              ? `build-task-start-${matchedTask.id}`
+              : matchedTask.status === "in-progress"
+                ? `build-task-continue-${matchedTask.id}`
+                : matchedTask.status === "needs-revision"
+                  ? `build-task-revise-${matchedTask.id}`
+                  : matchedTask.status === "blocked"
+                    ? `build-task-blocked-${matchedTask.id}`
+                    : null
+            : null;
+          actionLabel = "Open task";
+        }
+        break;
+      }
+    }
+
+    const key = roadmapTaskKey(draft.id, seed.id);
+    const record = taskRecords[key] ?? null;
+    const completionStatus = record?.status ?? "none";
+    const criteriaMet = criteria.length > 0 ? criteria.every((item) => item.met) : seed.done;
+    return {
+      id: seed.id,
+      label: seed.label,
+      done: criteriaMet && completionStatus !== "reopened",
+      detail: seed.detail,
+      description: shortText(description),
+      instructions,
+      criteria,
+      criteriaMet,
+      required,
+      tool,
+      buildSection,
+      taskId,
+      actionId,
+      actionLabel,
+      completionStatus,
+      completedAt: record?.completedAt ?? null,
+    };
+  };
+
+  const resolvedDrafts: ResolvedStageDraft[] = drafts.map((draft) => {
+    const steps = draft.steps.map((seed) => resolveStep(draft, seed));
+    const requiredSteps = steps.filter((step) => step.required);
+    const doneSteps = requiredSteps.filter((step) => step.done);
+    const complete = requiredSteps.length > 0 && doneSteps.length === requiredSteps.length;
+    return {
+      ...draft,
+      complete,
+      progressPercent: percentMet(requiredSteps.map((step) => step.done)),
+      completedActions: doneSteps.length,
+      totalActions: requiredSteps.length,
+      remainingActions: requiredSteps.length - doneSteps.length,
+      steps,
+    };
+  });
+
+  /* If a reopened task (or a task without a matching next action) is guiding a
+     phase, add a direct task action so the recommended next action stays exact. */
+  for (const draft of resolvedDrafts) {
+    if (draft.complete) continue;
+    const nextStep = draft.steps.find((step) => step.required && !step.done);
+    if (!nextStep) continue;
+    const hasMatchingAction = actions.some(
+      (item) =>
+        item.stageId === draft.id &&
+        (item.id === nextStep.actionId ||
+          (nextStep.taskId != null
+            ? item.taskId === nextStep.taskId
+            : item.tool === nextStep.tool &&
+              (item.buildSection ?? null) === (nextStep.buildSection ?? null))),
+    );
+    if (!hasMatchingAction) {
+      actions.push(
+        action({
+          id: `task-${draft.id}-${nextStep.id}`,
+          title: nextStep.label,
+          description: nextStep.description,
+          whyItMatters: draft.whyItMatters,
+          stageId: draft.id,
+          tool: nextStep.tool,
+          buildSection: nextStep.buildSection,
+          taskId: nextStep.taskId,
+          priority: "high",
+          kind: "task",
+          actionLabel: nextStep.actionLabel,
+        }),
+      );
+    }
+  }
+
   /* Final action when every stage is complete ----------------------------- */
-  if (drafts.every((draft) => draft.complete)) {
+  const allStagesComplete = resolvedDrafts.every((draft) => draft.complete);
+  if (allStagesComplete) {
     actions.push(
       action({
         id: "final-report",
@@ -1284,12 +1784,12 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
 
   /* Guide the current stage first. Within a stage, blockers and higher-priority
      actions come first; completed-stage follow-ups come after active stages. */
-  const firstIncompleteId = drafts.find((draft) => !draft.complete)?.id ?? null;
+  const firstIncompleteId = resolvedDrafts.find((draft) => !draft.complete)?.id ?? null;
   const stageRank = (actionItem: WorkflowAction): number => {
     const index = STAGE_ORDER.indexOf(actionItem.stageId);
     if (actionItem.stageId === firstIncompleteId) return 0;
     if (index < 0) return 200 + index;
-    if (drafts[index]?.complete) return 100 + index;
+    if (resolvedDrafts[index]?.complete) return 100 + index;
     return 10 + index;
   };
   const nextActions = [...actions].sort(
@@ -1299,7 +1799,7 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
 
   /* Sequential stage statuses: first incomplete stage is current or blocked. */
   let currentStageId: WorkflowStageId | null = null;
-  const stages: WorkflowStage[] = drafts.map((draft, index) => {
+  const stages: WorkflowStage[] = resolvedDrafts.map((draft, index) => {
     let status: WorkflowStageStatus;
     if (currentStageId == null) {
       if (draft.complete) {
@@ -1311,6 +1811,8 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     } else {
       status = "upcoming";
     }
+    const requiredSteps = draft.steps.filter((step) => step.required);
+    const nextStep = requiredSteps.find((step) => !step.done) ?? null;
     const stageActions = nextActions.filter((item) => item.stageId === draft.id).slice(0, 5);
     return {
       id: draft.id,
@@ -1330,6 +1832,8 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
       materials: draft.materials,
       completionCriteria: draft.completionCriteria,
       steps: draft.steps,
+      nextStepId: nextStep?.id ?? null,
+      requiredTasksComplete: draft.complete,
       criteria: draft.completionCriteria.map((label, criterionIndex) => ({
         label,
         met: Boolean(draft.met[criterionIndex]),
@@ -1346,10 +1850,24 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     ? stages.find((stage) => stage.id === currentStageId) ?? null
     : null;
   const completedStages = stages.filter((stage) => stage.status === "completed").length;
-  const overallProgressPercent = Math.round(
-    stages.reduce((sum, stage) => sum + stage.progressPercent, 0) / stages.length,
+  const completedTasks = stages.reduce(
+    (sum, stage) => sum + stage.steps.filter((step) => step.required && step.done).length,
+    0,
   );
-  const topAction = nextActions[0] ?? null;
+  const totalTasks = stages.reduce(
+    (sum, stage) => sum + stage.steps.filter((step) => step.required).length,
+    0,
+  );
+  const overallProgressPercent = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+  const nextTaskStep = currentStage
+    ? currentStage.steps.find((step) => step.required && !step.done) ?? null
+    : null;
+  const nextTask = currentStage && nextTaskStep
+    ? { stageId: currentStage.id, stepId: nextTaskStep.id, label: nextTaskStep.label }
+    : null;
+  const topAction = allStagesComplete
+    ? nextActions.find((item) => item.id === "final-report") ?? nextActions[0] ?? null
+    : nextActions[0] ?? null;
 
   /* Attention items ------------------------------------------------------- */
   const attention: WorkflowAttentionItem[] = [];
@@ -1657,6 +2175,9 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
     activity,
     completedStages,
     totalStages: stages.length,
+    completedTasks,
+    totalTasks,
+    nextTask,
     overallProgressPercent,
     statusLabel,
     statusDetail,

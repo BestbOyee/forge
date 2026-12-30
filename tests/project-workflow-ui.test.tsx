@@ -159,8 +159,9 @@ describe("Phase 7 unified project experience", () => {
     expect(screen.getByText("Goal:")).toBeInTheDocument();
     expect(screen.getByText(/No compatibility checks have been run yet/i)).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Resolve .* incompatible|Run compatibility checks|Start task|Open/ }),
-    ).toBeInTheDocument();
+      screen.getAllByRole("button", { name: /Resolve .* incompatible|Run compatibility checks|Start task|Open/ })
+        .length,
+    ).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("button", { name: /Need help\?/ }));
     expect(

@@ -27,6 +27,7 @@ import type {
 } from "./blueprint";
 import type { EngineeringExperiment } from "./simulation";
 import type { BuildWorkspace } from "./build";
+import type { ProjectRoadmapTasks } from "./workflow";
 
 export const PROJECT_STATUSES = [
   "interpreted",
@@ -132,4 +133,7 @@ export interface EngineeringProject {
   /* Phase 6 extensions (optional for projects saved before Phase 6). */
   /** Build Workspace records: inventory, logs, measurements, tests, issues, proposals. */
   buildWorkspace?: BuildWorkspace | null;
+  /* Phase 15 extensions (optional for projects saved before Phase 15). */
+  /** Persisted interactive roadmap subtask completion, scoped to this project. */
+  roadmapTasks?: ProjectRoadmapTasks | null;
 }
