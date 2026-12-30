@@ -284,7 +284,7 @@ export function SimulationResultsPanel({
           <dl className="mt-2 grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
             {result.outputs.map((output) => (
               <div key={output.id} className="bg-surface-subtle px-3 py-3">
-                <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-faint">
+                <dt className="font-mono text-[11px] text-ink-muted">
                   {output.label}
                 </dt>
                 <dd className="mt-1 font-mono text-[17px] font-medium leading-tight text-ink">

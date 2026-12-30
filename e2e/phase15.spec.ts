@@ -33,7 +33,7 @@ test.describe("FORGE Phase 15 interactive task roadmap", () => {
     await checkedToggle.click();
 
     await expect(taskCard.getByText("Reopened")).toBeVisible();
-    await expect(definePanel.getByText("Stage not complete")).toBeVisible();
+    await expect(definePanel.getByText(/Finish \d+ required task/)).toBeVisible();
     await expect(definePanel.getByRole("button", { name: "Complete stage" })).toBeDisabled();
     await expect(page.getByRole("status")).toHaveText(
       /Task reopened: Write the project objective/i,

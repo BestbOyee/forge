@@ -207,7 +207,9 @@ describe("loading real project data into simulations", () => {
   it("reports illustrative values and missing project information explicitly", () => {
     const project = makeLinkedProject();
     const projectile = loadSimulationParametersFromProject("projectile", project, null);
-    expect(projectile.parameters.initialSpeed).toBe(20);
+    expect(projectile.parameters.initialSpeed).toBe(10);
+    expect(projectile.parameters.launchAngleDeg).toBe(12);
+    expect(projectile.parameters.initialHeightM).toBe(1.5);
     expect(projectile.missingInformation.some((note) => /Projectile parameters are illustrative/i.test(note))).toBe(true);
     expect(loadSimulationParametersFromProject("dc-motor", null, null).missingInformation).toEqual([
       "No project selected. Every value is an illustrative example, not a verified component specification.",
@@ -521,7 +523,7 @@ describe("design change proposals", () => {
     const definition = requireSimulationDefinition("projectile");
     const result = runSimulation(
       "projectile",
-      { ...defaultParameterValues(definition), launchAngleDeg: 30 },
+      { ...defaultParameterValues(definition), launchAngleDeg: 30, initialHeightM: 0 },
       { now: TIME },
     );
     const proposals = buildDesignChangeProposals({

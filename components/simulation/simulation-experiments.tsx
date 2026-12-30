@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle, SectionLabel } from "@/compon
 import { COMPARISON_COLORS, OverlayChart } from "./simulation-chart";
 import { simulationParameterConfidence } from "@/lib/engineering/labels";
 import { EvidenceLabelBadge } from "@/components/engineering/badges";
+import { getSimulationPlaceholders } from "./simulation-placeholders";
 
 function formatValue(value: number | string | null, unit: string): string {
   if (value == null) return "—";
@@ -40,6 +41,7 @@ function formatDate(iso: string): string {
 
 export interface SimulationExperimentsPanelProps {
   project: EngineeringProject | null;
+  simulationId: string;
   experiments: EngineeringExperiment[];
   tasks: { id: string; title: string }[];
   experimentName: string;
@@ -68,6 +70,7 @@ export interface SimulationExperimentsPanelProps {
 
 export function SimulationExperimentsPanel({
   project,
+  simulationId,
   experiments,
   tasks,
   experimentName,
@@ -98,6 +101,7 @@ export function SimulationExperimentsPanel({
     .map((id) => experiments.find((experiment) => experiment.id === id))
     .filter((experiment): experiment is EngineeringExperiment => experiment != null);
   const selectedSimulation = selected[0]?.simulationId ?? null;
+  const placeholders = getSimulationPlaceholders(simulationId);
 
   return (
     <Card>
@@ -133,7 +137,7 @@ export function SimulationExperimentsPanel({
                   value={experimentName}
                   onChange={(event) => onNameChange(event.target.value)}
                   maxLength={120}
-                  placeholder="Example: Higher supply voltage"
+                  placeholder={placeholders.experimentName}
                   className="h-8 w-full rounded-md border border-line bg-surface-subtle px-2.5 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
                 />
               </div>
@@ -165,7 +169,7 @@ export function SimulationExperimentsPanel({
                   onChange={(event) => onHypothesisChange(event.target.value)}
                   maxLength={1000}
                   rows={2}
-                  placeholder="Example: Increasing the supply voltage will increase the motor's steady-state rotational speed."
+                  placeholder={placeholders.hypothesis}
                   className="w-full rounded-md border border-line bg-surface-subtle px-2.5 py-2 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
                 />
               </div>
@@ -397,7 +401,7 @@ export function SimulationExperimentsPanel({
                   <caption className="px-3 py-2 text-left text-xs font-semibold text-ink">
                     Parameter differences (changed values highlighted)
                   </caption>
-                  <thead className="border-y border-line bg-surface-subtle text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+                  <thead className="border-y border-line bg-surface-subtle text-[11px] font-medium text-ink-muted">
                     <tr>
                       <th className="px-3 py-1.5">Parameter</th>
                       {comparison.seriesByExperiment.map((entry) => (
@@ -440,7 +444,7 @@ export function SimulationExperimentsPanel({
                   <caption className="px-3 py-2 text-left text-xs font-semibold text-ink">
                     Output differences (calculated values)
                   </caption>
-                  <thead className="border-y border-line bg-surface-subtle text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+                  <thead className="border-y border-line bg-surface-subtle text-[11px] font-medium text-ink-muted">
                     <tr>
                       <th className="px-3 py-1.5">Output</th>
                       {comparison.seriesByExperiment.map((entry) => (

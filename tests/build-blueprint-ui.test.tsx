@@ -204,7 +204,10 @@ describe("Phase 4 build plan UI", () => {
       "",
     );
     await user.click(learningTaskButtons[0]);
-    expect(screen.getByRole("tab", { name: /^Build Plan/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: /^Build Plan/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(
       await screen.findByRole("heading", { level: 3, name: learningTitle }),
     ).toBeInTheDocument();

@@ -68,7 +68,6 @@ test.describe("FORGE Phase 8 browser workflows", () => {
   }) => {
     await seedProjects(page, [linkedProject]);
     await page.goto("/projects/proj-1");
-    await page.getByRole("tab", { name: /^Current Stage/ }).click();
     await expect(page.getByRole("heading", { level: 2, name: "Build", exact: true })).toBeVisible();
 
     // A blocked task cannot be completed prematurely.
@@ -180,7 +179,7 @@ test.describe("FORGE Phase 8 browser workflows", () => {
     const before = (await readProjects(page))[0];
     expect(before.budget).toBe(50);
 
-    await page.getByRole("tab", { name: /^Project Settings/ }).click();
+    await openAdvancedTab(page, /^Project Settings/);
     await page.getByLabel(/Budget \(USD\)/).fill("5");
     await page.getByLabel("Available tools").fill("");
     await page.getByRole("button", { name: "Save changes" }).click();
@@ -388,7 +387,7 @@ test.describe("FORGE Phase 8 browser workflows", () => {
     expect(projects.find((item) => item.id === "proj-1")?.experiments).toHaveLength(1);
 
     // Edit the second project's budget.
-    await page.getByRole("tab", { name: /^Project Settings/ }).click();
+    await openAdvancedTab(page, /^Project Settings/);
     await page.getByLabel(/Budget \(USD\)/).fill("25");
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.getByRole("button", { name: /Approve and apply change/i }).click();
@@ -415,7 +414,6 @@ test.describe("FORGE Phase 8 browser workflows", () => {
   }) => {
     await seedProjects(page, [linkedProject]);
     await page.goto("/projects/proj-1");
-    await page.getByRole("tab", { name: /^Current Stage/ }).click();
     await page.getByRole("button", { name: "Start task" }).click();
     await page.getByLabel(/I completed this task and checked/i).check();
     await page.getByRole("button", { name: "Mark complete", exact: true }).click();
@@ -648,9 +646,9 @@ test.describe("Responsive layout and accessibility inspection", () => {
       await assertNoOverflow();
       await page.getByRole("tab", { name: /^Blueprint/ }).click();
       await assertNoOverflow();
-      await page.getByRole("tab", { name: /^Current Stage/ }).click();
+      await page.getByRole("tab", { name: /^Resources/ }).click();
       await assertNoOverflow();
-      await page.getByRole("tab", { name: /^Project Settings/ }).click();
+      await openAdvancedTab(page, /^Project Settings/);
       await assertNoOverflow();
       await openAdvancedTab(page, /^Simulation Lab/);
       await assertNoOverflow();
@@ -691,7 +689,7 @@ test.describe("Responsive layout and accessibility inspection", () => {
     expect(focusStyle.shadow !== "none" || focusStyle.outline !== "none").toBe(true);
 
     // Form controls in settings are labelled.
-    await page.getByRole("tab", { name: /^Project Settings/ }).click();
+    await openAdvancedTab(page, /^Project Settings/);
     await expect(page.getByLabel("Project title")).toBeVisible();
     await expect(page.getByLabel("Project objective")).toBeVisible();
     await expect(page.getByLabel(/Budget \(USD\)/)).toBeVisible();

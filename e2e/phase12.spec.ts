@@ -30,7 +30,7 @@ test.describe("FORGE Phase 12 action-driven roadmap", () => {
     await ensureExpanded(page, "Build");
     const buildPanel = page.locator("#roadmap-stage-build");
     await expect(buildPanel.getByText("What to do")).toBeVisible();
-    await expect(buildPanel.getByText("Finished when")).toBeVisible();
+    await expect(buildPanel.getByText("Finished when")).toHaveCount(0);
     await expect(buildPanel.getByText("Do it here")).toBeVisible();
     await expect(buildPanel.getByText("Project-specific build instructions")).toBeVisible();
 

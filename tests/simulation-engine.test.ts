@@ -550,7 +550,11 @@ describe("Projectile and trajectory model", () => {
     expect(expected.flightTimeS).toBeCloseTo((2 * 20 * Math.sin(Math.PI / 4)) / 9.81, 10);
     expect(expected.impactSpeedMps).toBeCloseTo(20, 9);
     expect(expected.impactAngleDeg).toBeCloseTo(45, 9);
-    const result = run("projectile");
+    const result = run("projectile", {
+      initialSpeed: 20,
+      launchAngleDeg: 45,
+      initialHeightM: 0,
+    });
     expect(getOutputValue(result, "rangeM")).toBeCloseTo(expected.rangeM, 8);
     expect(getOutputValue(result, "maxHeightM")).toBeCloseTo(expected.maxHeightM, 8);
     expect(getOutputValue(result, "flightTimeS")).toBeCloseTo(expected.flightTimeS, 8);
@@ -565,17 +569,17 @@ describe("Projectile and trajectory model", () => {
   });
 
   it("handles vertical launches, nonzero initial height, and immediate ground contact", () => {
-    const vertical = run("projectile", { launchAngleDeg: 90 });
+    const vertical = run("projectile", { launchAngleDeg: 90, initialHeightM: 0 });
     expect(getOutputValue(vertical, "rangeM")!).toBeCloseTo(0, 8);
-    expect(getOutputValue(vertical, "maxHeightM")).toBeCloseTo(400 / (2 * 9.81), 8);
-    expect(getOutputValue(vertical, "flightTimeS")).toBeCloseTo(40 / 9.81, 8);
+    expect(getOutputValue(vertical, "maxHeightM")).toBeCloseTo(100 / (2 * 9.81), 8);
+    expect(getOutputValue(vertical, "flightTimeS")).toBeCloseTo(20 / 9.81, 8);
     expect(vertical.warnings.some((warning) => /90°/i.test(warning))).toBe(true);
 
     const elevated = run("projectile", { launchAngleDeg: 0, initialHeightM: 10 });
     expect(getOutputValue(elevated, "maxHeightM")).toBeCloseTo(10, 9);
     expect(getOutputValue(elevated, "apexTimeS")).toBe(0);
     expect(getOutputValue(elevated, "flightTimeS")).toBeCloseTo(Math.sqrt(20 / 9.81), 8);
-    expect(getOutputValue(elevated, "rangeM")).toBeCloseTo(20 * Math.sqrt(20 / 9.81), 8);
+    expect(getOutputValue(elevated, "rangeM")).toBeCloseTo(10 * Math.sqrt(20 / 9.81), 8);
 
     const immediate = run("projectile", { launchAngleDeg: 0, initialHeightM: 0 });
     expect(getOutputValue(immediate, "rangeM")).toBe(0);
@@ -592,7 +596,9 @@ describe("Projectile and trajectory model", () => {
     expect(getOutputValue(drag, "rangeM")!).toBeLessThan(getOutputValue(noDrag, "rangeM")!);
     expect(getOutputValue(drag, "maxHeightM")!).toBeLessThan(getOutputValue(noDrag, "maxHeightM")!);
     expect(getOutputValue(strongDrag, "rangeM")!).toBeLessThan(getOutputValue(drag, "rangeM")!);
-    expect(getOutputValue(drag, "impactSpeedMps")!).toBeLessThan(20);
+    expect(getOutputValue(drag, "impactSpeedMps")!).toBeLessThan(
+      getOutputValue(noDrag, "impactSpeedMps")!,
+    );
     expect(drag.events.some((event) => event.kind === "ground-impact")).toBe(true);
     const trajectory = drag.series.find((series) => series.id === "trajectory")!;
     expect(trajectory.points[trajectory.points.length - 1].y).toBe(0);

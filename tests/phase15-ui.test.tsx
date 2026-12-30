@@ -58,8 +58,8 @@ describe("Phase 15 interactive task roadmap UI", () => {
     );
 
     expect(within(design).getByRole("button", { name: "Complete stage" })).toBeDisabled();
-    expect(within(design).getByText("Stage not complete")).toBeInTheDocument();
-    expect(within(design).getByText("Finished when")).toBeInTheDocument();
+    expect(within(design).getByText(/Finish \d+ required task/)).toBeInTheDocument();
+    expect(within(design).queryByText("Finished when")).not.toBeInTheDocument();
 
     await user.click(
       within(nextTask).getByRole("button", { name: /Run compatibility checks/ }),
@@ -69,7 +69,7 @@ describe("Phase 15 interactive task roadmap UI", () => {
     expect(within(nextTask).getByText("Compatibility checks have been run.")).toBeInTheDocument();
     expect(within(nextTask).getByRole("button", { name: "Run checks" })).toBeInTheDocument();
 
-    await user.click(within(nextTask).getByRole("button", { name: "Back to stage overview" }));
+    await user.click(within(nextTask).getByRole("button", { name: /Run compatibility checks/ }));
     expect(within(nextTask).queryByText("Steps")).not.toBeInTheDocument();
   });
 
@@ -96,7 +96,7 @@ describe("Phase 15 interactive task roadmap UI", () => {
     expect(
       await screen.findByRole("button", { name: "Collapse Define stage, Current stage" }),
     ).toBeInTheDocument();
-    expect(within(panel("define")).getByText("Stage not complete")).toBeInTheDocument();
+    expect(within(panel("define")).getByText(/Finish \d+ required task/)).toBeInTheDocument();
 
     const reopenedCard = taskCard("define", "define-objective");
     expect(within(reopenedCard).getByText("Reopened")).toBeInTheDocument();
@@ -173,24 +173,26 @@ describe("Phase 15 interactive task roadmap UI", () => {
     expect(screen.getAllByRole("button", { name: /Save experiment/ }).length).toBeGreaterThan(0);
 
     const focusedCard = taskCard("simulate", "simulate-run");
-    await user.click(within(focusedCard).getByRole("button", { name: "Back to stage overview" }));
+    await user.click(
+      within(focusedCard).getByRole("button", { name: /Run and save a simulation/ }),
+    );
     expect(within(focusedCard).queryByText("Steps")).not.toBeInTheDocument();
-    expect(screen.getByText("Finished when")).toBeInTheDocument();
+    expect(screen.queryByText("Finished when")).not.toBeInTheDocument();
   });
 
-  it("keeps guided task navigation consistent when switching to Current Stage and back", async () => {
+  it("keeps guided task navigation consistent when switching sections", async () => {
     const project = makeProject();
     await getProjectRepository().save(project);
     const user = userEvent.setup();
     render(<ProjectWorkspace projectId="proj-1" />);
 
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
-    await user.click(screen.getByRole("tab", { name: /^Current Stage/ }));
     expect(screen.getByRole("heading", { level: 2, name: "Design" })).toBeInTheDocument();
     const nextTask = taskCard("design", "design-compatibility");
     expect(within(nextTask).getByText("Next task")).toBeInTheDocument();
-    expect(screen.getByText("Finished when")).toBeInTheDocument();
 
+    await user.click(screen.getByRole("tab", { name: /^Resources/ }));
+    expect(screen.getByRole("button", { name: /^Build Plan/ })).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: /^Roadmap/ }));
     expect(screen.getByRole("button", { name: "Collapse Design stage, Blocked" })).toHaveAttribute(
       "aria-expanded",
@@ -205,15 +207,16 @@ describe("Phase 15 interactive task roadmap UI", () => {
     render(<ProjectWorkspace projectId="proj-1" />);
 
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
-    await user.click(screen.getByRole("tab", { name: /^Project Settings/ }));
+    await user.click(screen.getByRole("tab", { name: /^Resources/ }));
+    await user.click(screen.getByRole("button", { name: /^Project Settings/ }));
     const titleField = screen.getByLabelText("Project title");
     await user.type(titleField, " revised");
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /^Blueprint/ }));
     const dialog = screen.getByRole("dialog", { name: /Discard unsaved settings changes/i });
-    expect(screen.getByRole("tab", { name: /^Project Settings/ })).toHaveAttribute(
-      "aria-selected",
+    expect(screen.getByRole("button", { name: /^Project Settings/ })).toHaveAttribute(
+      "aria-pressed",
       "true",
     );
 

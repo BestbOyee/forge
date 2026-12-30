@@ -82,8 +82,8 @@ function ProjectsViewContent() {
         title="My Projects"
         description={
           mode === "registered"
-            ? "Every project in your account. Open a workspace to review its blueprint, stages, feasibility report, and assistant."
-            : "Every project you started, saved in this browser. Open a workspace to review its blueprint, stages, feasibility report, and assistant."
+            ? "Projects saved to your account."
+            : "Projects saved in this browser."
         }
         actions={
           <Link href="/projects/new" className={buttonClasses({ variant: "primary" })}>
@@ -112,7 +112,7 @@ function ProjectsViewContent() {
         <EmptyState
           icon={FolderKanban}
           title="No projects yet"
-          description="Describe an engineering idea and FORGE will interpret it, generate a preliminary blueprint, and run the first feasibility check."
+          description="Start with an engineering idea to generate a blueprint and feasibility check."
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Link href="/projects/new" className={buttonClasses({ variant: "primary" })}>
@@ -130,10 +130,10 @@ function ProjectsViewContent() {
 
       {projects !== null && projects.length > 0 ? (
         <div className="overflow-hidden rounded-md border border-line bg-surface">
-          <div className="hidden grid-cols-[minmax(0,1fr)_180px_110px_auto] gap-5 border-b border-line bg-shell/50 px-5 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint lg:grid">
+          <div className="hidden grid-cols-[minmax(0,1fr)_160px_120px_auto] gap-5 border-b border-line bg-shell/50 px-5 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint lg:grid">
             <span>Project</span>
             <span>Progress</span>
-            <span className="text-right">Updated</span>
+            <span className="text-right">Status</span>
             <span className="sr-only">Actions</span>
           </div>
           <ul className="divide-y divide-line">

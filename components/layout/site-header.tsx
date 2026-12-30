@@ -116,9 +116,34 @@ function ProjectSwitcher({
   onNavigate?: () => void;
 }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const routeProjectId = currentProjectId(pathname);
   const activeId = routeProjectId ?? projects[0]?.id ?? "";
   const current = projects.find((project) => project.id === activeId) ?? null;
+
+  useEffect(() => {
+    if (!open) return;
+    function handlePointerDown(event: PointerEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setOpen(false);
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  function chooseProject(nextId: string) {
+    setOpen(false);
+    onNavigate?.();
+    if (nextId === routeProjectId) return;
+    router.push(`/projects/${encodeURIComponent(nextId)}`);
+  }
 
   if (projects.length === 0) {
     return (
@@ -140,39 +165,64 @@ function ProjectSwitcher({
   }
 
   return (
-    <div>
-      <label
-        htmlFor="shell-project-select"
+    <div ref={menuRef}>
+      <p
+        id="shell-project-label"
         className="block px-1 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint"
       >
         Current project
-      </label>
+      </p>
       <div className="relative mt-1.5">
-        <select
-          id="shell-project-select"
-          value={activeId}
-          onChange={(event) => {
-            const next = event.target.value;
-            if (!next) return;
-            onNavigate?.();
-            if (next === currentProjectId(pathname)) return;
-            router.push(`/projects/${encodeURIComponent(next)}`);
-          }}
-          className="h-9 w-full appearance-none rounded-md border border-line bg-surface-raised pl-2.5 pr-8 text-xs font-medium text-ink transition-colors hover:border-line-strong focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
+        <button
+          id="shell-project-button"
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls="shell-project-menu"
+          aria-labelledby="shell-project-label shell-project-button"
+          title={current?.title}
+          onClick={() => setOpen((value) => !value)}
+          className="flex min-h-9 w-full items-start justify-between gap-2 rounded-md border border-line bg-surface-raised px-2.5 py-2 text-left text-xs font-medium text-ink transition-colors hover:border-line-strong focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
         >
-          {projects.length > 0 && activeId === "" ? (
-            <option value="">Select a project…</option>
-          ) : null}
-          {projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.title}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint"
-          aria-hidden
-        />
+          <span className="min-w-0 whitespace-normal break-words leading-snug">
+            {current?.title ?? "Select a project…"}
+          </span>
+          <ChevronDown
+            className={cn(
+              "mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint transition-transform duration-150",
+              open && "rotate-180 text-accent",
+            )}
+            aria-hidden
+          />
+        </button>
+        {open ? (
+          <ul
+            id="shell-project-menu"
+            role="listbox"
+            aria-labelledby="shell-project-label"
+            className="absolute inset-x-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-md border border-line bg-surface-raised p-1 shadow-popover"
+          >
+            {projects.map((project) => {
+              const selected = project.id === activeId;
+              return (
+                <li key={project.id} role="option" aria-selected={selected}>
+                  <button
+                    type="button"
+                    onClick={() => chooseProject(project.id)}
+                    className={cn(
+                      "w-full rounded-[4px] px-2.5 py-2 text-left text-xs leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                      selected
+                        ? "bg-accent/10 text-ink"
+                        : "text-ink-muted hover:bg-surface-elevated hover:text-ink",
+                    )}
+                  >
+                    <span className="block whitespace-normal break-words">{project.title}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
       </div>
       {current ? (
         <div className="mt-2 flex items-center gap-2 px-1">

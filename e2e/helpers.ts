@@ -119,11 +119,16 @@ export function componentCard(page: Page, name: RegExp) {
 }
 
 export async function openAdvancedTab(page: Page, tabName: RegExp): Promise<void> {
-  const toggle = page.getByRole("button", { name: /Advanced tools/i });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
-    await toggle.click();
+  const innerTab = page.getByRole("tab", { name: tabName });
+  if ((await innerTab.count()) > 0) {
+    await innerTab.first().click();
+    return;
   }
-  await page.getByRole("tab", { name: tabName }).click();
+  const resourcesTab = page.getByRole("tab", { name: /^Resources/ });
+  if ((await resourcesTab.getAttribute("aria-selected")) !== "true") {
+    await resourcesTab.click();
+  }
+  await page.getByRole("button", { name: tabName }).click();
 }
 
 export async function previewAndApproveComponentReplacement(

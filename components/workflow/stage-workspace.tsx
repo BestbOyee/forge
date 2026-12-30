@@ -5,10 +5,8 @@ import {
   ArrowRight,
   BookOpen,
   RotateCcw,
-  Bot,
   Check,
   ChevronDown,
-  CircleAlert,
   CircleCheck,
   CircleDashed,
   ClipboardList,
@@ -25,24 +23,15 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import type { AssistantMessage } from "@/types/ai";
 import type { BuildSectionId } from "@/types/build";
-import type { EngineeringProject } from "@/types/project";
 import type {
-  ProjectRoadmap,
-  WorkflowAction,
   WorkflowStage,
-  WorkflowStageStatus,
   WorkflowStageStep,
   WorkflowToolId,
 } from "@/types/workflow";
 import { cn } from "@/lib/utils/format";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, SectionLabel } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { AssistantPanel } from "@/components/assistant/assistant-panel";
-import { AiProvenanceBadge } from "@/components/engineering/badges";
+import { SectionLabel } from "@/components/ui/card";
 
 const TOOL_INFO: Record<
   WorkflowToolId,
@@ -65,37 +54,18 @@ const TOOL_INFO: Record<
   report: { label: "Report", icon: ClipboardList, description: "Open the printable engineering report." },
 };
 
-const STATUS_LABEL: Record<WorkflowStageStatus, string> = {
-  completed: "Complete",
-  current: "Current stage",
-  upcoming: "Upcoming",
-  blocked: "Blocked",
-};
-
-const STATUS_BADGE_TONE: Record<WorkflowStageStatus, "ok" | "accent" | "neutral" | "danger"> = {
-  completed: "ok",
-  current: "accent",
-  upcoming: "neutral",
-  blocked: "danger",
-};
-
-function StatusGlyph({ status }: { status: WorkflowStageStatus }) {
-  if (status === "completed") return <CircleCheck className="h-4 w-4 text-ok" aria-hidden />;
-  if (status === "blocked") return <CircleAlert className="h-4 w-4 text-danger" aria-hidden />;
-  if (status === "current") return <CircleDashed className="h-4 w-4 text-accent" aria-hidden />;
-  return <CircleDashed className="h-4 w-4 text-ink-faint" aria-hidden />;
-}
-
 function TaskCompletionToggle({
   step,
   onToggle,
   describedBy,
+  locked = false,
 }: {
   step: WorkflowStageStep;
   onToggle?: (completed: boolean) => void;
   describedBy?: string;
+  locked?: boolean;
 }) {
-  const disabled = !step.done && !step.criteriaMet;
+  const disabled = locked || (!step.done && !step.criteriaMet);
   return (
     <button
       type="button"
@@ -131,32 +101,33 @@ function TaskCompletionToggle({
 
 export function StageActionPlan({
   stage,
-  showProgress = false,
+  locked = false,
+  lockedReason,
   onOpenTask,
   onSetTaskCompletion,
 }: {
   stage: WorkflowStage;
-  /** Show progress here only when the parent has no stage progress indicator. */
-  showProgress?: boolean;
+  /** Upcoming phases can be read and explored but not completed out of order. */
+  locked?: boolean;
+  lockedReason?: string;
   onOpenTask?: (step: WorkflowStageStep) => void;
   onSetTaskCompletion?: (step: WorkflowStageStep, completed: boolean) => void;
 }) {
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
   const requiredSteps = stage.steps.filter((step) => step.required);
   const doneRequired = requiredSteps.filter((step) => step.done).length;
-  const pendingRequired = requiredSteps.filter((step) => !step.done);
 
   function handleSetCompletion(step: WorkflowStageStep, completed: boolean) {
     onSetTaskCompletion?.(step, completed);
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
-      <section className="min-w-0 lg:col-span-7" aria-label={`${stage.title} tasks`}>
+    <div>
+      <section className="min-w-0" aria-label={`${stage.title} tasks`}>
         <div className="flex items-center justify-between gap-2 pb-2">
           <SectionLabel>What to do</SectionLabel>
           <span className="font-mono text-[11px] text-ink-faint">
-            {doneRequired}/{requiredSteps.length} required tasks
+            {locked ? "Locked" : `${doneRequired}/${requiredSteps.length} required tasks`}
           </span>
         </div>
         <ol
@@ -169,10 +140,12 @@ export function StageActionPlan({
             const isExpanded = expandedTaskId === step.id;
             const detailId = `task-${stage.id}-${step.id}`;
             const statusLabel = step.done
-              ? "Completed"
+              ? locked
+                ? "Criteria met · locked"
+                : "Completed"
               : isNext
                 ? "Next task"
-                : step.criteriaMet
+                : step.criteriaMet && !locked
                   ? "Ready to complete"
                   : "Upcoming";
             const toolLabel = TOOL_INFO[step.tool]?.label ?? "Tool";
@@ -192,7 +165,8 @@ export function StageActionPlan({
                 <div className="flex items-start gap-2.5 px-3 py-3 sm:px-3.5">
                   <TaskCompletionToggle
                     step={step}
-                    describedBy={`${detailId}-criteria`}
+                    locked={locked}
+                    describedBy={locked ? `${detailId}-locked` : `${detailId}-criteria`}
                     onToggle={
                       onSetTaskCompletion
                         ? (completed) => handleSetCompletion(step, completed)
@@ -222,11 +196,6 @@ export function StageActionPlan({
                         <span className="mt-0.5 block text-xs leading-relaxed text-ink-muted">
                           {step.description}
                         </span>
-                        {step.detail && step.detail !== step.description ? (
-                          <span className="mt-0.5 block text-xs leading-relaxed text-ink-faint">
-                            {step.detail}
-                          </span>
-                        ) : null}
                       </span>
                       <ChevronDown
                         className={cn(
@@ -258,13 +227,16 @@ export function StageActionPlan({
                       {step.completionStatus === "reopened" ? (
                         <span className="text-warn">Reopened</span>
                       ) : null}
-                      {isNext ? <span className="text-ink-faint">Current</span> : null}
                       <span className="text-ink-faint">· {toolLabel}</span>
                     </div>
                   </div>
                 </div>
 
-                {!step.done && !step.criteriaMet ? (
+                {locked ? (
+                  <span id={`${detailId}-locked`} className="sr-only">
+                    {lockedReason ?? "Complete the previous phase before completing this task."}
+                  </span>
+                ) : !step.done && !step.criteriaMet ? (
                   <span id={`${detailId}-criteria`} className="sr-only">
                     Complete the task criteria in {toolLabel} before marking this task complete.
                   </span>
@@ -275,9 +247,12 @@ export function StageActionPlan({
                     id={detailId}
                     className="animate-pop-in space-y-4 border-t border-line bg-shell/35 px-3.5 py-3.5 sm:pl-11"
                   >
+                    {step.detail && step.detail !== step.description ? (
+                      <p className="text-xs leading-relaxed text-ink-faint">{step.detail}</p>
+                    ) : null}
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
-                        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink-faint">
+                        <p className="text-[11px] font-medium text-ink-muted">
                           Steps
                         </p>
                         <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-ink-muted">
@@ -289,7 +264,7 @@ export function StageActionPlan({
                         </ol>
                       </div>
                       <div>
-                        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink-faint">
+                        <p className="text-[11px] font-medium text-ink-muted">
                           Done when
                         </p>
                         <ul className="mt-1.5 space-y-1">
@@ -317,7 +292,14 @@ export function StageActionPlan({
                         </ul>
                       </div>
                     </div>
-                    {!step.criteriaMet && !step.done ? (
+                    {locked ? (
+                      <p
+                        id={`${detailId}-criteria-warning`}
+                        className="text-xs leading-relaxed text-ink-muted"
+                      >
+                        {lockedReason ?? "Complete the previous phase before completing this task."}
+                      </p>
+                    ) : !step.criteriaMet && !step.done ? (
                       <p
                         id={`${detailId}-criteria-warning`}
                         className="text-xs leading-relaxed text-warn"
@@ -334,7 +316,9 @@ export function StageActionPlan({
                         <Button
                           size="sm"
                           variant="secondary"
+                          disabled={locked}
                           aria-label={`Reopen task (undo completion): ${step.label}`}
+                          aria-describedby={locked ? `${detailId}-criteria-warning` : undefined}
                           onClick={() => handleSetCompletion(step, false)}
                         >
                           <RotateCcw className="h-3.5 w-3.5" aria-hidden />
@@ -344,9 +328,9 @@ export function StageActionPlan({
                         <Button
                           size="sm"
                           variant="secondary"
-                          disabled={!step.criteriaMet}
+                          disabled={locked || !step.criteriaMet}
                           aria-describedby={
-                            !step.criteriaMet ? `${detailId}-criteria-warning` : undefined
+                            locked || !step.criteriaMet ? `${detailId}-criteria-warning` : undefined
                           }
                           onClick={() => handleSetCompletion(step, true)}
                         >
@@ -354,13 +338,6 @@ export function StageActionPlan({
                           Mark task complete
                         </Button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setExpandedTaskId(null)}
-                        className="py-1 text-xs text-ink-faint underline decoration-line underline-offset-2 hover:text-ink"
-                      >
-                        Back to stage overview
-                      </button>
                     </div>
                   </div>
                 ) : null}
@@ -368,57 +345,6 @@ export function StageActionPlan({
             );
           })}
         </ol>
-      </section>
-      <section className="min-w-0 lg:col-span-5">
-        <div className="rounded-md border border-line bg-surface p-4">
-          <div className="flex items-center justify-between gap-2">
-            <SectionLabel>Finished when</SectionLabel>
-            {showProgress ? (
-              <span className="font-mono text-[11px] text-ink-faint">
-                {stage.progressPercent}%
-              </span>
-            ) : null}
-          </div>
-          {showProgress ? (
-            <Progress
-              value={stage.progressPercent}
-              label={`${stage.title} stage progress`}
-              className="mt-2.5 h-1"
-            />
-          ) : null}
-          <ul className="mt-3 space-y-2">
-            {stage.criteria.map((criterion, criterionIndex) => (
-              <li
-                key={`${stage.id}-criterion-${criterionIndex}`}
-                className="flex items-start gap-2 text-xs leading-relaxed text-ink-muted"
-              >
-                {criterion.met ? (
-                  <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" aria-hidden />
-                ) : (
-                  <CircleDashed className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint" aria-hidden />
-                )}
-                <span className={criterion.met ? "text-ink-muted" : "text-ink"}>
-                  {criterion.label}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {stage.requiredTasksComplete ? (
-            <p className="mt-3 flex items-start gap-1.5 border-t border-line pt-3 text-xs leading-relaxed text-ok">
-              <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-              All required tasks in this stage are complete.
-            </p>
-          ) : (
-            <p className="mt-3 border-t border-line pt-3 text-xs leading-relaxed text-ink-faint">
-              {pendingRequired.length} required {pendingRequired.length === 1 ? "task" : "tasks"} left
-              {pendingRequired.length > 0
-                ? `: ${pendingRequired.slice(0, 2).map((s) => s.label).join("; ")}${
-                    pendingRequired.length > 2 ? ` +${pendingRequired.length - 2} more` : ""
-                  }`
-                : "."}
-            </p>
-          )}
-        </div>
       </section>
     </div>
   );
@@ -499,261 +425,6 @@ export function StageToolWorkbench({
           buildSection: activeTool === initialTool ? initialBuildSection : null,
           taskId: activeTool === initialTool ? initialTaskId : null,
         })}
-      </div>
-    </div>
-  );
-}
-
-function NeedChips({
-  title,
-  items,
-  icon: Icon,
-  empty,
-}: {
-  title: string;
-  items: string[];
-  icon: LucideIcon;
-  empty: string;
-}) {
-  return (
-    <div>
-      <p className="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
-        <Icon className="h-3.5 w-3.5" aria-hidden />
-        {title}
-      </p>
-      {items.length === 0 ? (
-        <p className="mt-1 text-xs text-ink-faint">{empty}</p>
-      ) : (
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
-          {items.slice(0, 12).map((item) => (
-            <Badge key={item} tone="neutral" className="normal-case tracking-normal">
-              {item}
-            </Badge>
-          ))}
-          {items.length > 12 ? (
-            <Badge tone="outline" className="normal-case tracking-normal">
-              +{items.length - 12} more
-            </Badge>
-          ) : null}
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function StageWorkspace({
-  project,
-  roadmap,
-  stage,
-  initialTool = null,
-  initialBuildSection = null,
-  initialTaskId = null,
-  onAction,
-  onOpenStage,
-  onOpenTask,
-  onSetTaskCompletion,
-  onMessagesChange,
-  renderTool,
-}: {
-  project: EngineeringProject;
-  roadmap: ProjectRoadmap;
-  stage: WorkflowStage;
-  initialTool?: WorkflowToolId | null;
-  initialBuildSection?: BuildSectionId | null;
-  initialTaskId?: string | null;
-  onAction: (action: WorkflowAction) => void;
-  onOpenStage: (stageId: WorkflowStage["id"]) => void;
-  onOpenTask?: (stageId: WorkflowStage["id"], step: WorkflowStageStep) => void;
-  onSetTaskCompletion?: (
-    stageId: WorkflowStage["id"],
-    stepId: string,
-    completed: boolean,
-  ) => void;
-  onOpenCurrentStage?: () => void;
-  onMessagesChange: (messages: AssistantMessage[]) => void | Promise<void>;
-  renderTool: (tool: WorkflowToolId, options: StageToolRenderOptions) => ReactNode;
-}) {
-  const [showHelp, setShowHelp] = useState(false);
-  const stageIndex = roadmap.stages.findIndex((item) => item.id === stage.id);
-  const nextStage = roadmap.stages[stageIndex + 1] ?? null;
-  const stageTopAction = stage.nextActions[0] ?? null;
-  const suggestions = [
-    stageTopAction
-      ? `What should I do next in the ${stage.title} stage?`
-      : `Is the ${stage.title} stage complete?`,
-    roadmap.attention[0]
-      ? "What is blocking my project right now?"
-      : "What should I learn before my next step?",
-  ];
-
-  return (
-    <div className="space-y-4">
-      <div className="rounded-md border border-line bg-surface bg-forge-panel p-4 sm:p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <SectionLabel className="text-accent">
-              Stage {String(stage.number).padStart(2, "0")} of {roadmap.totalStages}
-            </SectionLabel>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
-                {stage.title}
-              </h2>
-              <Badge tone={STATUS_BADGE_TONE[stage.status]}>
-                <StatusGlyph status={stage.status} />
-                {STATUS_LABEL[stage.status]}
-              </Badge>
-            </div>
-            <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-ink-muted">
-              <span className="font-medium text-ink">Goal:</span> {stage.objective}
-            </p>
-            {stage.whyItMatters ? (
-              <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-ink-faint">
-                {stage.whyItMatters}
-              </p>
-            ) : null}
-          </div>
-          <div className="flex w-full shrink-0 flex-col gap-3 sm:w-56">
-            <div>
-              <div className="flex items-center justify-between font-mono text-[10px] text-ink-faint">
-                <span>Stage progress</span>
-                <span className="text-ink-muted">{stage.progressPercent}%</span>
-              </div>
-              <Progress
-                value={stage.progressPercent}
-                label={`${stage.title} stage progress`}
-                className="mt-2 h-1.5"
-              />
-              <p className="mt-2 font-mono text-[10px] text-ink-faint">
-                {stage.steps.filter((step) => step.required && step.done).length}/
-                {stage.steps.filter((step) => step.required).length} required tasks
-              </p>
-            </div>
-            {stage.status === "completed" && nextStage ? (
-              <Button size="sm" variant="secondary" onClick={() => onOpenStage(nextStage.id)}>
-                Next stage: {nextStage.title}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      </div>
-
-      {stage.blockerTitles.length > 0 ? (
-        <div className="flex items-start gap-2 rounded-md border border-danger/25 bg-danger-soft/30 px-3 py-2.5 text-xs leading-relaxed text-ink-muted">
-          <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" aria-hidden />
-          <div>
-            <span className="font-medium text-ink">Blocked: </span>
-            {stage.blockerTitles.slice(0, 3).join(" · ")}
-          </div>
-        </div>
-      ) : null}
-
-      <Card>
-        <CardContent className="p-4 sm:p-5">
-          <StageActionPlan
-            stage={stage}
-            showProgress
-            onOpenTask={onOpenTask ? (step) => onOpenTask(stage.id, step) : undefined}
-            onSetTaskCompletion={
-              onSetTaskCompletion
-                ? (step, completed) => onSetTaskCompletion(stage.id, step.id, completed)
-                : undefined
-            }
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="border-b border-line pb-3 sm:pb-3.5">
-          <div>
-            <SectionLabel>Workbench</SectionLabel>
-            <CardTitle className="mt-1">Do it here</CardTitle>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Everything you need for this stage. Changes save to this project.
-            </p>
-          </div>
-          {stageTopAction ? (
-            <Button size="sm" onClick={() => onAction(stageTopAction)}>
-              {stageTopAction.actionLabel}
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-            </Button>
-          ) : null}
-        </CardHeader>
-        <CardContent className="p-4 sm:p-5">
-          <StageToolWorkbench
-            stage={stage}
-            initialTool={initialTool}
-            initialBuildSection={initialBuildSection}
-            initialTaskId={initialTaskId}
-            renderTool={renderTool}
-          />
-        </CardContent>
-      </Card>
-
-      {stage.subsystems.length > 0 ||
-      stage.components.length > 0 ||
-      stage.tools.length > 0 ||
-      stage.materials.length > 0 ? (
-        <details className="rounded-md border border-line bg-surface-subtle/60 px-3.5 py-2.5">
-          <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">
-            What you need
-          </summary>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {stage.subsystems.length > 0 ? (
-              <NeedChips title="Subsystems" items={stage.subsystems} icon={Network} empty="None tied to this stage." />
-            ) : null}
-            {stage.components.length > 0 ? (
-              <NeedChips title="Components" items={stage.components} icon={Cpu} empty="None tied to this stage." />
-            ) : null}
-            {stage.tools.length > 0 ? (
-              <NeedChips title="Tools" items={stage.tools} icon={Wrench} empty="No special tools required." />
-            ) : null}
-            {stage.materials.length > 0 ? (
-              <NeedChips title="Materials" items={stage.materials} icon={CircleDashed} empty="No materials required." />
-            ) : null}
-          </div>
-        </details>
-      ) : null}
-
-      <div className="rounded-md border border-line bg-surface-subtle/60">
-        <button
-          type="button"
-          aria-expanded={showHelp}
-          onClick={() => setShowHelp((value) => !value)}
-          className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-        >
-          <span className="flex flex-wrap items-center gap-2 text-xs font-medium text-ink">
-            Need help?
-            <AiProvenanceBadge />
-          </span>
-          <ChevronDown
-            className={cn("h-4 w-4 text-ink-faint transition-transform", showHelp && "rotate-180")}
-            aria-hidden
-          />
-        </button>
-        {showHelp ? (
-          <div className="border-t border-line p-3.5">
-            <AssistantPanel
-              project={project}
-              messages={project.assistantHistory}
-              onMessagesChange={onMessagesChange}
-              suggestions={suggestions}
-              workflowFocus={{
-                stageId: stage.id,
-                stageTitle: stage.title,
-                stageObjective: stage.objective,
-                nextActionTitle: stageTopAction?.title ?? null,
-                nextActionDescription: stageTopAction?.description ?? null,
-                blockers: stage.blockerTitles.slice(0, 4),
-              }}
-              className="h-[420px]"
-            />
-            <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-ink-faint">
-              <Bot className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-              AI explains; engineering checks decide.
-            </p>
-          </div>
-        ) : null}
       </div>
     </div>
   );

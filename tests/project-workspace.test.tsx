@@ -41,16 +41,15 @@ describe("ProjectWorkspace", () => {
       await screen.findByRole("heading", { level: 1, name: validInterpretation.title }),
     ).toBeInTheDocument();
 
-    // Phase 10: five sections remain; the visual roadmap is the default view.
-    expect(screen.getAllByRole("tab")).toHaveLength(5);
-    for (const label of [/^Roadmap/, /^Blueprint/, /^Current Stage/, /^Activity/, /^Project Settings/]) {
+    // Three primary destinations; the visual roadmap is the default view.
+    expect(screen.getAllByRole("tab")).toHaveLength(3);
+    for (const label of [/^Roadmap/, /^Blueprint/, /^Resources/]) {
       expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
     }
     expect(screen.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    expect(screen.getByText("Continue your project")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Engineering roadmap" })).toBeInTheDocument();
     expect(
       screen.getAllByRole("button", { name: /(Expand|Collapse) .* stage, / }),
@@ -71,12 +70,9 @@ describe("ProjectWorkspace", () => {
     }
     await user.click(screen.getByRole("tab", { name: /^Roadmap/ }));
 
-    // Detailed engineering tools remain available through Advanced tools.
-    const advancedToggle = screen.getByRole("button", { name: /Advanced tools/i });
-    expect(advancedToggle).toHaveAttribute("aria-expanded", "false");
-    await user.click(advancedToggle);
-    expect(advancedToggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getAllByRole("tab")).toHaveLength(18);
+    // Detailed engineering tools remain available under Resources.
+    await user.click(screen.getByRole("tab", { name: /^Resources/ }));
+    expect(screen.getAllByRole("tab")).toHaveLength(3);
     for (const label of [
       /^Build Plan/,
       /^Build Workspace/,
@@ -92,7 +88,7 @@ describe("ProjectWorkspace", () => {
       /^Simulation Lab/,
       /^Development Roadmap/,
     ]) {
-      expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
     }
 
     // Engineering requirements tab shows the stored analysis.
@@ -404,26 +400,24 @@ describe("ProjectWorkspace", () => {
     );
   });
 
-  it("supports arrow-key navigation in the Advanced tools tab list", async () => {
+  it("supports arrow-key navigation in the project tab list", async () => {
     await getProjectRepository().save(makeProject());
     const user = userEvent.setup();
     render(<ProjectWorkspace projectId="proj-1" />);
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
 
-    await user.click(screen.getByRole("button", { name: /Advanced tools/i }));
-    const firstTab = screen.getByRole("tab", { name: /^Build Plan/ });
+    const firstTab = screen.getByRole("tab", { name: /^Roadmap/ });
     expect(firstTab).toHaveAttribute("tabindex", "0");
-    expect(firstTab).not.toHaveAttribute("aria-controls");
     firstTab.focus();
 
     await user.keyboard("{ArrowRight}");
-    const secondTab = screen.getByRole("tab", { name: /^Build Workspace/ });
+    const secondTab = screen.getByRole("tab", { name: /^Blueprint/ });
     expect(secondTab).toHaveAttribute("aria-selected", "true");
     expect(secondTab).toHaveFocus();
-    expect(secondTab).toHaveAttribute("aria-controls", "workspace-panel-build-workspace");
+    expect(secondTab).toHaveAttribute("aria-controls", "workspace-panel-blueprint");
 
     await user.keyboard("{End}");
-    expect(screen.getByRole("tab", { name: /^Development Roadmap/ })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: /^Resources/ })).toHaveAttribute(
       "aria-selected",
       "true",
     );

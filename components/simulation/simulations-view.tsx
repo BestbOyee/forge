@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import type { EngineeringProject } from "@/types/project";
 import { Alert } from "@/components/ui/alert";
-import { PageHeader } from "@/components/layout/page-header";
 import { SimulationLab } from "@/components/simulation/simulation-lab";
 import { useAuthRevision } from "@/components/auth/auth-context";
 import {
@@ -14,7 +13,7 @@ import {
 function SimulationsSkeleton() {
   return (
     <div className="animate-pulse space-y-4" aria-hidden>
-      <div className="h-28 rounded-md border border-line bg-surface" />
+      <div className="h-20 rounded-md border border-line bg-surface" />
       <div className="h-64 rounded-md border border-line bg-surface" />
     </div>
   );
@@ -76,24 +75,30 @@ function SimulationsViewContent() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Simulation Lab"
-        title="Interactive Engineering Simulation Lab"
-        description="Experiment with DC motors, DC circuits, a differential-drive rover, battery runtime, and projectile motion. Models are deterministic and documented; AI only explains the calculated results."
-      />
-      <Alert tone="info" className="mb-5">
-        Simulations run in your browser with validated input ranges and bounded numerical methods.
-        Project values load only from linked catalog records or project data; missing values stay
-        clearly labeled as illustrative. Saved experiments and approved design changes are stored
-        with your project.
+      <div className="mb-4 border-b border-line pb-3">
+        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-accent">
+          Simulation Lab
+        </p>
+        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h1 className="text-xl font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-2xl">
+            Interactive Engineering Simulation Lab
+          </h1>
+          <p className="text-xs text-ink-muted">
+            Five deterministic, documented models. AI only explains calculated results.
+          </p>
+        </div>
+      </div>
+      <Alert tone="info" className="mb-4 py-2 text-xs">
+        Simulations run in your browser. Missing project values stay marked as illustrative;
+        saved experiments stay with your project.
       </Alert>
       {loadError ? (
-        <Alert tone="danger" role="alert" className="mb-5">
+        <Alert tone="danger" role="alert" className="mb-4">
           {loadError}
         </Alert>
       ) : null}
       {saveError ? (
-        <Alert tone="danger" role="alert" title="Changes not saved" className="mb-5">
+        <Alert tone="danger" role="alert" title="Changes not saved" className="mb-4">
           {saveError}
         </Alert>
       ) : null}

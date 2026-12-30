@@ -27,7 +27,6 @@ import {
   RefreshCw,
   Route,
   Sparkles,
-  Target,
   Wrench,
 } from "lucide-react";
 import type {
@@ -44,6 +43,7 @@ import type {
   StageStatus,
 } from "@/types/engineering";
 import type { EngineeringProject, ProjectConstraints } from "@/types/project";
+import { WORKFLOW_TOOL_IDS } from "@/types/workflow";
 import type {
   WorkflowAction,
   WorkflowActivityItem,
@@ -75,14 +75,13 @@ import {
   ProjectConflictError,
   ProjectStorageError,
 } from "@/lib/storage/project-repository";
-import { buildProjectRoadmap } from "@/lib/workflow/roadmap";
+import { buildProjectRoadmap, isWorkflowStageId } from "@/lib/workflow/roadmap";
 import {
   getRoadmapTaskRecords,
   roadmapTaskKey,
   setRoadmapTaskCompletion,
 } from "@/lib/workflow/tasks";
 import { buildBlueprintGuidanceContext } from "@/lib/blueprint/ai-payload";
-import { getBlueprintProgress } from "@/lib/blueprint/progress";
 import {
   applyAiTroubleshootingSuggestions,
   buildTroubleshootingAiContext,
@@ -156,13 +155,13 @@ import type {
   ProjectSettingsSaveOutcome,
 } from "@/components/workflow/project-settings";
 import { RoadmapView } from "@/components/workflow/roadmap-view";
-import { StageWorkspace } from "@/components/workflow/stage-workspace";
 import type { StageToolRenderOptions } from "@/components/workflow/stage-workspace";
 import { useAuth, useAuthRevision, type AccountMode } from "@/components/auth/auth-context";
 
-type PrimaryTabId = "blueprint" | "roadmap" | "current-stage" | "activity" | "settings";
+type PrimaryTabId = "blueprint" | "roadmap" | "resources";
 type LegacyTabId = Exclude<WorkflowToolId, "report">;
-type TabId = PrimaryTabId | LegacyTabId;
+type ResourceTabId = LegacyTabId | "activity" | "settings";
+type TabId = PrimaryTabId | ResourceTabId;
 
 const PRIMARY_TABS: {
   id: PrimaryTabId;
@@ -171,13 +170,11 @@ const PRIMARY_TABS: {
 }[] = [
   { id: "roadmap", label: "Roadmap", icon: Route },
   { id: "blueprint", label: "Blueprint", icon: BookOpen },
-  { id: "current-stage", label: "Current Stage", icon: Target },
-  { id: "activity", label: "Activity", icon: ListTree },
-  { id: "settings", label: "Project Settings", icon: Wrench },
+  { id: "resources", label: "Resources", icon: Wrench },
 ];
 
-const ADVANCED_TABS: {
-  id: LegacyTabId;
+const RESOURCE_TOOLS: {
+  id: ResourceTabId;
   label: string;
   icon: typeof LayoutDashboard;
 }[] = [
@@ -195,6 +192,61 @@ const ADVANCED_TABS: {
   { id: "simulation", label: "Simulation Lab", icon: FlaskConical },
   { id: "development-roadmap", label: "Development Roadmap", icon: Route },
 ];
+
+const RESOURCE_RECORDS: {
+  id: ResourceTabId;
+  label: string;
+  icon: typeof LayoutDashboard;
+}[] = [
+  { id: "activity", label: "Activity history", icon: ListTree },
+  { id: "settings", label: "Project Settings", icon: Wrench },
+];
+
+function isResourceTab(tab: TabId): tab is ResourceTabId {
+  return tab !== "roadmap" && tab !== "blueprint" && tab !== "resources";
+}
+
+const BUILD_SECTION_IDS = new Set<BuildSectionId>([
+  "overview",
+  "stages",
+  "instructions",
+  "resources",
+  "measurements",
+  "log",
+  "tests",
+  "comparisons",
+  "issues",
+  "history",
+]);
+
+interface LocationFocus {
+  stageId: WorkflowStageId | null;
+  tool: WorkflowToolId | null;
+  buildSection: BuildSectionId | null;
+  taskId: string | null;
+}
+
+function readLocationFocus(): LocationFocus {
+  if (typeof window === "undefined") {
+    return { stageId: null, tool: null, buildSection: null, taskId: null };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const stage = params.get("stage");
+  const tool = params.get("tool");
+  const section = params.get("section");
+  return {
+    stageId: stage && isWorkflowStageId(stage) ? stage : null,
+    tool:
+      tool && (WORKFLOW_TOOL_IDS as readonly string[]).includes(tool)
+        ? (tool as WorkflowToolId)
+        : null,
+    buildSection:
+      section && BUILD_SECTION_IDS.has(section as BuildSectionId)
+        ? (section as BuildSectionId)
+        : null,
+    taskId: params.get("task") || null,
+  };
+}
 
 /** Snapshot of the student's constraints used for AI and analysis requests. */
 function saveErrorFallback(mode: AccountMode): string {
@@ -227,20 +279,30 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 
 function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   const { mode } = useAuth();
+  const initialFocusRef = useRef<LocationFocus | null>(null);
+  if (initialFocusRef.current === null) initialFocusRef.current = readLocationFocus();
+  const initialFocus = initialFocusRef.current;
   const [project, setProject] = useState<EngineeringProject | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [activeTab, setActiveTab] = useState<TabId>("roadmap");
-  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [expandedStageOverride, setExpandedStageOverride] = useState<
     WorkflowStageId | null | "default"
-  >("default");
-  const expandedStageOverrideRef = useRef<WorkflowStageId | null | "default">("default");
+  >(initialFocus.stageId ?? "default");
+  const expandedStageOverrideRef = useRef<WorkflowStageId | null | "default">(
+    initialFocus.stageId ?? "default",
+  );
   // Phase 7: the selected roadmap stage and optional tool/section focus inside it.
-  const [selectedStageId, setSelectedStageId] = useState<WorkflowStageId | null>(null);
-  const [stageToolFocus, setStageToolFocus] = useState<WorkflowToolId | null>(null);
-  const [stageBuildSection, setStageBuildSection] = useState<BuildSectionId | null>(null);
-  const [stageTaskId, setStageTaskId] = useState<string | null>(null);
-  const [stageNonce, setStageNonce] = useState(0);
+  const [selectedStageId, setSelectedStageId] = useState<WorkflowStageId | null>(
+    initialFocus.stageId,
+  );
+  const [stageToolFocus, setStageToolFocus] = useState<WorkflowToolId | null>(
+    initialFocus.tool,
+  );
+  const [stageBuildSection, setStageBuildSection] = useState<BuildSectionId | null>(
+    initialFocus.buildSection,
+  );
+  const [stageTaskId, setStageTaskId] = useState<string | null>(initialFocus.taskId);
+  const [stageNonce, setStageNonce] = useState(initialFocus.stageId ? 1 : 0);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
@@ -806,7 +868,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
 
   function handleOpenTask(taskId: string) {
     handleSelectTask(taskId);
-    if (activeTab === "current-stage") {
+    if (activeTab === "roadmap") {
       setStageToolFocus("build-plan");
       setStageBuildSection(null);
       setStageTaskId(taskId);
@@ -1081,14 +1143,6 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   }
 
   function applyPrimaryTab(tab: PrimaryTabId) {
-    setAdvancedOpen(false);
-    if (tab === "current-stage") {
-      setSelectedStageId(null);
-      setStageToolFocus(null);
-      setStageBuildSection(null);
-      setStageTaskId(null);
-      setStageNonce((value) => value + 1);
-    }
     setActiveTab(tab);
   }
 
@@ -1101,14 +1155,15 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     applyPrimaryTab(tab);
   }
 
-  function applyLegacyTool(tool: LegacyTabId) {
+  function applyLegacyTool(tool: ResourceTabId) {
     setActiveTab(tool);
-    setAdvancedOpen(true);
   }
 
-  function openLegacyTool(tool: LegacyTabId) {
+  function openLegacyTool(tool: ResourceTabId) {
     if (tool !== activeTab && activeTab === "settings" && settingsDirty) {
-      const label = ADVANCED_TABS.find((item) => item.id === tool)?.label ?? "another tool";
+      const label =
+        [...RESOURCE_TOOLS, ...RESOURCE_RECORDS].find((item) => item.id === tool)?.label ??
+        "another resource";
       setPendingLeave({ label, run: () => applyLegacyTool(tool) });
       return;
     }
@@ -1128,19 +1183,6 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     document.getElementById(`workspace-tab-${nextTab.id}`)?.focus();
   }
 
-  function handleAdvancedTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
-    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    let nextIndex = index;
-    if (event.key === "ArrowRight") nextIndex = (index + 1) % ADVANCED_TABS.length;
-    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + ADVANCED_TABS.length) % ADVANCED_TABS.length;
-    else if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = ADVANCED_TABS.length - 1;
-    const nextTab = ADVANCED_TABS[nextIndex];
-    openLegacyTool(nextTab.id);
-    document.getElementById(`workspace-tab-${nextTab.id}`)?.focus();
-  }
-
   function applyStageFocus(
     stageId: WorkflowStageId,
     tool: WorkflowToolId | null,
@@ -1154,7 +1196,6 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     setStageBuildSection(buildSection);
     setStageTaskId(taskId);
     setStageNonce((value) => value + 1);
-    setAdvancedOpen(false);
     setActiveTab("roadmap");
   }
 
@@ -1198,10 +1239,16 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     const base = projectRef.current ?? project;
     if (!base) return;
     const currentRoadmap = buildProjectRoadmap(base);
-    const step = currentRoadmap.stages
-      .find((stage) => stage.id === stageId)
-      ?.steps.find((item) => item.id === stepId);
+    const stageIndex = currentRoadmap.stages.findIndex((stage) => stage.id === stageId);
+    const currentStage = stageIndex >= 0 ? currentRoadmap.stages[stageIndex] : null;
+    const step = currentStage?.steps.find((item) => item.id === stepId);
     if (!step) return;
+    if (completed && currentStage?.status === "upcoming") {
+      const previousTitle =
+        stageIndex > 0 ? currentRoadmap.stages[stageIndex - 1].title : "the previous phase";
+      setActionError(`Complete ${previousTitle} before completing tasks in ${currentStage.title}.`);
+      return;
+    }
     if (completed && !step.criteriaMet) {
       setActionError("Complete the task criteria before marking this task complete.");
       return;
@@ -1217,13 +1264,6 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   function handleOpenRoadmapTask(stageId: WorkflowStageId, step: WorkflowStageStep) {
     const base = projectRef.current ?? project;
     if (!base) return;
-    if (activeTab === "current-stage") {
-      setStageToolFocus(step.tool);
-      setStageBuildSection(step.buildSection);
-      setStageTaskId(step.taskId);
-      setStageNonce((value) => value + 1);
-      return;
-    }
     const currentRoadmap = buildProjectRoadmap(base);
     const action = step.actionId
       ? currentRoadmap.nextActions.find((item) => item.id === step.actionId)
@@ -1439,12 +1479,6 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   const suggestAlternatives = shouldSuggestAlternatives(project.feasibility);
   const softwareNeeded = blueprint.requiredSoftware ?? [];
   const buildBlueprint = project.buildBlueprint ?? null;
-  const buildProgress = buildBlueprint
-    ? getBlueprintProgress(buildBlueprint.tasks, buildBlueprint.stages)
-    : null;
-  const openTroubleshootingCount = (project.troubleshootingHistory ?? []).filter(
-    (record) => record.status === "open",
-  ).length;
 
   /* ---------------------------------------------------------------------- */
   /* Phase 7: unified roadmap and phase-embedded tools                      */
@@ -1458,20 +1492,10 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     (selectedStageId ? roadmap.stages.find((stage) => stage.id === selectedStageId) : null) ??
     roadmap.currentStage ??
     roadmap.stages[0];
-  const stageWorkspaceKey = [
-    stageForWorkspace.id,
-    stageToolFocus ?? "auto",
-    stageBuildSection ?? "",
-    stageTaskId ?? "",
-    stageNonce,
-  ].join(":");
+
 
   function openLearningTool() {
-    if (activeTab === "current-stage") {
-      setStageToolFocus("learning");
-      setStageBuildSection(null);
-      setStageNonce((value) => value + 1);
-    } else if (activeTab === "roadmap") {
+    if (activeTab === "roadmap") {
       openStageFocus("build", "learning");
     } else {
       openLegacyTool("learning");
@@ -1479,12 +1503,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   }
 
   function openTroubleshootingTool(taskId?: string | null) {
-    if (activeTab === "current-stage") {
-      setStageToolFocus("troubleshooting");
-      if (taskId) setStageTaskId(taskId);
-      setStageBuildSection(null);
-      setStageNonce((value) => value + 1);
-    } else if (activeTab === "roadmap") {
+    if (activeTab === "roadmap") {
       openStageFocus("improve", "troubleshooting", null, taskId ?? null);
     } else {
       if (taskId) handleSelectTask(taskId);
@@ -1582,7 +1601,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
         <BuildPlanEmptyState
           generating={generatingBuildPlan}
           error={buildPlanError}
-          onGenerate={() => void handleGenerateBuildPlan(activeTab === "current-stage" || activeTab === "roadmap")}
+          onGenerate={() => void handleGenerateBuildPlan(activeTab === "roadmap")}
         />
       );
     }
@@ -1847,7 +1866,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               description="The learning pathway is generated from this project's actual build tasks, architecture, and challenges. Generate the adaptive build plan first, then return here to study the concepts tied to each task."
               action={
                 <Button
-                  onClick={() => void handleGenerateBuildPlan(activeTab === "current-stage" || activeTab === "roadmap")}
+                  onClick={() => void handleGenerateBuildPlan(activeTab === "roadmap")}
                   loading={generatingBuildPlan}
                 >
                   {generatingBuildPlan ? "Building your plan…" : "Generate build plan"}
@@ -1918,38 +1937,11 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   if (firstSkill) suggestions.push(`What should I learn before ${firstSkill.toLowerCase()}?`);
   else if (selectedAlternative) suggestions.push(`What changed in ${selectedAlternative.alternativeName}?`);
 
-  const tabCounts = (id: TabId): string | null => {
-    if (id === "build-plan" && buildProgress) {
-      return `${buildProgress.completedTasks}/${buildProgress.totalTasks}`;
-    }
-    if (id === "build-workspace") {
-      const openIssues = (project.buildWorkspace?.issues ?? []).filter(
-        (issue) => issue.status === "open" || issue.status === "investigating",
-      ).length;
-      return openIssues > 0 ? String(openIssues) : null;
-    }
-    if (id === "learning" && buildBlueprint) return String(buildBlueprint.learningPathway.length);
-    if (id === "troubleshooting") {
-      return openTroubleshootingCount > 0 ? String(openTroubleshootingCount) : null;
-    }
-    if (id === "components") return String(blueprint.components.length);
-    if (id === "compatibility" && project.compatibility) {
-      const attention =
-        project.compatibility.summary.incompatible +
-        project.compatibility.summary.conditional +
-        project.compatibility.summary.unknown;
-      return attention > 0 ? String(attention) : null;
-    }
-    if (id === "development-roadmap") return `${progress.completedStages}/${progress.totalStages}`;
-    if (id === "subsystems") return String(blueprint.subsystems.length);
-    return null;
-  };
-  const isPrimaryTab =
-    activeTab === "blueprint" ||
-    activeTab === "roadmap" ||
-    activeTab === "current-stage" ||
-    activeTab === "activity" ||
-    activeTab === "settings";
+  const selectedPrimaryTab: PrimaryTabId =
+    activeTab === "blueprint" || activeTab === "roadmap" ? activeTab : "resources";
+  const activeResource: ResourceTabId | null = isResourceTab(activeTab) ? activeTab : null;
+  const showPrimaryPanel = activeTab === "blueprint" || activeTab === "roadmap";
+  const showResourcesPanel = selectedPrimaryTab === "resources";
 
   return (
     <div className="space-y-4">
@@ -1968,21 +1960,11 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
                 My Projects
               </Link>
-              <span className="font-mono text-[10px] tracking-[0.01em] text-ink-faint">
-                Created {formatDate(project.createdAt)} · Updated {formatDate(project.updatedAt)}
-              </span>
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <ProjectStatusBadge status={project.status} />
               <DisciplineBadge discipline={project.discipline} />
-              <ComplexityBadge complexity={project.complexity} />
-              <Badge tone="outline">
-                {EXPERIENCE_LEVEL_INFO[project.experienceLevel].label}
-              </Badge>
-              <Badge tone="outline">
-                {project.projectMode === "team" ? "Team project" : "Individual project"}
-              </Badge>
             </div>
             <h1 className="mt-2.5 text-2xl font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-[28px]">
               {project.title}
@@ -1991,7 +1973,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               {project.objective || project.description}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => openPrimaryTab("settings")}>
+              <Button size="sm" variant="secondary" onClick={() => openLegacyTool("settings")}>
                 Project settings
               </Button>
               <Link
@@ -2016,25 +1998,9 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                 label="Overall project progress"
                 className="mt-2.5 h-1.5"
               />
-              <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2.5 font-mono text-[10px]">
-                <div>
-                  <dt className="text-ink-faint">Stages</dt>
-                  <dd className="mt-0.5 text-[13px] text-ink">
-                    {roadmap.completedStages}/{roadmap.totalStages}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-ink-faint">Tasks</dt>
-                  <dd className="mt-0.5 text-[13px] text-ink">
-                    {roadmap.completedTasks}/{roadmap.totalTasks}
-                  </dd>
-                </div>
-              </dl>
             </div>
             <div className="border-t border-line pt-3">
-              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
-                Current phase
-              </p>
+              <SectionLabel>Current phase</SectionLabel>
               {roadmap.currentStage ? (
                 <div className="mt-1 flex items-center gap-2">
                   <span
@@ -2055,49 +2021,86 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                   Roadmap complete
                 </p>
               )}
-              {roadmap.currentStage ? (
-                <p className="mt-1 text-[11px] leading-relaxed text-ink-faint">
-                  {roadmap.completedStages} of {roadmap.totalStages} stages complete
-                </p>
-              ) : null}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Project navigation: primary sections and optional advanced tools */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div
-            role="tablist"
-            aria-label="Project sections"
-            className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-md border border-line bg-surface-subtle p-1"
-          >
-            {PRIMARY_TABS.map((tab, index) => {
-              const isActive = activeTab === tab.id;
+      {/* Project navigation: three primary destinations */}
+      <div
+        role="tablist"
+        aria-label="Project sections"
+        className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-md border border-line bg-surface-subtle p-1"
+      >
+        {PRIMARY_TABS.map((tab, index) => {
+          const isActive = selectedPrimaryTab === tab.id;
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              id={`workspace-tab-${tab.id}`}
+              aria-selected={isActive}
+              aria-controls={`workspace-panel-${tab.id}`}
+              tabIndex={isActive ? 0 : -1}
+              onClick={() => openPrimaryTab(tab.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              className={cn(
+                "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                isActive
+                  ? "border-line bg-surface-raised text-ink"
+                  : "border-transparent text-ink-muted hover:bg-surface-raised/50 hover:text-ink",
+              )}
+            >
+              <Icon
+                className={cn("h-3.5 w-3.5", isActive ? "text-accent" : "text-ink-faint")}
+                aria-hidden
+              />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {showResourcesPanel ? (
+        <section
+          aria-labelledby="resources-heading"
+          className="rounded-md border border-line bg-surface p-3 sm:p-4"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 id="resources-heading" className="text-sm font-semibold text-ink">
+                Resources
+              </h2>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Supporting engineering tools and project records.
+              </p>
+            </div>
+            <Link
+              href={`/projects/${project.id}/report`}
+              className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-strong"
+            >
+              Open report
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Engineering tools">
+            {RESOURCE_TOOLS.map((tab) => {
+              const isActive = activeResource === tab.id;
               const Icon = tab.icon;
-              const count =
-                tab.id === "current-stage" && roadmap.currentStage
-                  ? String(roadmap.currentStage.remainingActions)
-                  : tab.id === "activity" && roadmap.activity.length > 0
-                    ? String(roadmap.activity.length)
-                    : null;
               return (
                 <button
                   key={tab.id}
                   type="button"
-                  role="tab"
-                  id={`workspace-tab-${tab.id}`}
-                  aria-selected={isActive}
-                  aria-controls={isActive ? `workspace-panel-${tab.id}` : undefined}
-                  tabIndex={isActive ? 0 : -1}
-                  onClick={() => openPrimaryTab(tab.id)}
-                  onKeyDown={(event) => handleTabKeyDown(event, index)}
+                  id={`workspace-resource-${tab.id}`}
+                  aria-pressed={isActive}
+                  onClick={() => openLegacyTool(tab.id)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                     isActive
-                      ? "border-line bg-surface-raised text-ink"
-                      : "border-transparent text-ink-muted hover:bg-surface-raised/50 hover:text-ink",
+                      ? "border-accent/35 bg-accent/10 text-ink"
+                      : "border-line bg-surface-subtle text-ink-muted hover:border-line-strong hover:text-ink",
                   )}
                 >
                   <Icon
@@ -2105,119 +2108,59 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                     aria-hidden
                   />
                   {tab.label}
-                  {count && count !== "0" ? (
-                    <span className="font-mono text-[10px] font-normal text-ink-faint">{count}</span>
+                  {tab.id === "alternatives" && selectedAlternative ? (
+                    <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
+                  ) : null}
+                  {tab.id === "alternatives" && suggestAlternatives && !selectedAlternative ? (
+                    <span
+                      className="ml-0.5 h-1.5 w-1.5 rounded-full bg-warn"
+                      aria-label="Constraint conflict"
+                    />
+                  ) : null}
+                  {tab.id === "compatibility" &&
+                  (project.compatibility?.summary.incompatible ?? 0) > 0 ? (
+                    <span
+                      className="ml-0.5 h-1.5 w-1.5 rounded-full bg-danger"
+                      aria-label="Known incompatibility"
+                    />
                   ) : null}
                 </button>
               );
             })}
           </div>
-
-          <button
-            type="button"
-            aria-expanded={advancedOpen}
-            aria-controls="advanced-tools-panel"
-            onClick={() => {
-              if (advancedOpen && ADVANCED_TABS.some((tab) => tab.id === activeTab)) {
-                setActiveTab("blueprint");
-              }
-              setAdvancedOpen((value) => !value);
-            }}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
-              advancedOpen
-                ? "border-accent/35 bg-accent/10 text-ink"
-                : "border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink",
-            )}
-          >
-            <ListTree
-              className={cn("h-3.5 w-3.5", advancedOpen ? "text-accent" : "text-ink-faint")}
-              aria-hidden
-            />
-            Advanced tools
-            <span className="font-mono text-[10px] font-normal text-ink-faint">
-              {advancedOpen ? "Hide" : ADVANCED_TABS.length}
-            </span>
-          </button>
-        </div>
-
-        {advancedOpen ? (
           <div
-            id="advanced-tools-panel"
-            className="animate-pop-in rounded-md border border-line bg-surface p-3"
+            className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5"
+            role="group"
+            aria-label="Project records"
           >
-            <p className="mb-2 text-[11px] leading-relaxed text-ink-faint">
-              Direct access to the full engineering tools. The roadmap and blueprint organize the same
-              saved project record; advanced tools open the detailed editors.
-            </p>
-            <div
-              role="tablist"
-              aria-label="Advanced project tools"
-              className="flex flex-wrap gap-1"
-            >
-              {ADVANCED_TABS.map((tab, index) => {
-                const isActive = activeTab === tab.id;
-                const hasActiveAdvancedTab = ADVANCED_TABS.some((item) => item.id === activeTab);
-                const Icon = tab.icon;
-                const count = tabCounts(tab.id);
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    id={`workspace-tab-${tab.id}`}
-                    aria-selected={isActive}
-                    aria-controls={isActive ? `workspace-panel-${tab.id}` : undefined}
-                    tabIndex={isActive || (!hasActiveAdvancedTab && index === 0) ? 0 : -1}
-                    onClick={() => openLegacyTool(tab.id)}
-                    onKeyDown={(event) => handleAdvancedTabKeyDown(event, index)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
-                      isActive
-                        ? "border-accent/35 bg-accent/10 text-ink"
-                        : "border-line bg-surface-subtle text-ink-muted hover:border-line-strong hover:text-ink",
-                    )}
-                  >
-                    <Icon
-                      className={cn("h-3.5 w-3.5", isActive ? "text-accent" : "text-ink-faint")}
-                      aria-hidden
-                    />
-                    {tab.label}
-                    {count ? (
-                      <span className="font-mono text-[10px] font-normal text-ink-faint">
-                        {count}
-                      </span>
-                    ) : null}
-                    {tab.id === "alternatives" && selectedAlternative ? (
-                      <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
-                    ) : null}
-                    {tab.id === "alternatives" && suggestAlternatives && !selectedAlternative ? (
-                      <span
-                        className="ml-0.5 h-1.5 w-1.5 rounded-full bg-warn"
-                        aria-label="Constraint conflict"
-                      />
-                    ) : null}
-                    {tab.id === "compatibility" &&
-                    (project.compatibility?.summary.incompatible ?? 0) > 0 ? (
-                      <span
-                        className="ml-0.5 h-1.5 w-1.5 rounded-full bg-danger"
-                        aria-label="Known incompatibility"
-                      />
-                    ) : null}
-                  </button>
-                );
-              })}
-              <Link
-                href={`/projects/${project.id}/report`}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-line bg-surface-subtle px-2 py-1.5 text-xs font-medium text-ink-muted transition-colors duration-150 hover:border-line-strong hover:text-ink"
-              >
-                <ExternalLink className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
-                Open report
-              </Link>
-            </div>
+            {RESOURCE_RECORDS.map((tab) => {
+              const isActive = activeResource === tab.id;
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  id={`workspace-resource-${tab.id}`}
+                  aria-pressed={isActive}
+                  onClick={() => openLegacyTool(tab.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                    isActive
+                      ? "border-accent/35 bg-accent/10 text-ink"
+                      : "border-line bg-surface-subtle text-ink-muted hover:border-line-strong hover:text-ink",
+                  )}
+                >
+                  <Icon
+                    className={cn("h-3.5 w-3.5", isActive ? "text-accent" : "text-ink-faint")}
+                    aria-hidden
+                  />
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
-        ) : null}
-      </div>
+        </section>
+      ) : null}
 
       {storageError ? (
         <div
@@ -2260,7 +2203,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
         </div>
       ) : null}
 
-      {isPrimaryTab ? (
+      {showPrimaryPanel ? (
         <div
           role="tabpanel"
           id={`workspace-panel-${activeTab}`}
@@ -2272,7 +2215,6 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
 
           {activeTab === "roadmap" ? (
             <RoadmapView
-              project={project}
               roadmap={roadmap}
               expandedStageId={expandedStageId}
               focusTool={stageToolFocus}
@@ -2280,7 +2222,6 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               focusTaskId={stageTaskId}
               focusNonce={stageNonce}
               onToggleStage={handleToggleStage}
-              onAction={handleWorkflowAction}
               onOpenTask={handleOpenRoadmapTask}
               onSetTaskCompletion={(stageId, stepId, completed) =>
                 void handleRoadmapTaskCompletion(stageId, stepId, completed)
@@ -2290,52 +2231,45 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               }
             />
           ) : null}
-
-          {activeTab === "current-stage" ? (
-            <StageWorkspace
-              key={stageWorkspaceKey}
-              project={project}
-              roadmap={roadmap}
-              stage={stageForWorkspace}
-              initialTool={stageToolFocus}
-              initialBuildSection={stageBuildSection}
-              initialTaskId={stageTaskId}
-              onAction={handleWorkflowAction}
-              onOpenStage={(stageId) => openStageFocus(stageId, null)}
-              onOpenTask={handleOpenRoadmapTask}
-              onSetTaskCompletion={(stageId, stepId, completed) =>
-                void handleRoadmapTaskCompletion(stageId, stepId, completed)
-              }
-              onOpenCurrentStage={() => openPrimaryTab("current-stage")}
-              onMessagesChange={handleMessages}
-              renderTool={(tool, options) => renderStageTool(tool, options, stageForWorkspace.id)}
-            />
-          ) : null}
-
-          {activeTab === "activity" ? (
-            <ActivityPanel
-              project={project}
-              roadmap={roadmap}
-              onOpenItem={handleActivityItem}
-            />
-          ) : null}
-
-          {activeTab === "settings" ? (
-            <ProjectSettings
-              key={project.id}
-              project={project}
-              onSave={handleSaveSettings}
-              onDirtyChange={setSettingsDirty}
-            />
-          ) : null}
         </div>
-      ) : (
+      ) : null}
+
+      {activeResource === "activity" ? (
+        <div
+          role="tabpanel"
+          id="workspace-panel-resources"
+          aria-labelledby="workspace-tab-resources"
+          tabIndex={0}
+          className="space-y-5 focus-visible:outline-none"
+        >
+          <ActivityPanel project={project} roadmap={roadmap} onOpenItem={handleActivityItem} />
+        </div>
+      ) : null}
+
+      {activeResource === "settings" ? (
+        <div
+          role="tabpanel"
+          id="workspace-panel-resources"
+          aria-labelledby="workspace-tab-resources"
+          tabIndex={0}
+          className="space-y-5 focus-visible:outline-none"
+        >
+          <ProjectSettings
+            key={project.id}
+            project={project}
+            onSave={handleSaveSettings}
+            onDirtyChange={setSettingsDirty}
+          />
+        </div>
+      ) : null}
+
+      {activeResource && activeResource !== "activity" && activeResource !== "settings" ? (
         <div className="grid gap-5 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-8">
             <div
               role="tabpanel"
-              id={`workspace-panel-${activeTab}`}
-              aria-labelledby={`workspace-tab-${activeTab}`}
+              id="workspace-panel-resources"
+              aria-labelledby="workspace-tab-resources"
               tabIndex={0}
               className="space-y-5 focus-visible:outline-none"
             >
@@ -2972,7 +2906,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
           </Card>
           </aside>
         </div>
-      )}
+      ) : null}
 
       {pendingLeave ? (
         <div

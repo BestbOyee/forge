@@ -31,21 +31,15 @@ describe("Phase 7 unified project experience", () => {
     expect(
       screen.getAllByRole("progressbar", { name: "Overall project progress" }).length,
     ).toBeGreaterThan(0);
-    expect(screen.getAllByRole("tab")).toHaveLength(5);
-    for (const label of [/^Roadmap/, /^Blueprint/, /^Current Stage/, /^Activity/, /^Project Settings/]) {
+    expect(screen.getAllByRole("tab")).toHaveLength(3);
+    for (const label of [/^Roadmap/, /^Blueprint/, /^Resources/]) {
       expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
     }
     expect(screen.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.queryByRole("tab", { name: /^Build Plan/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Advanced tools/i })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    expect(screen.queryByRole("button", { name: /^Build Plan/ })).not.toBeInTheDocument();
 
-    expect(screen.getByText("Continue your project")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Engineering roadmap" })).toBeInTheDocument();
     expect(screen.getAllByText("Run compatibility checks").length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("button", { name: "Run checks" }).length).toBeGreaterThan(0);
 
     // Blueprint consolidates overview, parts, costs, tools, constraints, and architecture.
     await user.click(screen.getByRole("tab", { name: /^Blueprint/ }));
@@ -61,20 +55,21 @@ describe("Phase 7 unified project experience", () => {
     }
     expect(screen.getByText("System overview")).toBeInTheDocument();
 
-    // Advanced tools expand on demand and collapse back to the primary sections.
-    await user.click(screen.getByRole("button", { name: /Advanced tools/i }));
-    expect(screen.getByRole("tab", { name: /^Build Plan/ })).toBeInTheDocument();
+    // Resources is the secondary home for tools and project records.
+    await user.click(screen.getByRole("tab", { name: /^Resources/ }));
+    expect(screen.getByRole("button", { name: /^Build Plan/ })).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: /^Roadmap/ }));
-    expect(screen.queryByRole("tab", { name: /^Build Plan/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Build Plan/ })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("runs the highlighted check from Continue your project and opens the focused stage workspace", async () => {
+  it("runs the next task check from the roadmap and opens the focused stage workspace", async () => {
     await getProjectRepository().save(makeProject());
     const user = userEvent.setup();
     render(<ProjectWorkspace projectId="proj-1" />);
 
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
+    await user.click(screen.getAllByRole("button", { name: /Run compatibility checks/ })[0]);
     const runButtons = screen.getAllByRole("button", { name: "Run checks" });
     await user.click(runButtons[0]);
 
@@ -98,7 +93,6 @@ describe("Phase 7 unified project experience", () => {
     render(<ProjectWorkspace projectId="proj-1" />);
 
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
-    expect(screen.getByText("Blocked in Design")).toBeInTheDocument();
     expect(
       screen.getAllByRole("button", { name: /(Expand|Collapse) .* stage, / }),
     ).toHaveLength(7);
@@ -144,29 +138,24 @@ describe("Phase 7 unified project experience", () => {
     );
   });
 
-  it("keeps Current Stage concise with working tools visible and contextual AI suggestions", async () => {
+  it("keeps the roadmap stage concise with working tools visible", async () => {
     await getProjectRepository().save(makeProject());
     const user = userEvent.setup();
     render(<ProjectWorkspace projectId="proj-1" />);
 
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
-    await user.click(screen.getByRole("tab", { name: /^Current Stage/ }));
 
     expect(await screen.findByRole("heading", { level: 2, name: "Design" })).toBeInTheDocument();
-    for (const text of ["What to do", "Finished when", "Do it here", "Need help?"]) {
+    for (const text of ["What to do", "Do it here"]) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
+    expect(screen.queryByText("Finished when")).not.toBeInTheDocument();
     expect(screen.getByText("Goal:")).toBeInTheDocument();
-    expect(screen.getByText(/No compatibility checks have been run yet/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/No compatibility checks have been run yet/i).length).toBeGreaterThan(0);
     expect(
       screen.getAllByRole("button", { name: /Resolve .* incompatible|Run compatibility checks|Start task|Open/ })
         .length,
     ).toBeGreaterThan(0);
-
-    await user.click(screen.getByRole("button", { name: /Need help\?/ }));
-    expect(
-      screen.getByRole("button", { name: "What should I do next in the Design stage?" }),
-    ).toBeInTheDocument();
 
     const toolGroup = screen.getByRole("group", { name: "Stage work tools" });
     await user.click(within(toolGroup).getByRole("button", { name: "Components" }));
@@ -201,7 +190,8 @@ describe("Phase 7 unified project experience", () => {
     render(<ProjectWorkspace projectId="proj-1" />);
 
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
-    await user.click(screen.getByRole("tab", { name: /^Activity/ }));
+    await user.click(screen.getByRole("tab", { name: /^Resources/ }));
+    await user.click(screen.getByRole("button", { name: "Activity history" }));
     expect(screen.getByRole("heading", { name: "Project activity" })).toBeInTheDocument();
     expect(screen.getAllByText(/Supply voltage/).length).toBeGreaterThan(0);
     expect(screen.getByText("Measurements")).toBeInTheDocument();
@@ -225,7 +215,8 @@ describe("Phase 7 unified project experience", () => {
     const user = userEvent.setup();
     render(<ProjectWorkspace projectId="proj-1" />);
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
-    await user.click(screen.getByRole("tab", { name: /^Project Settings/ }));
+    await user.click(screen.getByRole("tab", { name: /^Resources/ }));
+    await user.click(screen.getByRole("button", { name: /^Project Settings/ }));
     const titleInput = screen.getByLabelText("Project title");
     await user.clear(titleInput);
     await user.type(titleInput, "Unsaved settings title");
@@ -248,7 +239,8 @@ describe("Phase 7 unified project experience", () => {
     const { unmount } = render(<ProjectWorkspace projectId="proj-1" />);
 
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
-    await user.click(screen.getByRole("tab", { name: /^Project Settings/ }));
+    await user.click(screen.getByRole("tab", { name: /^Resources/ }));
+    await user.click(screen.getByRole("button", { name: /^Project Settings/ }));
     expect(screen.getByRole("heading", { name: "Project settings" })).toBeInTheDocument();
 
     // Invalid input shows an error state and does not save.
@@ -290,7 +282,8 @@ describe("Phase 7 unified project experience", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Calibrated distance alert module" }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /^Project Settings/ }));
+    await user.click(screen.getByRole("tab", { name: /^Resources/ }));
+    await user.click(screen.getByRole("button", { name: /^Project Settings/ }));
     expect(screen.getByLabelText(/Budget \(USD\)/)).toHaveValue(40);
     expect(screen.getByLabelText("Project objective")).toHaveValue(
       "Build an alert module that shows calibrated distance readings and beeps below the threshold.",

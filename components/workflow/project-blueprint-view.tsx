@@ -167,14 +167,10 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
                 Project blueprint
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-                The complete engineering reference for <span className="text-ink">{project.title}</span>.
-                Sections below read directly from one saved project record.
+                Specifications and design for <span className="text-ink">{project.title}</span>.
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              <Badge tone="outline">{subsystems.length} subsystems</Badge>
-              <Badge tone="outline">{components.length} components</Badge>
-              <Badge tone="outline">{blueprint.stages.length} blueprint stages</Badge>
               <Badge tone={safetyBadge.tone}>{safetyBadge.label}</Badge>
             </div>
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, FlaskConical, GitCompareArrows, Lightbulb } from "lucide-react";
+import { Bot, Check, FlaskConical, GitCompareArrows, Info, Lightbulb } from "lucide-react";
 import type { EngineeringProject } from "@/types/project";
 import type {
   DesignChangeParameterRecommendation,
@@ -16,10 +16,7 @@ import type {
 } from "@/types/simulation";
 import type { ProjectChangePreview } from "@/lib/blueprint/workflow";
 import type { SimulationAnalysisResponse } from "@/types/ai";
-import {
-  SIMULATION_CATEGORY_LABELS,
-  SIMULATION_MODEL_KIND_LABELS,
-} from "@/types/simulation";
+import { SIMULATION_CATEGORY_LABELS } from "@/types/simulation";
 import { applyApprovedProjectChange, previewProjectChange } from "@/lib/blueprint/workflow";
 import {
   buildSimulationAiContext,
@@ -36,6 +33,7 @@ import {
   saveExperimentToProject,
 } from "@/lib/simulation/experiments";
 import { loadSimulationParametersFromProject } from "@/lib/simulation/project-context";
+import { recommendSimulationId } from "@/lib/simulation/recommendation";
 import {
   getResultPlaybackDurationSeconds,
   hasTimeSeries,
@@ -47,10 +45,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, SectionLabel } from "@/components/ui/card";
 import { postJson } from "@/lib/utils/client-api";
+import { cn } from "@/lib/utils/format";
 import { nowIso } from "@/lib/utils/id";
 import { commitProjectChange, type ProjectChangeHandler } from "@/lib/utils/project-change";
 import { SimulationExperimentsPanel } from "./simulation-experiments";
 import { SimulationParametersPanel } from "./simulation-parameters";
+import { getSimulationPlaceholders } from "./simulation-placeholders";
 import { SimulationResultsPanel } from "./simulation-results";
 
 interface WorkbenchState {
@@ -765,52 +765,53 @@ export function SimulationLab({
 
   /* -------------------------------- render --------------------------------- */
   const subsystems = project?.blueprint?.subsystems ?? [];
+  const recommendedSimulationId = project
+    ? (project.recommendedSimulationId ?? recommendSimulationId(project))
+    : null;
+  const placeholders = getSimulationPlaceholders(workbench.simulationId);
+  const hasResult = result != null;
+  const hasSavedRun = viewedExperimentId != null || saveMessage != null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="overflow-hidden rounded-md border border-line bg-surface">
-        <div className="bg-forge-panel p-4 sm:p-5">
+        <div className="bg-forge-panel p-3.5 sm:p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <FlaskConical className="h-4 w-4 text-accent" aria-hidden />
                 <SectionLabel className="text-accent">Interactive Engineering Simulation Lab</SectionLabel>
                 <span aria-hidden className="text-line-strong">/</span>
-                <span className="font-mono text-[10px] text-ink-faint">DETERMINISTIC MODELS</span>
+                <span className="font-mono text-[10px] text-ink-muted">Deterministic models</span>
               </div>
-              <h2 className="mt-2 text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
+              <h2 className="mt-1.5 text-base font-semibold tracking-[-0.02em] text-ink sm:text-lg">
                 Simulate, experiment, and improve before you build
               </h2>
-              <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-ink-muted">
-                Choose a subsystem, load real component data, configure a validated model, and
-                observe calculated behavior. Every number on this page comes from a documented
-                deterministic model. AI only explains results.
+              <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
+                Configure a validated model and observe deterministic results. AI only explains them.
               </p>
             </div>
-            <Badge tone="info" dot>
+            <Badge tone="ok" dot>
               Deterministic engine
             </Badge>
           </div>
         </div>
 
-        <div className="grid gap-3 border-t border-line bg-shell/40 p-4 sm:grid-cols-2 lg:grid-cols-[220px_220px_minmax(0,1fr)] lg:items-end sm:p-5">
+        <div className="grid gap-3 border-t border-line bg-shell/40 p-3.5 sm:grid-cols-2 sm:p-4">
           {lockedProject ? (
             <div className="min-w-0">
-              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
-                Project
-              </p>
-              <p className="mt-1.5 truncate text-[13px] font-medium text-ink">
+              <p className="text-[11px] font-medium text-ink-muted">Project</p>
+              <p className="mt-1.5 break-words text-[13px] font-medium leading-snug text-ink">
                 {project?.title ?? "No project open"}
               </p>
             </div>
           ) : (
             <label className="block min-w-0 text-[11px] font-medium text-ink-muted">
-              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
-                Project
-              </span>
+              <span className="block">Project</span>
               <select
                 aria-label="Project"
                 value={projectId}
+                title={project?.title}
                 onChange={(event) => handleProjectChange(event.target.value)}
                 className="mt-1.5 h-9 w-full rounded-md border border-line bg-surface-subtle px-2.5 pr-8 text-[13px] text-ink outline-none transition-colors hover:border-line-strong focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
               >
@@ -824,9 +825,7 @@ export function SimulationLab({
             </label>
           )}
           <label className="block min-w-0 text-[11px] font-medium text-ink-muted">
-            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
-              Subsystem
-            </span>
+            <span className="block">Subsystem</span>
             <select
               aria-label="Project subsystem"
               value={workbench.subsystemId ?? ""}
@@ -842,63 +841,134 @@ export function SimulationLab({
               ))}
             </select>
           </label>
-          <p className="text-[11px] leading-relaxed text-ink-faint sm:col-span-2 lg:col-span-1 lg:pb-1">
+          <p className="text-[11px] leading-relaxed text-ink-faint sm:col-span-2">
             {project
               ? project.blueprint
-                ? "Load project values reads linked catalog specifications. Every input shows its source and confidence label; missing values stay clearly marked as Assumed or Unknown."
+                ? "Subsystem only scopes linked values. Missing values stay marked as Assumed or Unknown."
                 : "This project has no engineering blueprint yet, so simulation values are illustrative examples."
               : "No project selected. Explore with illustrative values, or select a project to save experiments and apply design changes."}
           </p>
         </div>
       </div>
 
-      {/* Simulation model selector: instrument rail */}
+      {/* Simulation model selector: compact model pill bar */}
       <div>
-        <div className="flex items-center justify-between gap-2 pb-2">
+        <div className="flex items-center justify-between gap-2 pb-1.5">
           <SectionLabel>Simulation models ({listSimulationDefinitions().length})</SectionLabel>
-          <span className="font-mono text-[10px] text-ink-faint">Select one model</span>
+          <span className="font-mono text-[10px] text-ink-muted">Select one model</span>
         </div>
-        <div className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 xl:grid-cols-5">
-          {listSimulationDefinitions().map((item, index) => {
+        <div
+          role="group"
+          aria-label="Simulation models"
+          className="flex flex-wrap gap-1.5 rounded-md border border-line bg-shell/40 p-1.5"
+        >
+          {listSimulationDefinitions().map((item) => {
             const active = item.id === workbench.simulationId;
+            const recommended = item.id === recommendedSimulationId;
             return (
               <button
                 key={item.id}
                 type="button"
                 aria-pressed={active}
                 aria-label={item.name}
+                title={item.summary}
                 onClick={() => handleSimulationSelect(item.id)}
-                className={`relative p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/45 ${
-                  active ? "bg-surface-raised" : "bg-surface hover:bg-surface-raised/50"
-                }`}
+                className={cn(
+                  "inline-flex min-h-9 items-center gap-2 rounded-[4px] border px-2.5 py-1.5 text-left transition-[background-color,border-color,box-shadow,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                  active
+                    ? "border-accent/70 border-l-2 border-l-accent bg-accent/10 text-ink shadow-[0_0_16px_-8px_rgba(232,121,50,0.65)]"
+                    : "border-transparent text-ink-muted hover:border-line hover:bg-surface-raised/70 hover:text-ink",
+                )}
               >
-                {active ? (
-                  <span aria-hidden className="absolute inset-x-0 top-0 h-[2px] bg-accent" />
+                <span className="text-xs font-medium">{item.name}</span>
+                <span className="rounded-[3px] border border-line bg-surface-subtle px-1.5 py-px font-mono text-[10px] text-ink-muted">
+                  {SIMULATION_CATEGORY_LABELS[item.category].split(" ")[0]}
+                </span>
+                {recommended ? (
+                  <Badge tone={active ? "accent" : "ok"} className="text-[10px]">
+                    Recommended for this project
+                  </Badge>
                 ) : null}
-                <span className="flex items-center justify-between gap-1.5">
-                  <span className="font-mono text-[10px] text-ink-faint">
-                    M{String(index + 1).padStart(2, "0")}
-                  </span>
-                  {active ? <Badge tone="accent">Active</Badge> : null}
-                </span>
-                <span className="mt-1.5 block text-[13px] font-semibold text-ink">
-                  {item.name}
-                </span>
-                <span className="mt-0.5 block font-mono text-[10px] text-ink-faint">
-                  {SIMULATION_CATEGORY_LABELS[item.category]} ·{" "}
-                  {SIMULATION_MODEL_KIND_LABELS[item.modelKind]}
-                </span>
-                <span className="mt-1.5 line-clamp-2 block text-[11px] leading-relaxed text-ink-muted">
-                  {item.summary}
-                </span>
               </button>
             );
           })}
         </div>
+        <p
+          className="mt-1.5 truncate text-[11px] leading-relaxed text-ink-muted"
+          title={definition.summary}
+        >
+          {definition.summary}
+        </p>
       </div>
 
+      {definition.id === "projectile" ? (
+        <div className="flex items-start gap-2.5 rounded-md border border-info/30 bg-info-soft/50 px-3 py-2.5 text-xs leading-relaxed text-ink-muted">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />
+          <p>
+            <span className="font-medium text-ink">Why this model?</span> This is a point-mass
+            trajectory model with no lift, so it shows the ballistic baseline of a glider throw
+            from launch speed, angle, and height. It does not predict glide ratio (L/D) or steady
+            gliding flight. Compare launch angles first, then turn on quadratic drag to estimate
+            air resistance.
+          </p>
+        </div>
+      ) : null}
+
+      <ol
+        aria-label="Simulate stage steps"
+        className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md border border-line bg-surface px-3 py-2 text-[11px]"
+      >
+        {[
+          {
+            number: 1,
+            label: "Configure & Run",
+            hint: "Adjust inputs and check results",
+            done: hasResult,
+            current: !hasResult,
+          },
+          {
+            number: 2,
+            label: "Save Experiment",
+            hint: "Name and save this run",
+            done: hasResult && hasSavedRun,
+            current: hasResult && !hasSavedRun,
+          },
+          {
+            number: 3,
+            label: "Complete Stage",
+            hint: "Finish the phase tasks",
+            done: false,
+            current: false,
+          },
+        ].map((step, index) => (
+          <li key={step.number} className="flex items-center gap-1.5">
+            {index > 0 ? (
+              <span aria-hidden className="pr-1 text-ink-faint">
+                →
+              </span>
+            ) : null}
+            <span
+              className={cn(
+                "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[10px] font-medium",
+                step.done
+                  ? "border-ok/40 bg-ok-soft text-ok"
+                  : step.current
+                    ? "border-accent/70 bg-accent/15 text-accent"
+                    : "border-line-strong bg-surface-subtle text-ink-faint",
+              )}
+            >
+              {step.done ? <Check className="h-3 w-3" aria-hidden /> : step.number}
+            </span>
+            <span className={cn("font-medium", step.current ? "text-ink" : "text-ink-muted")}>
+              {step.number}. {step.label}
+            </span>
+            <span className="hidden text-ink-faint xl:inline">— {step.hint}</span>
+          </li>
+        ))}
+      </ol>
+
       {/* Configure + observe */}
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,370px)_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
         <SimulationParametersPanel
           definition={definition}
           parameters={workbench.parameters}
@@ -941,6 +1011,7 @@ export function SimulationLab({
       {/* Experiments & comparison */}
       <SimulationExperimentsPanel
         project={project}
+        simulationId={workbench.simulationId}
         experiments={experiments}
         tasks={tasks}
         experimentName={experimentName}
@@ -998,7 +1069,7 @@ export function SimulationLab({
               onChange={(event) => setAiQuestion(event.target.value)}
               rows={2}
               maxLength={500}
-              placeholder="Example: Why does the motor slow down when I increase the load?"
+              placeholder={placeholders.aiQuestion}
               className="w-full rounded-md border border-line bg-surface-subtle px-2.5 py-2 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
             />
           </div>

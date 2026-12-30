@@ -274,7 +274,7 @@ describe("Workspace compatibility workflow", () => {
     render(<ProjectWorkspace projectId="ui-phase3-project" />);
 
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
-    expect(screen.getByRole("button", { name: /Advanced tools/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Resources/ })).toBeInTheDocument();
 
     await openAdvancedTool(user, /^Compatibility/);
     expect(screen.getByText("Component compatibility")).toBeInTheDocument();

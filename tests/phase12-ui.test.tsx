@@ -38,21 +38,21 @@ describe("Phase 12 action-driven roadmap UI", () => {
     render(<ProjectWorkspace projectId="proj-1" />);
 
     await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
-    expect(screen.getByText("Continue your project")).toBeInTheDocument();
     expect(screen.getAllByText("Run compatibility checks").length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("button", { name: "Run checks" }).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Collapse Design stage, Blocked" })).toHaveAttribute(
       "aria-expanded",
       "true",
     );
     expect(screen.getAllByText("Goal:").length).toBeGreaterThan(0);
     expect(screen.getAllByText("What to do").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Finished when").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Finished when")).not.toBeInTheDocument();
     expect(screen.getAllByText("Do it here").length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Run compatibility checks" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Run compatibility checks/ }).length).toBeGreaterThan(0);
     expect(screen.queryByText("Open full stage tools")).not.toBeInTheDocument();
 
-    // The highlighted action runs inside the roadmap and advances to the next stage.
+    // The highlighted task opens its criteria, then its action runs and advances to the next stage.
+    await user.click(screen.getAllByRole("button", { name: /Run compatibility checks/ })[0]);
+    expect(screen.getByText("Done when")).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: "Run checks" })[0]);
     await waitFor(async () => {
       const saved = await getProjectRepository().get("proj-1");
@@ -63,8 +63,7 @@ describe("Phase 12 action-driven roadmap UI", () => {
       await screen.findByRole("button", { name: "Collapse Simulate stage, Current stage" }),
     ).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Interactive Engineering Simulation Lab")).toBeInTheDocument();
-    expect(screen.getByText("Run a simulation and save an experiment")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Simulation Lab" })).toBeInTheDocument();
+    expect(screen.getAllByText(/Run and save a simulation/).length).toBeGreaterThan(0);
   });
 
   it("completes a build task inside the roadmap and moves to the next ready task", async () => {
@@ -109,7 +108,7 @@ describe("Phase 12 action-driven roadmap UI", () => {
         await screen.findByRole("heading", { name: nextReady.title }),
       ).toBeInTheDocument();
     }
-    expect(screen.getAllByText("Completed.").length).toBeGreaterThan(0);
+    expect(screen.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute("aria-selected", "true");
   });
 
   it("records a physical measurement inside the expanded Test stage and updates its checklist", async () => {
@@ -135,7 +134,6 @@ describe("Phase 12 action-driven roadmap UI", () => {
       expect(saved?.buildWorkspace?.measurements?.[0].name).toBe("Supply voltage");
     });
     expect(screen.getByRole("tab", { name: /^Roadmap/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getAllByText("Supply voltage: 5 V.").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Recorded Supply voltage: 5 V.").length).toBeGreaterThan(0);
   });
 

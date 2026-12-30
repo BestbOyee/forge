@@ -29,7 +29,10 @@ export function recommendSimulationId(project: EngineeringProject | null | undef
   const hasCategory = (pattern: RegExp) =>
     Array.from(categories).some((category) => pattern.test(category));
 
-  if (project.discipline === "aerospace" || has(/\b(projectile|rocket|trajectory|launch|ballistic|catapult)\b/)) {
+  if (
+    project.discipline === "aerospace" ||
+    has(/\b(projectile|rocket|trajectory|launch|ballistic|catapult|glider|aircraft|plane|wing|flight|drone|uav|aerodynamic)\b/)
+  ) {
     return "projectile";
   }
   if (has(/\b(rover|robot|vehicle|car|obstacle|navigate|line[- ]follow)\b/) || hasCategory(/wheel/)) {

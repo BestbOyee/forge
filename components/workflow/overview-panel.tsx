@@ -154,7 +154,7 @@ export function OverviewPanel({
                         ? "Blocked"
                         : stage.status === "completed"
                           ? "Done"
-                          : `${stage.remainingActions} left`}
+                          : "Locked"}
                   </span>
                 </button>
               ))}

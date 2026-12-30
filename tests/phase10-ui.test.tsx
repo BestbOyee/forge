@@ -43,7 +43,7 @@ describe("Phase 10 visual roadmap and project blueprint", () => {
 
     await ensureStageExpanded(user, "Define");
     expect(screen.getAllByText("What to do").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Finished when").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Finished when")).not.toBeInTheDocument();
     expect(screen.getAllByText("Do it here").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Requirements").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Architecture" })).toBeInTheDocument();
@@ -76,7 +76,8 @@ describe("Phase 10 visual roadmap and project blueprint", () => {
     await ensureStageExpanded(user, "Improve");
     expect(screen.getByRole("button", { name: "Proposals" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Troubleshooting" })).toBeInTheDocument();
-    expect(screen.getAllByText("Finished when").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Goal:").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Finished when")).not.toBeInTheDocument();
   });
 
   it("keeps stage expansion state when switching to the blueprint and back", async () => {
