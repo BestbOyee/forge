@@ -1307,15 +1307,16 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
 
     switch (seed.id) {
       case "define-objective":
-        description = "State what the project should accomplish and what success looks like.";
+        description = "State what the project should accomplish and what success looks like in Project Settings.";
         instructions = [
-          "Review the recorded problem statement and objective in Requirements.",
-          "Write one clear objective in Project Settings.",
-          "Describe the desired outcome as a result you can check.",
+          "Select Open Project Settings.",
+          "In Project objective, write one clear sentence about what the project should accomplish.",
+          'In Desired outcome, write a result you can check. For example: "The robot follows the curved track without leaving it and records a short sensor log."',
+          "Select Save changes, then select Back to task and Complete task.",
         ];
         criteria = [
-          { label: "Project objective is written.", met: project.objective.trim().length > 0 },
-          { label: "Desired outcome is written.", met: project.desiredOutcome.trim().length > 0 },
+          { label: "Project objective is written in Project Settings.", met: project.objective.trim().length > 0 },
+          { label: "Desired outcome is written in Project Settings.", met: project.desiredOutcome.trim().length > 0 },
         ];
         tool = "requirements";
         actionId = "define-objective";

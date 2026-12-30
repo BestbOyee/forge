@@ -546,6 +546,9 @@ function SceneContents({
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, -0.03, 0]}
         onClick={(event) => {
+          // A drag can end over empty space after moving the gizmo; do not treat that
+          // pointer release as a deselection click.
+          if (event.delta > 2) return;
           event.stopPropagation();
           if (!previewMode) onSelect(null);
         }}

@@ -1241,7 +1241,7 @@ export function StudioWorkspace({
             <span
               data-testid="studio-design-name"
               title={designName}
-              className="hidden max-w-[170px] truncate text-[11px] text-ink-muted sm:inline"
+              className="hidden max-w-[170px] truncate text-[11px] text-ink-muted 2xl:inline"
             >
               {designName}
             </span>
@@ -1567,7 +1567,7 @@ export function StudioWorkspace({
                   onClick={() => setAnalysisOpen((current) => !current)}
                   title="Open or close the engineering analysis panel"
                   className={cn(
-                    "inline-flex min-h-9 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                    "relative inline-flex min-h-9 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                     analysisOpen
                       ? "border-accent/50 bg-accent/15 text-ink"
                       : "border-line bg-surface-subtle text-ink-muted hover:text-ink",
@@ -1580,9 +1580,15 @@ export function StudioWorkspace({
                   />
                   <span className="hidden 2xl:inline">Analysis</span>
                   {analysisUpdating ? (
-                    <LoaderCircle className="h-3 w-3 animate-spin text-accent" aria-hidden />
+                    <LoaderCircle
+                      className="absolute -right-1 -top-1 h-3 w-3 animate-spin text-accent"
+                      aria-hidden
+                    />
                   ) : toolbarIssueCount > 0 ? (
-                    <span className="font-mono text-[10px] text-warn" aria-hidden>
+                    <span
+                      className="absolute -right-1.5 -top-1.5 rounded-full border border-warn/40 bg-surface px-1 font-mono text-[9px] leading-tight text-warn"
+                      aria-hidden
+                    >
                       {toolbarIssueCount}
                     </span>
                   ) : null}

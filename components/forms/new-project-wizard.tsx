@@ -35,6 +35,7 @@ import type {
   ProjectIdeaRequest,
 } from "@/types/project";
 import { DISCIPLINE_INFO, EXPERIENCE_LEVEL_INFO } from "@/lib/engineering/disciplines";
+import { getSuggestedIdea } from "@/lib/projects/suggested-ideas";
 import { computeTotalHours } from "@/lib/engineering/calculations/time";
 import {
   createProjectFromInterpretation,
@@ -129,6 +130,7 @@ export function NewProjectWizard() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const fromPreset = getSuggestedIdea(searchParams.get("preset") ?? "") != null;
   const [step, setStep] = useState<StepId>("idea");
   const [projectName, setProjectName] = useState(() => searchParams.get("name") ?? "");
   const [idea, setIdea] = useState(() => searchParams.get("idea") ?? "");
@@ -171,7 +173,11 @@ export function NewProjectWizard() {
   const [editedObjective, setEditedObjective] = useState("");
   const [supervisionAcknowledged, setSupervisionAcknowledged] = useState(false);
 
-  const currentIndex = STEPS.findIndex((item) => item.id === step);
+  const wizardSteps = fromPreset ? STEPS.filter((item) => item.id !== "clarify") : STEPS;
+  const currentIndex = Math.max(
+    0,
+    wizardSteps.findIndex((item) => item.id === step),
+  );
 
   function clearError(key: string) {
     setErrors((previous) => {
@@ -369,10 +375,15 @@ export function NewProjectWizard() {
           setErrors(validationErrors);
           return;
         }
-        setStep("clarify");
         setErrors({});
         setClarification(null);
         setClarifyError(null);
+        if (fromPreset) {
+          // A starter idea already supplies the details clarifications would ask for.
+          setStep("review");
+          return;
+        }
+        setStep("clarify");
         void requestClarifications(request);
       }
     } else if (step === "clarify") {
@@ -389,13 +400,13 @@ export function NewProjectWizard() {
     if (step === "constraints") setStep("idea");
     else if (step === "equipment") setStep("constraints");
     else if (step === "clarify") setStep("equipment");
-    else if (step === "review" && !interpretation) setStep("clarify");
+    else if (step === "review" && !interpretation) setStep(fromPreset ? "equipment" : "clarify");
   }
 
   function handleStepClick(target: StepId) {
     if (pending || clarifyLoading) return;
-    const targetIndex = STEPS.findIndex((item) => item.id === target);
-    if (targetIndex >= currentIndex) return;
+    const targetIndex = wizardSteps.findIndex((item) => item.id === target);
+    if (targetIndex < 0 || targetIndex >= currentIndex) return;
     setErrors({});
     setApiError(null);
     if (interpretation) {
@@ -676,6 +687,7 @@ export function NewProjectWizard() {
   const restricted = interpretation?.safetyAssessment.status === "restricted";
   const supervisionAdvised = interpretation?.safetyAssessment.status === "supervision-advised";
   const stepNumber = currentIndex + 1;
+  const totalSteps = wizardSteps.length;
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[216px_minmax(0,1fr)]">
@@ -683,11 +695,11 @@ export function NewProjectWizard() {
         <div className="flex items-center justify-between px-1.5 pb-1.5 pt-1">
           <SectionLabel>Project setup</SectionLabel>
           <span className="font-mono text-[10px] text-ink-faint">
-            {stepNumber}/{STEPS.length}
+            {stepNumber}/{totalSteps}
           </span>
         </div>
         <ol className="flex flex-wrap gap-1 lg:block lg:space-y-0.5" aria-label="Project creation steps">
-          {STEPS.map((item, index) => {
+          {wizardSteps.map((item, index) => {
             const state = index < currentIndex ? "done" : index === currentIndex ? "current" : "todo";
             return (
               <li key={item.id} className="min-w-0">
@@ -760,7 +772,7 @@ export function NewProjectWizard() {
             <div className="space-y-5">
               <div>
                 <SectionLabel>
-                  Step {stepNumber} of {STEPS.length}
+                  Step {stepNumber} of {totalSteps}
                 </SectionLabel>
                 <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
                   What do you want to build?
@@ -905,7 +917,7 @@ export function NewProjectWizard() {
             <div className="space-y-5">
               <div>
                 <SectionLabel>
-                  Step {stepNumber} of {STEPS.length}
+                  Step {stepNumber} of {totalSteps}
                 </SectionLabel>
                 <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
                   Your constraints
@@ -1096,7 +1108,7 @@ export function NewProjectWizard() {
             <div className="space-y-5">
               <div>
                 <SectionLabel>
-                  Step {stepNumber} of {STEPS.length}
+                  Step {stepNumber} of {totalSteps}
                 </SectionLabel>
                 <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
                   What do you already have?
@@ -1210,7 +1222,7 @@ export function NewProjectWizard() {
             <div className="space-y-5">
               <div>
                 <SectionLabel>
-                  Step {stepNumber} of {STEPS.length}
+                  Step {stepNumber} of {totalSteps}
                 </SectionLabel>
                 <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
                   Clarify your idea
@@ -1390,7 +1402,7 @@ export function NewProjectWizard() {
             <div className="space-y-5">
               <div>
                 <SectionLabel>
-                  Step {stepNumber} of {STEPS.length}
+                  Step {stepNumber} of {totalSteps}
                 </SectionLabel>
                 <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
                   Review your project brief

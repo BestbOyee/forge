@@ -81,6 +81,27 @@ describe("Phase 15 interactive task roadmap UI", () => {
     expect(taskCard("design", "design-compatibility")).toBeInTheDocument();
   });
 
+  it("explains how to write the objective and desired outcome for the first task", async () => {
+    await getProjectRepository().save(makeProject({ desiredOutcome: "" }));
+    const user = userEvent.setup();
+    render(<ProjectWorkspace projectId="proj-1" />);
+
+    await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
+    await ensureStageExpanded(user, "Define");
+    await openTask(user, "define", "define-objective");
+
+    expect(screen.getByText("How to finish this task")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Write a result you can check in Desired outcome/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Select Save changes, then select Back to task/i).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("Desired outcome is written in Project Settings.").length,
+    ).toBeGreaterThan(0);
+  });
+
   it("reopens a completed task, completes it again, and keeps saved status after reload", async () => {
     await getProjectRepository().save(makeProject());
     const user = userEvent.setup();

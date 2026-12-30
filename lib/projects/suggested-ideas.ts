@@ -207,6 +207,7 @@ export function getSuggestedIdea(id: string): SuggestedIdea | null {
 /** Link to the new project wizard prefilled with a suggested idea. */
 export function buildIdeaPrefillHref(idea: SuggestedIdea): string {
   const params = new URLSearchParams();
+  params.set("preset", idea.id);
   params.set("name", idea.title);
   params.set("idea", idea.ideaPrompt);
   params.set("discipline", idea.discipline);

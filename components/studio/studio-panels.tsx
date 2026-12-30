@@ -946,7 +946,7 @@ export function StudioSaveStatusLabel({ status }: { status: StudioSaveStatus }) 
       role="status"
       data-testid="studio-save-status"
       className={cn(
-        "font-mono text-[11px]",
+        "inline-block min-w-[100px] text-right font-mono text-[11px]",
         status === "error"
           ? "text-danger"
           : status === "saved"

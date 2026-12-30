@@ -190,11 +190,16 @@ export function ProjectSettings({
                 className="min-h-20"
               />
             </Field>
-            <Field label="Desired outcome" htmlFor="settings-outcome" optional>
+            <Field
+              label="Desired outcome"
+              htmlFor="settings-outcome"
+              hint={'Write a result you can check. For example: "The robot follows the curved track without leaving it and records a short sensor log." Required to finish Phase 1, Task 01.'}
+            >
               <Textarea
                 id="settings-outcome"
                 value={desiredOutcome}
                 onChange={(event) => setDesiredOutcome(event.target.value)}
+                placeholder="What will exist or work when the project is finished?"
                 className="min-h-16"
               />
             </Field>

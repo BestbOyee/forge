@@ -103,6 +103,8 @@ describe("NewProjectWizard (Idea Studio)", () => {
 
   it("prefills every wizard field from a starter idea", async () => {
     const idea = SUGGESTED_IDEAS[0];
+    const fetchMock = defaultFetchMock();
+    vi.stubGlobal("fetch", fetchMock);
     searchParamsMock.value = new URL(
       buildIdeaPrefillHref(idea),
       "http://localhost",
@@ -137,6 +139,17 @@ describe("NewProjectWizard (Idea Studio)", () => {
     expect(screen.getByLabelText(/skills you already have/i)).toHaveValue(
       idea.skills.join(", "),
     );
+
+    // A preset already contains the idea details, so it skips clarification fields.
+    await user.click(screen.getByRole("button", { name: /^Continue$/ }));
+    expect(
+      screen.getByRole("heading", { level: 2, name: /Review your project brief/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Step 4 of 4")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Clarify your idea/i })).not.toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).endsWith("/api/ai/clarify-idea")),
+    ).toBe(false);
   });
 
   it("walks from an idea through clarifications and analysis to a saved blueprint", async () => {

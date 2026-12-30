@@ -411,6 +411,24 @@ export function TaskWorkspaceView({
               ) : null}
             </div>
             <p className="mt-1 text-xs leading-relaxed text-ink-muted">{toolInfo.description}</p>
+            {step.id === "define-objective" ? (
+              <div
+                role="note"
+                className="mt-3 rounded-md border border-accent/30 bg-accent/[0.06] px-3.5 py-3 text-xs leading-relaxed text-ink-muted"
+              >
+                <p className="font-medium text-ink">How to finish this task</p>
+                <ol className="mt-1.5 list-decimal space-y-1 pl-4">
+                  <li>Select Open Project Settings above.</li>
+                  <li>Write what the project should accomplish in Project objective.</li>
+                  <li>
+                    Write a result you can check in Desired outcome, for example: “The robot
+                    follows the curved track without leaving it and records a short sensor log.”
+                  </li>
+                  <li>Select Save changes, then select Back to task.</li>
+                  <li>Select Complete task. Both checks will show as met.</li>
+                </ol>
+              </div>
+            ) : null}
             <div
               key={`${stage.id}:${step.id}:${focusNonce}:${effectiveTool}`}
               className="mt-3 min-w-0"

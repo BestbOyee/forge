@@ -45,5 +45,13 @@ test.describe("Starter ideas", () => {
     await expect(page.getByLabel(/Software or development environments/i)).toHaveValue(software);
     await expect(page.getByLabel(/Skills you already have/i)).toHaveValue(skills);
     await expect(page.getByRole("button", { name: /^Continue$/ })).toBeEnabled();
+
+    // A preset already contains the idea details, so it skips clarification fields.
+    await page.getByRole("button", { name: /^Continue$/ }).click();
+    await expect(
+      page.getByRole("heading", { level: 2, name: /Review your project brief/i }),
+    ).toBeVisible();
+    await expect(page.getByText("Step 4 of 4")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Clarify your idea/i })).toHaveCount(0);
   });
 });
