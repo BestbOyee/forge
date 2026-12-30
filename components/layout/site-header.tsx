@@ -55,22 +55,22 @@ const NAV_ITEMS: NavItem[] = [
 
 function HeaderShell({ pathname }: { pathname: string }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur supports-[backdrop-filter]:bg-canvas/85">
-      <div className="mx-auto flex w-full max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur-md">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-8">
         <Link
           href="/"
-          className="flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/55"
           aria-label="FORGE home"
         >
           <span
             aria-hidden
-            className="flex h-8 w-8 items-center justify-center rounded-md border border-accent/50 bg-accent/10 font-mono text-sm font-bold text-accent"
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-accent/45 bg-accent/10 font-mono text-[13px] font-bold text-accent"
           >
             F
           </span>
           <span className="flex flex-col leading-none">
-            <span className="font-mono text-sm font-semibold tracking-[0.22em] text-ink">FORGE</span>
-            <span className="mt-1 hidden text-[11px] uppercase tracking-[0.14em] text-ink-faint sm:block">
+            <span className="font-mono text-sm font-semibold tracking-[0.2em] text-ink">FORGE</span>
+            <span className="mt-1 hidden text-[11px] tracking-[0.01em] text-ink-faint sm:block">
               From imagination to engineering
             </span>
           </span>
@@ -89,10 +89,10 @@ function HeaderShell({ pathname }: { pathname: string }) {
                     href={href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex items-center gap-2 whitespace-nowrap rounded-md border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+                      "relative flex items-center gap-2 whitespace-nowrap rounded-md border px-3 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/55",
                       active
-                        ? "border-accent/40 bg-accent/10 text-ink"
-                        : "border-transparent text-ink-muted hover:bg-surface hover:text-ink",
+                        ? "border-line bg-surface-raised text-ink after:absolute after:inset-x-3 after:-bottom-px after:h-px after:bg-accent"
+                        : "border-transparent text-ink-muted hover:bg-surface-raised/60 hover:text-ink",
                     )}
                   >
                     <Icon

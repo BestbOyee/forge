@@ -167,7 +167,7 @@ function ComparisonBars({ entries }: { entries: MeasurementComparisonEntry[] }) 
   ) || 1;
   return (
     <div className="space-y-3 rounded-md border border-line bg-surface-subtle p-3">
-      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Measured vs predicted (same units)</p>
+      <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">Measured vs predicted (same units)</p>
       {comparable.map((entry) => (
         <div key={entry.measurementId}>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -235,7 +235,7 @@ function ComparisonCard({
   }
 
   return (
-    <article className="rounded-lg border border-line bg-surface p-4">
+    <article className="rounded-md border border-line bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h4 className="text-sm font-semibold text-ink">

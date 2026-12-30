@@ -182,7 +182,7 @@ function AlternativeCard({
       <div className="mt-3 grid gap-3 text-xs md:grid-cols-2">
         {alternative.changes.length > 0 ? (
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">What changes</p>
+            <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">What changes</p>
             <ul className="mt-1 space-y-1 leading-relaxed text-ink-muted">
               {alternative.changes.map((item) => (
                 <li key={item}>• {item}</li>
@@ -192,7 +192,7 @@ function AlternativeCard({
         ) : null}
         {alternative.addedComponents.length > 0 ? (
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+            <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
               Additional components
             </p>
             <p className="mt-1 leading-relaxed text-ink-muted">
@@ -201,7 +201,7 @@ function AlternativeCard({
           </div>
         ) : null}
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+          <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
             What stays unchanged
           </p>
           <ul className="mt-1 space-y-1 leading-relaxed text-ink-muted">
@@ -211,14 +211,14 @@ function AlternativeCard({
           </ul>
         </div>
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+          <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
             Cost implication
           </p>
           <p className="mt-1 leading-relaxed text-ink-muted">{alternative.costImplication}</p>
         </div>
         {alternative.informationNeeded.length > 0 ? (
           <div className="md:col-span-2">
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-warn">
+            <p className="font-mono text-[11px] tracking-[0.01em] text-warn">
               Information needed
             </p>
             <ul className="mt-1 space-y-1 leading-relaxed text-ink-muted">
@@ -230,7 +230,7 @@ function AlternativeCard({
         ) : null}
         {alternative.newConcerns.length > 0 ? (
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+            <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
               Remaining or new concerns
             </p>
             <ul className="mt-1 space-y-1 leading-relaxed text-ink-muted">
@@ -242,7 +242,7 @@ function AlternativeCard({
         ) : null}
         {alternative.tradeoffs.length > 0 ? (
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+            <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
               Engineering trade-offs
             </p>
             <ul className="mt-1 space-y-1 leading-relaxed text-ink-muted">
@@ -489,7 +489,7 @@ export function CompatibilityPanel({
                     </summary>
                     <div className="space-y-3 border-t border-line px-3.5 py-3 text-xs">
                       <div>
-                        <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                        <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                           Why this result happened
                         </p>
                         <p className="mt-1 text-sm leading-relaxed text-ink-muted">{result.explanation}</p>
@@ -497,7 +497,7 @@ export function CompatibilityPanel({
 
                       {result.relevantSpecs.length > 0 ? (
                         <div>
-                          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                          <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                             Relevant specifications
                           </p>
                           <ul className="mt-1.5 space-y-1.5">
@@ -518,7 +518,7 @@ export function CompatibilityPanel({
 
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
-                          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                          <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                             Validation rule
                           </p>
                           <p className="mt-1 font-mono text-[11px] text-ink-muted">{result.ruleId}</p>
@@ -531,7 +531,7 @@ export function CompatibilityPanel({
                           </p>
                         </div>
                         <div>
-                          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                          <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                             Suggested next steps
                           </p>
                           <ul className="mt-1 space-y-1 leading-relaxed text-ink-muted">

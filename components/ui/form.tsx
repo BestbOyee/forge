@@ -4,10 +4,11 @@ import type {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils/format";
 
 export const inputClasses =
-  "w-full rounded-md border border-line bg-surface-subtle px-3 py-2 text-sm text-ink placeholder:text-ink-faint transition-colors focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger/60";
+  "w-full rounded-md border border-line bg-surface-subtle px-3 py-2 text-sm text-ink placeholder:text-ink-faint transition-colors duration-150 hover:border-line-strong focus:border-accent/60 focus:bg-canvas focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger/60";
 
 export interface FieldProps {
   label: ReactNode;
@@ -54,8 +55,14 @@ export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTex
 
 export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cn(inputClasses, "appearance-none bg-surface-subtle pr-8", className)} {...props}>
-      {children}
-    </select>
+    <span className="relative block">
+      <select className={cn(inputClasses, "appearance-none pr-8", className)} {...props}>
+        {children}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint"
+        aria-hidden
+      />
+    </span>
   );
 }

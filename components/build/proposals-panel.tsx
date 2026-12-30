@@ -331,7 +331,7 @@ function ProposalCard({
         ) : null}
         <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Possible causes</p>
+            <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">Possible causes</p>
             <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-ink-muted">
               {proposal.possibleCauses.map((cause) => (
                 <li key={cause}>{cause}</li>
@@ -339,7 +339,7 @@ function ProposalCard({
             </ul>
           </div>
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Possible trade-offs</p>
+            <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">Possible trade-offs</p>
             <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-ink-muted">
               {proposal.tradeOffs.map((item) => (
                 <li key={item}>{item}</li>

@@ -21,7 +21,7 @@ export default function RouteError({
         <CircleExclamationPoint className="h-5 w-5" aria-hidden />
       </div>
       <div className="space-y-2">
-        <h1 className="text-xl font-semibold text-ink">Something went wrong on this page</h1>
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Something went wrong on this page</h1>
         <p className="text-sm leading-relaxed text-ink-muted">
           FORGE hit an unexpected problem. Your saved projects are not changed. Try the page
           again, or return to the dashboard.
@@ -31,7 +31,7 @@ export default function RouteError({
         <Button onClick={reset}>Try again</Button>
         <a
           href="/dashboard"
-          className="inline-flex h-9 items-center justify-center rounded-md border border-line bg-surface-raised px-4 text-sm font-medium text-ink hover:border-line-strong"
+          className="inline-flex h-9 items-center justify-center rounded-md border border-line bg-surface px-3.5 text-sm font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-raised"
         >
           Go to dashboard
         </a>

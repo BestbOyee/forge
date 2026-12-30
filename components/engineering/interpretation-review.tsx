@@ -50,7 +50,7 @@ function DetailBlock({
     <div className="rounded-md border border-line bg-surface-subtle p-3.5">
       <div className="mb-2 flex items-center gap-2">
         {Icon ? <Icon className="h-3.5 w-3.5 text-ink-faint" aria-hidden /> : null}
-        <h3 className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">{label}</h3>
+        <h3 className="font-mono text-[11px] tracking-[0.01em] text-ink-muted">{label}</h3>
       </div>
       {children}
     </div>
@@ -79,7 +79,7 @@ export function InterpretationReview({
       </div>
 
       <div>
-        <h2 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
+        <h2 className="text-xl font-semibold tracking-[-0.01em] text-ink sm:text-2xl">
           {interpretation.title}
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-muted">{interpretation.summary}</p>
@@ -142,7 +142,7 @@ export function InterpretationReview({
           <p className="text-sm leading-relaxed text-ink-muted">{interpretation.realism.explanation}</p>
           {interpretation.realism.suggestedModifications.length > 0 ? (
             <div className="mt-3">
-              <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+              <p className="mb-1.5 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                 Suggested modifications
               </p>
               <ul className="space-y-1.5">

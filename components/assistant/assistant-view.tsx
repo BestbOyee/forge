@@ -27,8 +27,8 @@ import { cn, formatDate } from "@/lib/utils/format";
 function PanelSkeleton() {
   return (
     <div className="animate-pulse space-y-4" aria-hidden>
-      <div className="h-20 rounded-lg border border-line bg-surface" />
-      <div className="h-[440px] rounded-lg border border-line bg-surface" />
+      <div className="h-20 rounded-md border border-line bg-surface" />
+      <div className="h-[440px] rounded-md border border-line bg-surface" />
     </div>
   );
 }
@@ -168,7 +168,7 @@ function AssistantViewContent() {
               <div className="lg:col-span-4">
                 <label
                   htmlFor="assistant-project-select"
-                  className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint"
+                  className="mb-1.5 block font-mono text-[11px] tracking-[0.01em] text-ink-faint"
                 >
                   Project context
                 </label>
@@ -189,7 +189,7 @@ function AssistantViewContent() {
                   <ProjectStatusBadge status={selected.status} />
                   <DisciplineBadge discipline={selected.discipline} />
                   <ComplexityBadge complexity={selected.complexity} />
-                  <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
+                  <span className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                     Updated {formatDate(selected.updatedAt)}
                   </span>
                 </div>

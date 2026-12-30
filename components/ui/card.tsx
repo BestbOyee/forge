@@ -2,12 +2,7 @@ import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils/format";
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLElement>) {
-  return (
-    <section
-      className={cn("rounded-lg border border-line bg-surface shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset]", className)}
-      {...props}
-    />
-  );
+  return <section className={cn("rounded-md border border-line bg-surface", className)} {...props} />;
 }
 
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -19,7 +14,7 @@ export function CardTitle({
   as: Tag = "h2",
   ...props
 }: HTMLAttributes<HTMLHeadingElement> & { as?: "h2" | "h3" | "h4" }) {
-  return <Tag className={cn("text-sm font-semibold tracking-tight text-ink", className)} {...props} />;
+  return <Tag className={cn("text-[15px] font-semibold leading-snug tracking-[-0.01em] text-ink", className)} {...props} />;
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
@@ -42,7 +37,7 @@ export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElemen
 export function SectionLabel({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
   return (
     <p
-      className={cn("font-mono text-[11px] uppercase tracking-[0.16em] text-ink-faint", className)}
+      className={cn("font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-faint", className)}
       {...props}
     />
   );

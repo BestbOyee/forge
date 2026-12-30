@@ -11,17 +11,17 @@ import {
 } from "recharts";
 import type { SimulationSeries, SimulationSeriesPoint } from "@/types/simulation";
 
-const AXIS_COLOR = "#9aa6b6";
-const GRID_COLOR = "#222a35";
-const ACCENT = "#ff7a1a";
+const AXIS_COLOR = "#a4abb5";
+const GRID_COLOR = "#24282d";
+const ACCENT = "#ee7425";
 
 export const COMPARISON_COLORS = [
-  "#ff7a1a",
-  "#5bb8ff",
-  "#57d68a",
-  "#e3b341",
-  "#c58cff",
-  "#ff6b81",
+  "#ee7425",
+  "#7fa9cf",
+  "#43b98a",
+  "#dca746",
+  "#b18cd8",
+  "#e26d6d",
 ];
 
 function formatNumber(value: number, digits = 3): string {
@@ -104,7 +104,7 @@ export function SimulationChart({ series, height = 230 }: SimulationChartProps) 
     <figure className="rounded-md border border-line bg-surface-subtle p-3">
       <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-xs font-medium text-ink">{series.label}</span>
-        <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
+        <span className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
           x: {series.xLabel} ({series.xUnit}) · y: {series.yLabel} ({series.yUnit})
         </span>
       </figcaption>
@@ -131,11 +131,11 @@ export function SimulationChart({ series, height = 230 }: SimulationChartProps) 
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: "#11151b",
-                border: "1px solid #222a35",
+                backgroundColor: "#121416",
+                border: "1px solid #24282d",
                 borderRadius: 6,
                 fontSize: 12,
-                color: "#e9edf3",
+                color: "#eef0f2",
               }}
               labelStyle={{ color: AXIS_COLOR }}
               labelFormatter={(value) => `${series.xLabel}: ${formatNumber(Number(value))} ${series.xUnit}`}
@@ -150,7 +150,7 @@ export function SimulationChart({ series, height = 230 }: SimulationChartProps) 
               stroke={ACCENT}
               strokeWidth={2}
               dot={false}
-              activeDot={{ r: 4, fill: ACCENT, stroke: "#11151b" }}
+              activeDot={{ r: 4, fill: ACCENT, stroke: "#121416" }}
               isAnimationActive={false}
             />
           </LineChart>
@@ -229,7 +229,7 @@ export function OverlayChart({
     <figure className="rounded-md border border-line bg-surface-subtle p-3">
       <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-xs font-medium text-ink">{title}</span>
-        <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
+        <span className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
           x: {xLabel} ({xUnit}) · y: {yLabel} ({yUnit})
         </span>
       </figcaption>
@@ -267,11 +267,11 @@ export function OverlayChart({
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: "#11151b",
-                border: "1px solid #222a35",
+                backgroundColor: "#121416",
+                border: "1px solid #24282d",
                 borderRadius: 6,
                 fontSize: 12,
-                color: "#e9edf3",
+                color: "#eef0f2",
               }}
               labelStyle={{ color: AXIS_COLOR }}
               labelFormatter={(value) => `${xLabel}: ${formatNumber(Number(value))} ${xUnit}`}

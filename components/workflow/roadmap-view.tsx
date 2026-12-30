@@ -46,17 +46,17 @@ const STATUS_TONES: Record<WorkflowStageStatus, BadgeTone> = {
 };
 
 const STATUS_CARD_STYLES: Record<WorkflowStageStatus, string> = {
-  completed: "border-ok/25 bg-ok-soft/10",
-  current: "border-accent/45 bg-surface shadow-[0_0_0_1px_rgba(255,122,26,0.08)]",
+  completed: "border-line bg-surface",
+  current: "border-accent/35 border-l-2 border-l-accent bg-surface",
   upcoming: "border-line bg-surface",
-  blocked: "border-danger/35 bg-danger-soft/15",
+  blocked: "border-danger/30 border-l-2 border-l-danger/70 bg-danger-soft/15",
 };
 
 const STATUS_NODE_STYLES: Record<WorkflowStageStatus, string> = {
-  completed: "border-ok/50 bg-ok-soft text-ok",
-  current: "border-accent/70 bg-accent/15 text-accent",
+  completed: "border-ok/40 bg-ok-soft text-ok",
+  current: "border-accent/60 bg-accent/10 text-accent",
   upcoming: "border-line-strong bg-surface-raised text-ink-muted",
-  blocked: "border-danger/50 bg-danger-soft text-danger",
+  blocked: "border-danger/45 bg-danger-soft text-danger",
 };
 
 function StatusGlyph({ status }: { status: WorkflowStageStatus }) {
@@ -105,22 +105,22 @@ function TimelineStage({
   const pendingSteps = pendingRequired.length;
   const railTone =
     stage.status === "completed"
-      ? "bg-gradient-to-b from-ok/70 via-ok/35 to-line"
+      ? "bg-ok/25"
       : stage.status === "current"
-        ? "bg-gradient-to-b from-accent/70 via-accent/25 to-line"
+        ? "bg-accent/25"
         : stage.status === "blocked"
-          ? "bg-gradient-to-b from-danger/60 via-danger/25 to-line"
+          ? "bg-danger/25"
           : "bg-line";
 
   return (
     <li className="relative pl-10 sm:pl-12">
       {!isLast ? (
-        <span aria-hidden className={cn("absolute left-[15px] top-10 -bottom-3 w-px sm:left-[19px]", railTone)} />
+        <span aria-hidden className={cn("absolute left-[15px] top-11 -bottom-3 w-px sm:left-[17px]", railTone)} />
       ) : null}
       <span
         aria-hidden
         className={cn(
-          "absolute left-0 top-2 flex h-8 w-8 items-center justify-center rounded-full border font-mono text-[11px] font-semibold sm:h-10 sm:w-10 sm:text-xs",
+          "absolute left-0 top-2 flex h-8 w-8 items-center justify-center rounded-full border font-mono text-[11px] font-semibold sm:h-9 sm:w-9 sm:text-xs",
           STATUS_NODE_STYLES[stage.status],
         )}
       >
@@ -133,18 +133,18 @@ function TimelineStage({
         )}
       </span>
 
-      <div className={cn("overflow-hidden rounded-xl border transition-[border-color,background-color,box-shadow]", STATUS_CARD_STYLES[stage.status])}>
+      <div className={cn("overflow-hidden rounded-md border transition-[border-color,background-color,box-shadow]", STATUS_CARD_STYLES[stage.status])}>
         <button
           type="button"
           aria-expanded={expanded}
           aria-controls={detailId}
           aria-label={`${expanded ? "Collapse" : "Expand"} ${stage.title} stage, ${STATUS_LABELS[stage.status]}`}
           onClick={onToggle}
-          className="flex w-full items-start gap-3 p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset sm:p-5"
+          className="flex w-full items-start gap-3 p-4 text-left transition-colors duration-150 hover:bg-surface-raised/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus-visible:ring-inset"
         >
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-faint">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-medium text-ink-faint">
                 Stage {String(stage.number).padStart(2, "0")}
               </span>
               <Badge tone={STATUS_TONES[stage.status]}>
@@ -159,7 +159,7 @@ function TimelineStage({
                 </span>
               )}
             </div>
-            <h3 className="mt-1 text-base font-semibold tracking-tight text-ink sm:text-lg">{stage.title}</h3>
+            <h3 className="mt-1.5 text-[15px] font-semibold tracking-[-0.01em] text-ink sm:text-base">{stage.title}</h3>
             <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
               <span className="font-medium text-ink">Goal:</span> {stage.objective}
             </p>
@@ -178,16 +178,16 @@ function TimelineStage({
               className={cn("h-4 w-4 transition-transform duration-200", expanded && "rotate-180 text-accent")}
               aria-hidden
             />
-            <span className="hidden font-mono text-[11px] uppercase tracking-[0.1em] sm:inline">
+            <span className="hidden font-mono text-[11px] text-ink-faint sm:inline">
               {expanded ? "Close" : "Open"}
             </span>
           </span>
         </button>
 
         {expanded ? (
-          <div id={detailId} className="space-y-4 border-t border-line/80 px-4 pb-4 pt-4 sm:px-5 sm:pb-5">
+          <div id={detailId} className="space-y-4 border-t border-line px-4 pb-4 pt-4">
             {stage.blockerTitles.length > 0 ? (
-              <div className="flex items-start gap-2 rounded-lg border border-danger/25 bg-danger-soft/30 px-3 py-2.5 text-xs leading-relaxed text-ink-muted">
+              <div className="flex items-start gap-2 rounded-md border border-danger/25 bg-danger-soft/30 px-3 py-2.5 text-xs leading-relaxed text-ink-muted">
                 <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" aria-hidden />
                 <div>
                   <span className="font-medium text-ink">Blocked: </span>
@@ -204,7 +204,7 @@ function TimelineStage({
               }
             />
 
-            <div className="rounded-lg border border-line bg-surface-subtle/40 p-3.5 sm:p-4">
+            <div className="rounded-md border border-line bg-surface-subtle/60 p-3.5 sm:p-4">
               <div>
                 <SectionLabel>Do it here</SectionLabel>
                 <p className="mt-0.5 text-xs text-ink-faint">
@@ -224,7 +224,7 @@ function TimelineStage({
             </div>
 
             {stage.requiredTasksComplete ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ok/30 bg-ok-soft/20 px-3.5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-ok/25 bg-ok-soft/40 px-3.5 py-3">
                 <p className="flex items-center gap-2 text-xs text-ink-muted">
                   <CircleCheck className="h-4 w-4 shrink-0 text-ok" aria-hidden />
                   All required tasks complete. This stage is complete.
@@ -237,7 +237,7 @@ function TimelineStage({
                 ) : null}
               </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface-subtle/40 px-3.5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface-subtle/60 px-3.5 py-3">
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-ink">Stage not complete</p>
                   <p
@@ -307,17 +307,17 @@ export function RoadmapView({
   return (
     <div className="space-y-4">
       <Card className="overflow-hidden">
-        <div className="space-y-4 p-4 sm:p-5">
+        <div className="space-y-4 border-b border-line bg-forge-panel p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <SectionLabel className="text-accent">Project roadmap</SectionLabel>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <h2 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">Engineering roadmap</h2>
+                <h2 className="text-xl font-semibold tracking-[-0.02em] text-ink sm:text-2xl">Engineering roadmap</h2>
                 <Badge tone={currentStage ? (currentStage.status === "blocked" ? "danger" : "accent") : "ok"}>
                   {roadmap.statusLabel}
                 </Badge>
               </div>
-              <p className="mt-1 text-xs text-ink-muted">
+              <p className="mt-1.5 font-mono text-[11px] text-ink-muted">
                 {roadmap.completedTasks} of {roadmap.totalTasks} tasks complete · {roadmap.completedStages} of {roadmap.totalStages} stages · {roadmap.overallProgressPercent}%
               </p>
             </div>
@@ -327,9 +327,9 @@ export function RoadmapView({
           </div>
 
           {topAction ? (
-            <div className="flex flex-col gap-3 rounded-lg border border-accent/35 bg-accent/[0.045] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-md border border-accent/30 border-l-2 border-l-accent bg-surface-raised/60 p-3.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-accent">Continue your project</p>
+                <p className="font-mono text-[11px] font-medium text-accent">Continue your project</p>
                 <p className="mt-1 text-sm font-semibold text-ink">{topAction.title}</p>
                 {currentStage?.status === "blocked" && currentStage.blockerTitles[0] ? (
                   <p className="mt-0.5 text-xs text-danger">{currentStage.blockerTitles[0]}</p>
@@ -343,7 +343,7 @@ export function RoadmapView({
               </Button>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ok/30 bg-ok-soft/25 px-3.5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-ok/25 bg-ok-soft/30 px-3.5 py-3">
               <p className="flex items-center gap-2 text-sm text-ink-muted">
                 <CircleCheck className="h-4 w-4 shrink-0 text-ok" aria-hidden />
                 All stages are complete. Review the report and note any remaining limitations.
@@ -356,7 +356,7 @@ export function RoadmapView({
           )}
         </div>
 
-        <div className="border-t border-line p-4 sm:px-5 sm:pb-5">
+        <div className="p-4 sm:p-5">
           <ol className="space-y-3" aria-label="Project stages">
             {roadmap.stages.map((stage, index) => {
               const nextStage = roadmap.stages[index + 1] ?? null;

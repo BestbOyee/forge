@@ -341,7 +341,7 @@ export function ArchitectureMap({
                 markerHeight="6"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#ff7a1a" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#ee7425" />
               </marker>
               <marker
                 id={mutedMarker}
@@ -352,7 +352,7 @@ export function ArchitectureMap({
                 markerHeight="6"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#46556a" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#3c434c" />
               </marker>
             </defs>
 
@@ -364,21 +364,21 @@ export function ArchitectureMap({
                 width={rootW}
                 height={rootH}
                 rx={8}
-                fill="#11151b"
-                stroke="#344152"
+                fill="#121416"
+                stroke="#363c44"
               />
-              <rect x={rootX + 10} y={rootY + 12} width={3} height={rootH - 24} rx={1.5} fill="#ff7a1a" />
+              <rect x={rootX + 10} y={rootY + 12} width={3} height={rootH - 24} rx={1.5} fill="#ee7425" />
               <text
                 x={rootX + 22}
                 y={rootY + 21}
-                fill="#9aa6b6"
+                fill="#a4abb5"
                 fontSize="8.5"
                 fontFamily={FONT_MONO}
                 letterSpacing="1.4"
               >
                 PROJECT
               </text>
-              <text x={rootX + 22} y={rootY + 38} fill="#e9edf3" fontSize="12.5" fontWeight="600">
+              <text x={rootX + 22} y={rootY + 38} fill="#eef0f2" fontSize="12.5" fontWeight="600">
                 {truncateText(title, 31)}
               </text>
             </g>
@@ -395,7 +395,7 @@ export function ArchitectureMap({
                   key={`root-${node.subsystem.id}`}
                   d={`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`}
                   fill="none"
-                  stroke="#344152"
+                  stroke="#363c44"
                   strokeWidth="1"
                   strokeDasharray="2 4"
                   opacity="0.55"
@@ -422,7 +422,7 @@ export function ArchitectureMap({
                   key={edge.id}
                   d={`M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`}
                   fill="none"
-                  stroke={highlighted ? "#ff7a1a" : "#46556a"}
+                  stroke={highlighted ? "#ee7425" : "#3c434c"}
                   strokeWidth={highlighted ? 2 : 1.3}
                   markerEnd={`url(#${highlighted ? accentMarker : mutedMarker})`}
                   opacity={resolvedSelectedId && !highlighted ? 0.4 : 1}
@@ -465,8 +465,8 @@ export function ArchitectureMap({
                     width={NODE_W}
                     height={height}
                     rx={8}
-                    fill={isSelected ? "rgba(255, 122, 26, 0.09)" : "#0d1116"}
-                    stroke={isSelected ? "#ff7a1a" : "#222a35"}
+                    fill={isSelected ? "rgba(255, 122, 26, 0.09)" : "#0e1012"}
+                    stroke={isSelected ? "#ee7425" : "#24282d"}
                     strokeWidth={isSelected ? 1.6 : 1}
                   />
                   <rect
@@ -475,12 +475,12 @@ export function ArchitectureMap({
                     width={3}
                     height={height - 20}
                     rx={1.5}
-                    fill={isSelected ? "#ff7a1a" : "#344152"}
+                    fill={isSelected ? "#ee7425" : "#363c44"}
                   />
                   <text
                     x={14}
                     y={isCollapsed ? 28 : 24}
-                    fill="#e9edf3"
+                    fill="#eef0f2"
                     fontSize="12.5"
                     fontWeight="600"
                   >
@@ -494,7 +494,7 @@ export function ArchitectureMap({
                           key={index}
                           x={14}
                           y={43 + index * 13}
-                          fill="#9aa6b6"
+                          fill="#a4abb5"
                           fontSize="10"
                         >
                           {line}
@@ -503,7 +503,7 @@ export function ArchitectureMap({
                       <text
                         x={14}
                         y={height - 12}
-                        fill="#6d798a"
+                        fill="#868e99"
                         fontSize="8.5"
                         fontFamily={FONT_MONO}
                         letterSpacing="0.6"
@@ -534,7 +534,7 @@ export function ArchitectureMap({
                       <polyline
                         points="8,6 14,11 8,16"
                         fill="none"
-                        stroke="#9aa6b6"
+                        stroke="#a4abb5"
                         strokeWidth="1.6"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -543,7 +543,7 @@ export function ArchitectureMap({
                       <polyline
                         points="6,9 11,14 16,9"
                         fill="none"
-                        stroke="#9aa6b6"
+                        stroke="#a4abb5"
                         strokeWidth="1.6"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -578,7 +578,7 @@ export function ArchitectureMap({
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-accent">
+              <p className="font-mono text-[11px] tracking-[0.01em] text-accent">
                 Selected subsystem
               </p>
               <h3 className="mt-1 text-base font-semibold text-ink">{selectedSubsystem.name}</h3>
@@ -597,7 +597,7 @@ export function ArchitectureMap({
 
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+              <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                 What it does
               </p>
               <p className="mt-1 text-sm leading-relaxed text-ink-muted">
@@ -617,7 +617,7 @@ export function ArchitectureMap({
 
             <div className="space-y-3">
               <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                   Components
                 </p>
                 {selectedComponents.length > 0 ? (
@@ -634,7 +634,7 @@ export function ArchitectureMap({
               </div>
 
               <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                   Depends on
                 </p>
                 {selectedDependencies.length > 0 ? (
@@ -665,7 +665,7 @@ export function ArchitectureMap({
             <div className="mt-3 grid gap-3 border-t border-line pt-3 md:grid-cols-2">
               {(selectedSubsystem.majorChallenges ?? []).length > 0 ? (
                 <div>
-                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                  <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                     Major challenges
                   </p>
                   <ul className="mt-1 space-y-1">
@@ -679,7 +679,7 @@ export function ArchitectureMap({
               ) : null}
               {(selectedSubsystem.completionCriteria ?? []).length > 0 ? (
                 <div>
-                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                  <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                     Completion criteria
                   </p>
                   <ul className="mt-1 space-y-1">
@@ -699,7 +699,7 @@ export function ArchitectureMap({
       {/* Dependency relationship list */}
       <section aria-labelledby="dependency-map-heading" className="space-y-2.5">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+          <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
             Dependency map
           </p>
           <h3 id="dependency-map-heading" className="mt-0.5 text-sm font-semibold text-ink">
@@ -727,7 +727,7 @@ export function ArchitectureMap({
               >
                 <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-ink">
                   <span>{subsystemName.get(edge.subsystemId) ?? edge.subsystemId}</span>
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                     <ArrowRight className="h-3 w-3 rotate-180" aria-hidden />
                     depends on
                   </span>

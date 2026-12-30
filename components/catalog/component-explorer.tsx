@@ -57,11 +57,11 @@ function ComponentCard({
 }) {
   const specs = primarySpecs(component);
   return (
-    <article className="flex h-full flex-col rounded-lg border border-line bg-surface transition-colors hover:border-line-strong">
+    <article className="flex h-full flex-col rounded-md border border-line bg-surface transition-colors hover:border-line-strong">
       <div className="flex-1 space-y-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+            <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
               {getCategoryLabel(component.category)}
             </p>
             <h3 className="mt-1 text-sm font-semibold leading-snug text-ink">
@@ -212,7 +212,7 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 rounded-lg border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-12">
+      <div className="grid gap-3 rounded-md border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-12">
         <div className="relative lg:col-span-4">
           <label htmlFor="catalog-search" className="sr-only">
             Search components by name, manufacturer, or model
@@ -382,8 +382,8 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
         </div>
       )}
 
-      <div className="rounded-lg border border-line bg-surface-subtle p-4">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
+      <div className="rounded-md border border-line bg-surface-subtle p-4">
+        <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
           About this catalog
         </p>
         <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">

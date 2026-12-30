@@ -87,14 +87,14 @@ function TestBlock({
             <summary className="cursor-pointer text-sm font-medium text-ink hover:text-accent">
               {test.title}
               {test.subsystemName ? (
-                <span className="ml-2 font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-ink-faint">
+                <span className="ml-2 font-mono text-[11px] font-normal text-ink-faint">
                   {test.subsystemName}
                 </span>
               ) : null}
             </summary>
             <div className="mt-2 space-y-2.5 text-xs leading-relaxed text-ink-muted">
               <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                   Procedure
                 </p>
                 <ol className="mt-1 list-decimal space-y-1 pl-4">
@@ -104,7 +104,7 @@ function TestBlock({
                 </ol>
               </div>
               <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                   Expected observations
                 </p>
                 <ul className="mt-1 space-y-1">
@@ -114,7 +114,7 @@ function TestBlock({
                 </ul>
               </div>
               <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                   Failure conditions
                 </p>
                 <ul className="mt-1 space-y-1">
@@ -125,7 +125,7 @@ function TestBlock({
               </div>
               {test.troubleshooting.length > 0 ? (
                 <div>
-                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                  <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                     Troubleshooting guidance
                   </p>
                   <ul className="mt-1 space-y-1">
@@ -250,7 +250,7 @@ export function BuildPlanPanel({
                 key={stat.label}
                 className="rounded-md border border-line bg-surface-subtle px-3 py-2"
               >
-                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                   {stat.label}
                 </p>
                 <p className={cn("mt-0.5 text-lg font-semibold", stat.tone)}>{stat.value}</p>
@@ -295,7 +295,7 @@ export function BuildPlanPanel({
       </Card>
 
       {/* Next steps */}
-      <Card className="border-accent/35">
+      <Card>
         <CardHeader className="pb-3 sm:pb-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -357,7 +357,7 @@ export function BuildPlanPanel({
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-ink">{task.title}</p>
                       <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">{task.why}</p>
-                      <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+                      <p className="mt-0.5 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         {task.stageTitle}
                         {task.subsystemName ? ` · ${task.subsystemName}` : ""}
                       </p>
@@ -397,7 +397,7 @@ export function BuildPlanPanel({
                 </ul>
                 {nextSteps.missingPrerequisites.length > 0 ? (
                   <div className="border-t border-line pt-2">
-                    <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                    <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                       Missing prerequisites
                     </p>
                     <ul className="mt-1 space-y-1">
@@ -500,7 +500,7 @@ export function BuildPlanPanel({
                           <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                             {stage.description}
                           </p>
-                          <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+                          <p className="mt-1 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                             {stageInfo?.completedTasks ?? 0}/{stageInfo?.totalTasks ?? 0} tasks ·{" "}
                             {stageInfo?.estimatedDurationHours != null
                               ? `rough estimate ${stageInfo.estimatedDurationHours} h`
@@ -549,7 +549,7 @@ export function BuildPlanPanel({
                                       <span className="block text-xs font-medium text-ink">
                                         {task.title}
                                       </span>
-                                      <span className="mt-0.5 block font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+                                      <span className="mt-0.5 block font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                                         {task.subsystemName ?? "Project-wide"} ·{" "}
                                         {task.estimatedDuration}
                                       </span>
@@ -717,7 +717,7 @@ export function BuildPlanPanel({
                             <Badge tone="outline">{connection.status.replace(/-/g, " ")}</Badge>
                           ) : null}
                         </div>
-                        <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+                        <p className="mt-1 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                           {connection.label}
                         </p>
                         <p className="mt-1">{connection.howToConnect}</p>
@@ -829,7 +829,7 @@ export function BuildPlanPanel({
                   </div>
                   <p className="mt-1.5 text-xs font-medium text-ink">{version.reason}</p>
                   <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">{version.summary}</p>
-                  <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+                  <p className="mt-1 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                     {version.completedTaskCount}/{version.taskCount} tasks completed in this snapshot
                   </p>
                 </li>
@@ -860,7 +860,7 @@ export function BuildPlanPanel({
                       </span>
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-ink-muted">{change.summary}</p>
-                    <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+                    <p className="mt-1 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                       Revision {change.previousRevision ?? "—"} → {change.nextRevision ?? "—"} ·{" "}
                       {change.affectedTaskIds.length} affected ·{" "}
                       {change.unaffectedTaskIds.length} unaffected

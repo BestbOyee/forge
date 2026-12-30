@@ -7,7 +7,7 @@ import type { EngineeringProject } from "@/types/project";
 import { PageHeader } from "@/components/layout/page-header";
 import { Alert } from "@/components/ui/alert";
 import { buttonClasses } from "@/components/ui/button";
-import { Card, SectionLabel } from "@/components/ui/card";
+import { SectionLabel } from "@/components/ui/card";
 import { ProjectCard } from "@/components/projects/project-card";
 import { SuggestedIdeaCard } from "@/components/dashboard/suggested-idea-card";
 import { AccountModeNotice } from "@/components/auth/account-mode-notice";
@@ -21,12 +21,12 @@ function DashboardSkeleton() {
     <div className="animate-pulse space-y-6" aria-hidden>
       <div className="grid gap-3 sm:grid-cols-3">
         {[0, 1, 2].map((index) => (
-          <div key={index} className="h-24 rounded-lg border border-line bg-surface" />
+          <div key={index} className="h-24 rounded-md border border-line bg-surface" />
         ))}
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         {[0, 1, 2].map((index) => (
-          <div key={index} className="h-56 rounded-lg border border-line bg-surface" />
+          <div key={index} className="h-56 rounded-md border border-line bg-surface" />
         ))}
       </div>
     </div>
@@ -35,9 +35,9 @@ function DashboardSkeleton() {
 
 function StatTile({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="rounded-lg border border-line bg-surface p-4">
-      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">{label}</p>
-      <p className="mt-1.5 font-mono text-2xl font-semibold text-ink">{value}</p>
+    <div className="p-4 sm:p-5">
+      <p className="font-mono text-[11px] text-ink-faint">{label}</p>
+      <p className="mt-1.5 font-mono text-2xl font-medium tracking-[-0.02em] text-ink">{value}</p>
       <p className="mt-1 text-xs leading-relaxed text-ink-muted">{hint}</p>
     </div>
   );
@@ -132,11 +132,11 @@ function DashboardViewContent() {
       {projects !== null ? (
         <div className="space-y-10">
           {projects.length === 0 ? (
-            <Card className="relative overflow-hidden">
+            <div className="relative overflow-hidden rounded-md border border-line bg-surface">
               <div className="bg-grid-fade pointer-events-none absolute inset-0" aria-hidden />
               <div className="relative p-6 sm:p-8">
                 <SectionLabel className="text-accent">Welcome to FORGE</SectionLabel>
-                <h2 className="mt-2 max-w-xl text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+                <h2 className="mt-2 max-w-xl text-2xl font-semibold tracking-[-0.02em] text-ink">
                   From imagination to engineering.
                 </h2>
                 <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-muted">
@@ -155,10 +155,10 @@ function DashboardViewContent() {
                   </Link>
                 </div>
               </div>
-            </Card>
+            </div>
           ) : (
             <section aria-label="Project summary">
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid divide-y divide-line overflow-hidden rounded-md border border-line bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0">
                 <StatTile
                   label="Projects"
                   value={String(projects.length)}
@@ -189,7 +189,7 @@ function DashboardViewContent() {
               <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
                 <div>
                   <SectionLabel>Continue building</SectionLabel>
-                  <h2 id="recent-projects-heading" className="mt-1 text-lg font-semibold tracking-tight text-ink">
+                  <h2 id="recent-projects-heading" className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
                     Recent projects
                   </h2>
                 </div>
@@ -213,7 +213,7 @@ function DashboardViewContent() {
             <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
               <div>
                 <SectionLabel>Starter ideas</SectionLabel>
-                <h2 id="starter-ideas-heading" className="mt-1 text-lg font-semibold tracking-tight text-ink">
+                <h2 id="starter-ideas-heading" className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
                   Suggested engineering projects
                 </h2>
               </div>
@@ -234,7 +234,7 @@ function DashboardViewContent() {
 
           <section aria-labelledby="how-forge-works-heading">
             <SectionLabel>How FORGE works</SectionLabel>
-            <h2 id="how-forge-works-heading" className="mt-1 text-lg font-semibold tracking-tight text-ink">
+            <h2 id="how-forge-works-heading" className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
               One workflow, two systems that do different jobs
             </h2>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-muted">
@@ -242,20 +242,20 @@ function DashboardViewContent() {
               deterministic engine calculates costs and checks your constraints. You stay in control
               of what gets built and tested.
             </p>
-            <div className="mt-4 grid gap-4 md:grid-cols-3">
+            <div className="mt-4 grid divide-y divide-line overflow-hidden rounded-md border border-line bg-surface md:grid-cols-3 md:divide-x md:divide-y-0">
               {HOW_FORGE_WORKS.map(({ icon: Icon, step, title, body }) => (
-                <Card key={step} className="p-4 sm:p-5">
+                <article key={step} className="p-4 sm:p-5">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-surface-raised text-accent">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-surface-raised text-ink-muted">
                       <Icon className="h-4 w-4" aria-hidden />
                     </span>
-                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
+                    <span className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                       {step}
                     </span>
                   </div>
                   <h3 className="mt-3 text-sm font-semibold text-ink">{title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{body}</p>
-                </Card>
+                </article>
               ))}
             </div>
           </section>

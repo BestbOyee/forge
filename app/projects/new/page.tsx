@@ -13,7 +13,7 @@ function WizardFallback() {
   return (
     <div className="mx-auto max-w-4xl animate-pulse space-y-4" aria-hidden>
       <div className="h-9 w-full max-w-md rounded bg-surface-raised" />
-      <div className="h-96 rounded-lg border border-line bg-surface" />
+      <div className="h-96 rounded-md border border-line bg-surface" />
     </div>
   );
 }

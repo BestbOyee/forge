@@ -13,7 +13,7 @@ export default function AccountPage() {
       fallback={
         <div className="mx-auto max-w-3xl animate-pulse space-y-4" aria-hidden>
           <div className="h-16 rounded bg-surface-raised" />
-          <div className="h-72 rounded-lg border border-line bg-surface" />
+          <div className="h-72 rounded-md border border-line bg-surface" />
         </div>
       }
     >

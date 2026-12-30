@@ -4,26 +4,31 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --color-canvas: #0a0d11;
-  --color-surface: #11151b;
-  --color-surface-raised: #171c24;
-  --color-surface-subtle: #0d1116;
-  --color-line: #222a35;
-  --color-line-strong: #344152;
-  --color-ink: #e9edf3;
-  --color-ink-muted: #9aa6b6;
-  --color-ink-faint: #8491a3;
-  --color-accent: #ff7a1a;
-  --color-accent-strong: #ff9547;
-  --color-accent-ink: #1c0e03;
-  --color-ok: #3ccf91;
-  --color-ok-soft: #12281f;
-  --color-warn: #f2b544;
-  --color-warn-soft: #2b2312;
-  --color-danger: #f26d6d;
-  --color-danger-soft: #2c1517;
-  --color-info: #6cb6ff;
-  --color-info-soft: #12233a;
+  /* Foundation: deep graphite, layered charcoal, restrained industrial orange. */
+  --color-canvas: #0b0c0e;
+  --color-surface: #121416;
+  --color-surface-raised: #191c20;
+  --color-surface-subtle: #0e1012;
+  --color-line: #24282d;
+  --color-line-strong: #363c44;
+  --color-ink: #eef0f2;
+  --color-ink-muted: #a4abb5;
+  --color-ink-faint: #868e99;
+  --color-accent: #ee7425;
+  --color-accent-strong: #ff8c47;
+  --color-accent-ink: #1b0d03;
+  --color-ok: #43b98a;
+  --color-ok-soft: #11241c;
+  --color-warn: #dca746;
+  --color-warn-soft: #261f12;
+  --color-danger: #e26d6d;
+  --color-danger-soft: #281517;
+  --color-info: #7fa9cf;
+  --color-info-soft: #131d27;
+
+  /* Elevation: popovers and dialogs only. Surfaces rely on borders and layer contrast. */
+  --shadow-panel: 0 1px 0 0 rgb(255 255 255 / 0.025) inset;
+  --shadow-popover: 0 18px 44px -18px rgb(0 0 0 / 0.75), 0 2px 8px rgb(0 0 0 / 0.35);
 }
 
 @layer base {
@@ -42,11 +47,40 @@
     background-color: var(--color-canvas);
     color: var(--color-ink);
     text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  /* Engineering measurements align in columns. */
+  .font-mono {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
   ::selection {
-    background: rgb(255 122 26 / 0.35);
+    background: rgb(238 116 37 / 0.32);
     color: #ffffff;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-color: var(--color-line-strong);
+    background-clip: content-box;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -64,33 +98,32 @@
   }
 }
 
-/* Subtle engineering grid used behind hero sections. */
+/* Subtle engineering grid used behind hero and header panels. */
 @utility bg-grid {
   background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
-  background-size: 44px 44px;
+    linear-gradient(to right, rgb(255 255 255 / 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.03) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
 @utility bg-grid-fade {
   background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse 85% 75% at 50% 0%, black 35%, transparent 78%);
-}
-
-/* Soft engineering glow and grid used behind primary roadmap and blueprint panels. */
-@utility bg-forge-panel {
-  background-image:
-    radial-gradient(58% 95% at 88% 0%, rgb(255 122 26 / 0.12), transparent 68%),
-    radial-gradient(46% 80% at 0% 100%, rgb(108 182 255 / 0.06), transparent 72%),
     linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
     linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
-  background-size: auto, auto, 44px 44px, 44px 44px;
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse 85% 85% at 30% 0%, black 25%, transparent 78%);
 }
 
-/* Thin scrollbars inside chat panels. */
+/* Quiet technical grid for primary reference panels. */
+@utility bg-forge-panel {
+  background-image:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.02), transparent 140px),
+    linear-gradient(to right, rgb(255 255 255 / 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.03) 1px, transparent 1px);
+  background-size: auto, 32px 32px, 32px 32px;
+}
+
+/* Thin scrollbars inside chat and code panels. */
 @utility scrollbar-subtle {
   scrollbar-width: thin;
   scrollbar-color: var(--color-line-strong) transparent;

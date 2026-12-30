@@ -134,7 +134,7 @@ export function SimulationExperimentsPanel({
                   onChange={(event) => onNameChange(event.target.value)}
                   maxLength={120}
                   placeholder="Example: Higher supply voltage"
-                  className="h-8 w-full rounded-md border border-line bg-canvas px-2.5 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/30"
+                  className="h-8 w-full rounded-md border border-line bg-surface-subtle px-2.5 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
                 />
               </div>
               <div className="space-y-1">
@@ -145,7 +145,7 @@ export function SimulationExperimentsPanel({
                   id="experiment-task"
                   value={taskId}
                   onChange={(event) => onTaskChange(event.target.value)}
-                  className="h-8 w-full rounded-md border border-line bg-canvas px-2.5 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/30"
+                  className="h-8 w-full rounded-md border border-line bg-surface-subtle px-2.5 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
                 >
                   <option value="">No task</option>
                   {tasks.map((task) => (
@@ -166,7 +166,7 @@ export function SimulationExperimentsPanel({
                   maxLength={1000}
                   rows={2}
                   placeholder="Example: Increasing the supply voltage will increase the motor's steady-state rotational speed."
-                  className="w-full rounded-md border border-line bg-canvas px-2.5 py-2 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/30"
+                  className="w-full rounded-md border border-line bg-surface-subtle px-2.5 py-2 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
                 />
               </div>
               <div className="space-y-1 md:col-span-2">
@@ -180,7 +180,7 @@ export function SimulationExperimentsPanel({
                   maxLength={2000}
                   rows={2}
                   placeholder="What did you change, and what do you want to remember?"
-                  className="w-full rounded-md border border-line bg-canvas px-2.5 py-2 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/30"
+                  className="w-full rounded-md border border-line bg-surface-subtle px-2.5 py-2 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2 md:col-span-2">
@@ -294,7 +294,7 @@ export function SimulationExperimentsPanel({
                               disabled={disabledBySimulation || disabledByCount}
                               aria-label={`Compare ${experiment.name}`}
                               onChange={(event) => onToggleCompare(experiment, event.target.checked)}
-                              className="h-3.5 w-3.5 accent-[#ff7a1a]"
+                              className="h-3.5 w-3.5 accent-[var(--color-accent)]"
                             />
                             Compare
                           </label>
@@ -512,7 +512,7 @@ export function SimulationExperimentsPanel({
               </div>
             ) : null}
 
-            <details className="rounded-md border border-line bg-canvas px-3 py-2.5">
+            <details className="rounded-md border border-line bg-surface-subtle px-3 py-2.5">
               <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">
                 Assumptions that apply to this comparison
               </summary>

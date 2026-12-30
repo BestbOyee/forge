@@ -108,7 +108,7 @@ function ParameterField({
               step={sliderStep}
               value={Number.isFinite(numeric) ? Math.min(parameter.max!, Math.max(parameter.min!, numeric)) : parameter.min}
               onChange={(event) => onValueChange(parameter.id, Number(event.target.value))}
-              className="w-full accent-[#ff7a1a]"
+              className="w-full accent-[var(--color-accent)]"
             />
           ) : null}
           <div className="flex items-center gap-2">
@@ -124,7 +124,7 @@ function ParameterField({
               onBlur={() => onNumberBlur(parameter)}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? errorId : undefined}
-              className="h-8 w-full rounded-md border border-line bg-canvas px-2.5 font-mono text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/30"
+              className="h-8 w-full rounded-md border border-line bg-surface-subtle px-2.5 font-mono text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
             />
             {parameter.unit ? (
               <span className="shrink-0 font-mono text-[11px] text-ink-faint">{parameter.unit}</span>
@@ -142,7 +142,7 @@ function ParameterField({
           id={inputId}
           value={String(value)}
           onChange={(event) => onValueChange(parameter.id, event.target.value)}
-          className="h-8 w-full rounded-md border border-line bg-canvas px-2.5 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/30"
+          className="h-8 w-full rounded-md border border-line bg-surface-subtle px-2.5 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
         >
           {(parameter.options ?? []).map((option) => (
             <option key={option.value} value={option.value}>
@@ -303,7 +303,7 @@ export function SimulationParametersPanel({
                 {obstacles.map((obstacle, index) => (
                   <li key={obstacle.id} className="rounded border border-line bg-canvas px-2.5 py-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+                      <span className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         Obstacle {index + 1}: ({obstacle.x.toFixed(2)}, {obstacle.y.toFixed(2)}) m · r {obstacle.radius.toFixed(2)} m
                       </span>
                       <button
@@ -332,7 +332,7 @@ export function SimulationParametersPanel({
                               ),
                             )
                           }
-                          className="mt-1 w-full accent-[#ff7a1a]"
+                          className="mt-1 w-full accent-[var(--color-accent)]"
                         />
                       </label>
                       <label className="block text-[11px] text-ink-faint">
@@ -351,7 +351,7 @@ export function SimulationParametersPanel({
                               ),
                             )
                           }
-                          className="mt-1 w-full accent-[#ff7a1a]"
+                          className="mt-1 w-full accent-[var(--color-accent)]"
                         />
                       </label>
                       <label className="block text-[11px] text-ink-faint">
@@ -370,7 +370,7 @@ export function SimulationParametersPanel({
                               ),
                             )
                           }
-                          className="mt-1 w-full accent-[#ff7a1a]"
+                          className="mt-1 w-full accent-[var(--color-accent)]"
                         />
                       </label>
                     </div>

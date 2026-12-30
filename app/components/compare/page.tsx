@@ -20,8 +20,8 @@ export default function ComponentComparePage() {
       <Suspense
         fallback={
           <div className="animate-pulse space-y-4" aria-hidden>
-            <div className="h-32 rounded-lg border border-line bg-surface" />
-            <div className="h-64 rounded-lg border border-line bg-surface" />
+            <div className="h-32 rounded-md border border-line bg-surface" />
+            <div className="h-64 rounded-md border border-line bg-surface" />
           </div>
         }
       >

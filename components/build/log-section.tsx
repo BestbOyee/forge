@@ -305,7 +305,7 @@ export function LogSection({ project, onProjectChange, onNotice }: LogSectionPro
           <Alert tone="info">No build log entries yet. Record your first construction session above.</Alert>
         ) : (
           entries.map((entry) => (
-            <article key={entry.id} className="rounded-lg border border-line bg-surface p-4">
+            <article key={entry.id} className="rounded-md border border-line bg-surface p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-sm font-semibold text-ink">{formatDateTime(entry.occurredAt)}</p>

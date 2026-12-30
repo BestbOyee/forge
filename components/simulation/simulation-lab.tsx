@@ -768,14 +768,14 @@ export function SimulationLab({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4 sm:p-5">
+      <div className="flex flex-col gap-4 rounded-md border border-line bg-surface bg-forge-panel p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <FlaskConical className="h-4 w-4 text-accent" aria-hidden />
               <SectionLabel>Interactive Engineering Simulation Lab</SectionLabel>
             </div>
-            <h2 className="mt-1 text-xl font-semibold tracking-tight text-ink">
+            <h2 className="mt-1.5 text-xl font-semibold tracking-[-0.02em] text-ink">
               Simulate, experiment, and improve before you build
             </h2>
             <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-ink-muted">
@@ -792,7 +792,7 @@ export function SimulationLab({
         <div className="flex flex-wrap items-end gap-3">
           {lockedProject ? (
             <div className="min-w-0">
-              <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-ink-faint">Project</p>
+              <p className="text-[11px] font-mono text-ink-faint">Project</p>
               <p className="mt-1 text-sm font-medium text-ink">
                 {project?.title ?? "No project open"}
               </p>
@@ -804,7 +804,7 @@ export function SimulationLab({
                 aria-label="Project"
                 value={projectId}
                 onChange={(event) => handleProjectChange(event.target.value)}
-                className="mt-1 h-8 w-full rounded-md border border-line bg-canvas px-2.5 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/30"
+                className="mt-1 h-9 w-full rounded-md border border-line bg-surface-subtle px-2.5 pr-8 text-sm text-ink outline-none transition-colors hover:border-line-strong focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
               >
                 <option value="">Standalone (illustrative values)</option>
                 {projects.map((item) => (
@@ -822,7 +822,7 @@ export function SimulationLab({
               value={workbench.subsystemId ?? ""}
               onChange={(event) => handleSubsystemChange(event.target.value)}
               disabled={!project || subsystems.length === 0}
-              className="mt-1 h-8 w-full rounded-md border border-line bg-canvas px-2.5 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/30 disabled:opacity-60"
+              className="mt-1 h-9 w-full rounded-md border border-line bg-surface-subtle px-2.5 pr-8 text-sm text-ink outline-none transition-colors hover:border-line-strong focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15 disabled:opacity-60"
             >
               <option value="">All project components</option>
               {subsystems.map((subsystem) => (
@@ -854,9 +854,9 @@ export function SimulationLab({
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleSimulationSelect(item.id)}
-                className={`rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
+                className={`rounded-md border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 ${
                   active
-                    ? "border-accent/60 bg-accent/10"
+                    ? "border-accent/45 border-l-2 border-l-accent bg-surface-raised"
                     : "border-line bg-surface hover:border-line-strong hover:bg-surface-raised"
                 }`}
               >
@@ -864,7 +864,7 @@ export function SimulationLab({
                   <span className="text-sm font-semibold text-ink">{item.name}</span>
                   {active ? <Badge tone="accent">Active</Badge> : null}
                 </span>
-                <span className="mt-1 block font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+                <span className="mt-1 block font-mono text-[11px] text-ink-faint">
                   {SIMULATION_CATEGORY_LABELS[item.category]} · {SIMULATION_MODEL_KIND_LABELS[item.modelKind]}
                 </span>
                 <span className="mt-1.5 block text-[11px] leading-relaxed text-ink-muted">
@@ -947,8 +947,8 @@ export function SimulationLab({
       />
 
       {/* AI explanation */}
-      <Card className="border-accent/30">
-        <CardHeader className="border-b border-accent/20 pb-3 sm:pb-3">
+      <Card>
+        <CardHeader className="border-b border-line pb-3 sm:pb-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <Bot className="h-4 w-4 text-accent" aria-hidden />
@@ -978,7 +978,7 @@ export function SimulationLab({
               rows={2}
               maxLength={500}
               placeholder="Example: Why does the motor slow down when I increase the load?"
-              className="w-full rounded-md border border-line bg-canvas px-2.5 py-2 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/30"
+              className="w-full rounded-md border border-line bg-surface-subtle px-2.5 py-2 text-sm text-ink outline-none focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/15"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1212,7 +1212,7 @@ export function SimulationLab({
 
                   <div className="mt-3 grid gap-3 lg:grid-cols-2">
                     <section>
-                      <h4 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                      <h4 className="text-xs font-semibold text-ink">
                         Why this is suggested
                       </h4>
                       <ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-ink-muted">
@@ -1222,7 +1222,7 @@ export function SimulationLab({
                       </ul>
                     </section>
                     <section>
-                      <h4 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                      <h4 className="text-xs font-semibold text-ink">
                         Evidence from this run
                       </h4>
                       <dl className="mt-1 grid gap-1">
@@ -1237,7 +1237,7 @@ export function SimulationLab({
                   </div>
 
                   <section className="mt-3">
-                    <h4 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                    <h4 className="text-xs font-semibold text-ink">
                       Trade-offs
                     </h4>
                     <ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-ink-muted">
@@ -1249,7 +1249,7 @@ export function SimulationLab({
 
                   {proposal.parameterRecommendations.length > 0 ? (
                     <section className="mt-3 space-y-1.5">
-                      <h4 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                      <h4 className="text-xs font-semibold text-ink">
                         Model parameter suggestions (not project changes)
                       </h4>
                       {proposal.parameterRecommendations.map((recommendation) => (

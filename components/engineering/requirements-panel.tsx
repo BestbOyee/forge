@@ -61,7 +61,7 @@ function RequirementBlock({
 }) {
   return (
     <div className="rounded-md border border-line bg-surface-subtle p-3.5">
-      <h3 className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-muted">{label}</h3>
+      <h3 className="font-mono text-[11px] tracking-[0.01em] text-ink-muted">{label}</h3>
       <div className="mt-2">
         <BulletList items={items} emptyText={emptyText} />
       </div>
@@ -93,7 +93,7 @@ function ChallengeCard({ challenge, index }: { challenge: EngineeringChallenge; 
           </p>
           <div className="mt-3 grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
             <div>
-              <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+              <p className="mb-1.5 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                 What you will learn
               </p>
               {challenge.whatToLearn.length > 0 ? (
@@ -109,7 +109,7 @@ function ChallengeCard({ challenge, index }: { challenge: EngineeringChallenge; 
               )}
             </div>
             <div>
-              <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+              <p className="mb-1.5 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                 Approaches to try
               </p>
               <ul className="space-y-1">
@@ -171,7 +171,7 @@ export function RequirementsPanel({
       <section aria-labelledby="problem-definition-heading" className="space-y-3">
         <div>
           <SectionLabel>Engineering problem definition</SectionLabel>
-          <h3 id="problem-definition-heading" className="mt-1 text-base font-semibold tracking-tight text-ink">
+          <h3 id="problem-definition-heading" className="mt-1 text-base font-semibold tracking-[-0.01em] text-ink">
             What problem this project solves
           </h3>
         </div>
@@ -183,7 +183,7 @@ export function RequirementsPanel({
           </div>
           <p className="mt-2 text-sm leading-relaxed text-ink">{requirements.problemStatement}</p>
           <div className="mt-3 border-t border-accent/20 pt-3">
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+            <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
               Engineering objective
             </p>
             <p className="mt-1 text-sm font-medium leading-relaxed text-ink">{requirements.objective}</p>
@@ -227,7 +227,7 @@ export function RequirementsPanel({
       <section aria-labelledby="requirement-sources-heading" className="space-y-3">
         <div>
           <SectionLabel>Requirement sources</SectionLabel>
-          <h3 id="requirement-sources-heading" className="mt-1 text-base font-semibold tracking-tight text-ink">
+          <h3 id="requirement-sources-heading" className="mt-1 text-base font-semibold tracking-[-0.01em] text-ink">
             What is known, assumed, and still open
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-ink-faint">
@@ -269,7 +269,7 @@ export function RequirementsPanel({
       <section aria-labelledby="disciplines-heading" className="space-y-3">
         <div>
           <SectionLabel>Discipline analysis</SectionLabel>
-          <h3 id="disciplines-heading" className="mt-1 text-base font-semibold tracking-tight text-ink">
+          <h3 id="disciplines-heading" className="mt-1 text-base font-semibold tracking-[-0.01em] text-ink">
             Engineering disciplines involved
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-ink-faint">
@@ -302,7 +302,7 @@ export function RequirementsPanel({
       <section aria-labelledby="challenges-heading" className="space-y-3">
         <div>
           <SectionLabel>Technical challenges</SectionLabel>
-          <h3 id="challenges-heading" className="mt-1 text-base font-semibold tracking-tight text-ink">
+          <h3 id="challenges-heading" className="mt-1 text-base font-semibold tracking-[-0.01em] text-ink">
             What will be hard, and how to approach it
           </h3>
         </div>

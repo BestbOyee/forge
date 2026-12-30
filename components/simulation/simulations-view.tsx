@@ -14,8 +14,8 @@ import {
 function SimulationsSkeleton() {
   return (
     <div className="animate-pulse space-y-4" aria-hidden>
-      <div className="h-28 rounded-lg border border-line bg-surface" />
-      <div className="h-64 rounded-lg border border-line bg-surface" />
+      <div className="h-28 rounded-md border border-line bg-surface" />
+      <div className="h-64 rounded-md border border-line bg-surface" />
     </div>
   );
 }

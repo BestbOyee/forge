@@ -109,8 +109,8 @@ export function BuildWorkspace({
       {embedded ? null : (
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-accent">Phase 6 · Build Workspace</p>
-            <h2 className="mt-1 text-xl font-semibold tracking-tight text-ink">Build Workspace</h2>
+            <p className="font-mono text-[11px] tracking-[0.08em] text-accent">Phase 6 · Build Workspace</p>
+            <h2 className="mt-1 text-xl font-semibold tracking-[-0.01em] text-ink">Build Workspace</h2>
             <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-muted">
               Move from simulated design to physical construction: follow project stages, record measurements and build logs,
               compare reality with predictions, run tests, troubleshoot, and improve the design with approval.
@@ -136,10 +136,10 @@ export function BuildWorkspace({
                 tabIndex={isActive ? 0 : -1}
                 onClick={() => navigate(section.id)}
                 className={cn(
-                  "-mb-px inline-flex items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                  "-mb-px inline-flex items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                   isActive
-                    ? "border-accent bg-surface-subtle/60 text-ink"
-                    : "border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink",
+                    ? "border-accent bg-surface-raised/50 text-ink"
+                    : "border-transparent text-ink-muted hover:text-ink",
                 )}
               >
                 <Icon className={cn("h-3.5 w-3.5", isActive ? "text-accent" : "text-ink-faint")} aria-hidden />

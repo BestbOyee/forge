@@ -32,6 +32,7 @@ import {
   validateSignUpInput,
 } from "@/lib/auth/validation";
 import { DEMO_PROJECT_ID } from "@/lib/demo/config";
+import { cn } from "@/lib/utils/format";
 import { useAuth } from "./auth-context";
 import { useHydrated } from "./use-hydrated";
 import { GuestImportCard } from "./guest-import-card";
@@ -103,7 +104,7 @@ function AccountViewContent({
     return (
       <div className="mx-auto max-w-3xl animate-pulse space-y-4" aria-hidden>
         <div className="h-16 rounded bg-surface-raised" />
-        <div className="h-72 rounded-lg border border-line bg-surface" />
+        <div className="h-72 rounded-md border border-line bg-surface" />
       </div>
     );
   }
@@ -112,7 +113,6 @@ function AccountViewContent({
     return (
       <div className="mx-auto max-w-3xl">
         <PageHeader
-          eyebrow="Account"
           title="Account"
           description="Public demo workspace. Use the DEMO bar to reset or exit."
         />
@@ -149,7 +149,6 @@ function AccountViewContent({
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
-        eyebrow="Account"
         title="Account"
         description="Continue as a guest, try the public demo, or sign in to save projects to your account."
       />
@@ -214,47 +213,42 @@ function AccountViewContent({
       ) : (
         <>
           {!user || mode === "demo" ? (
-            <div
-              className="mb-4 flex flex-wrap items-center gap-2"
-              role="group"
-              aria-label="Account options"
-            >
-              <button
-                type="button"
-                aria-pressed={mode === "signin"}
-                onClick={() => selectMode("signin")}
-                className={buttonClasses({
-                  variant: mode === "signin" ? "outline" : "ghost",
-                  size: "sm",
-                })}
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <div
+                className="inline-flex flex-wrap gap-0.5 rounded-md border border-line bg-surface-subtle p-1"
+                role="group"
+                aria-label="Account options"
               >
-                <LogIn className="h-3.5 w-3.5" aria-hidden />
-                Sign in
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === "signup"}
-                onClick={() => selectMode("signup")}
-                className={buttonClasses({
-                  variant: mode === "signup" ? "outline" : "ghost",
-                  size: "sm",
+                {(
+                  [
+                    { id: "signin", label: "Sign in", icon: LogIn },
+                    { id: "signup", label: "Create account", icon: UserPlus },
+                    { id: "demo", label: "Demo account", icon: Play },
+                  ] as const
+                ).map(({ id, label, icon: Icon }) => {
+                  const active = mode === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => selectMode(id)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                        active
+                          ? "border-line bg-surface-raised text-ink"
+                          : "border-transparent text-ink-muted hover:bg-surface-raised/50 hover:text-ink",
+                      )}
+                    >
+                      <Icon
+                        className={cn("h-3.5 w-3.5", active ? "text-accent" : "text-ink-faint")}
+                        aria-hidden
+                      />
+                      {label}
+                    </button>
+                  );
                 })}
-              >
-                <UserPlus className="h-3.5 w-3.5" aria-hidden />
-                Create account
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === "demo"}
-                onClick={() => selectMode("demo")}
-                className={buttonClasses({
-                  variant: mode === "demo" ? "outline" : "ghost",
-                  size: "sm",
-                })}
-              >
-                <Play className="h-3.5 w-3.5" aria-hidden />
-                Demo account
-              </button>
+              </div>
               <Link
                 href="/dashboard"
                 className={buttonClasses({ variant: "ghost", size: "sm" })}

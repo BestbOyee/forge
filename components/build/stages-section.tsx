@@ -86,7 +86,7 @@ export function StagesSection({ project, stages, onOpenTask }: StagesSectionProp
               ) : null}
               <div className="grid gap-3 text-sm sm:grid-cols-2">
                 <div>
-                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Required components</p>
+                  <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">Required components</p>
                   {stage.requiredComponents.length === 0 ? (
                     <p className="mt-1 text-xs text-ink-muted">No specific components listed.</p>
                   ) : (
@@ -104,7 +104,7 @@ export function StagesSection({ project, stages, onOpenTask }: StagesSectionProp
                 </div>
                 <div className="space-y-2">
                   <div>
-                    <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Tools & materials</p>
+                    <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">Tools & materials</p>
                     <p className="mt-1 text-xs text-ink-muted">
                       {stage.requiredTools.length > 0 ? `Tools: ${stage.requiredTools.join(", ")}` : "No special tools listed."}
                     </p>
@@ -114,7 +114,7 @@ export function StagesSection({ project, stages, onOpenTask }: StagesSectionProp
                   </div>
                   {stage.prerequisiteStageTitles.length > 0 ? (
                     <div>
-                      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Prerequisite stages</p>
+                      <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">Prerequisite stages</p>
                       <p className="mt-1 text-xs text-ink-muted">{stage.prerequisiteStageTitles.join(", ")}</p>
                     </div>
                   ) : null}
@@ -131,7 +131,7 @@ export function StagesSection({ project, stages, onOpenTask }: StagesSectionProp
                 </div>
               ) : null}
               <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Construction tasks</p>
+                <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">Construction tasks</p>
                 <ul className="mt-2 space-y-2">
                   {stageTasks.length === 0 ? (
                     <li className="text-xs text-ink-muted">No tasks in this stage.</li>

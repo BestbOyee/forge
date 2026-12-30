@@ -78,7 +78,7 @@ function PlaybackBar({
   const showResume = playback.playing || (!atEnd && playback.fraction > 0);
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface-subtle px-3 py-2.5">
-      <span className="mr-1 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
+      <span className="mr-1 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
         Interactive playback
       </span>
       {playback.playing ? (
@@ -112,7 +112,7 @@ function PlaybackBar({
           aria-label="Simulation speed"
           value={playback.speed}
           onChange={(event) => playback.onSpeedChange(Number(event.target.value))}
-          className="h-7 rounded-md border border-line bg-canvas px-1.5 text-xs text-ink"
+          className="h-7 rounded-md border border-line bg-surface-subtle px-1.5 text-xs text-ink"
         >
           <option value={0.5}>0.5×</option>
           <option value={1}>1×</option>
@@ -128,7 +128,7 @@ function PlaybackBar({
           step={0.01}
           value={playback.fraction}
           onChange={(event) => playback.onSeek(Number(event.target.value))}
-          className="w-full accent-[#ff7a1a]"
+          className="w-full accent-[var(--color-accent)]"
         />
         <span className="shrink-0 font-mono text-[11px] text-ink-faint">
           {formatSimulationDuration(playback.playbackSeconds)} / {formatSimulationDuration(playback.totalSeconds)}
@@ -275,7 +275,7 @@ export function SimulationResultsPanel({
 
         {/* Outputs */}
         <section aria-label="Calculated outputs">
-          <h4 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">
+          <h4 className="text-xs font-semibold text-ink">
             Calculated outputs
           </h4>
           <dl className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -305,7 +305,7 @@ export function SimulationResultsPanel({
         {/* Events */}
         {result.events.length > 0 ? (
           <section aria-label="Simulation events">
-            <h4 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">
+            <h4 className="text-xs font-semibold text-ink">
               Events ({result.events.length})
             </h4>
             <ul className="mt-2 max-h-56 space-y-1.5 overflow-y-auto pr-1">

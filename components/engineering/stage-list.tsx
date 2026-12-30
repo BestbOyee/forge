@@ -51,7 +51,7 @@ export function StageList({
                   {stage.status === "completed" ? <CircleCheck className="h-4 w-4" /> : index + 1}
                 </span>
                 <div className="min-w-0">
-                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                  <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                     Stage {index + 1} of {stages.length}
                     {isActive && stage.status === "not-started" ? " · next up" : ""}
                   </p>
@@ -93,7 +93,7 @@ export function StageList({
 
             {stage.prerequisites.length > 0 ? (
               <div className="mt-3">
-                <p className="mb-1 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                <p className="mb-1 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                   Before you start
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -108,7 +108,7 @@ export function StageList({
 
             {stage.completionCriteria.length > 0 ? (
               <div className="mt-3 rounded-md border border-line bg-surface p-3">
-                <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                   <ListChecks className="h-3.5 w-3.5" aria-hidden />
                   Completion criteria
                 </p>
@@ -130,7 +130,7 @@ export function StageList({
             ) : null}
 
             <p className="mt-3 text-xs leading-relaxed text-ink-muted">
-              <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
+              <span className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                 Expected result:
               </span>{" "}
               {stage.expectedResult}

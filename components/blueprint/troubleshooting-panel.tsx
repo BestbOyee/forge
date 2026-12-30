@@ -241,7 +241,7 @@ export function TroubleshootingPanel({
           <div>
             <label
               htmlFor="troubleshooting-problem"
-              className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-faint"
+              className="font-mono text-[11px] tracking-[0.08em] text-ink-faint"
             >
               Describe the problem
             </label>
@@ -545,7 +545,7 @@ export function TroubleshootingPanel({
                 </CardContent>
               </Card>
 
-              <Card className="border-accent/30">
+              <Card>
                 <CardHeader className="pb-3 sm:pb-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">

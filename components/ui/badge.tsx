@@ -5,12 +5,12 @@ export type BadgeTone = "neutral" | "accent" | "ok" | "warn" | "danger" | "info"
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
   neutral: "border-line bg-surface-raised text-ink-muted",
-  accent: "border-accent/35 bg-accent/10 text-accent",
-  ok: "border-ok/30 bg-ok-soft text-ok",
-  warn: "border-warn/30 bg-warn-soft text-warn",
-  danger: "border-danger/30 bg-danger-soft text-danger",
-  info: "border-info/30 bg-info-soft text-info",
-  outline: "border-line-strong bg-transparent text-ink-muted",
+  accent: "border-accent/30 bg-accent/10 text-accent",
+  ok: "border-ok/25 bg-ok-soft text-ok",
+  warn: "border-warn/25 bg-warn-soft text-warn",
+  danger: "border-danger/25 bg-danger-soft text-danger",
+  info: "border-info/25 bg-info-soft text-info",
+  outline: "border-line bg-transparent text-ink-muted",
 };
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -23,7 +23,7 @@ export function Badge({ tone = "neutral", dot = false, className, children, ...p
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em]",
+        "inline-flex items-center gap-1.5 rounded-[4px] border px-1.5 py-0.5 font-mono text-[11px] font-medium leading-4 tracking-[0.01em]",
         TONE_CLASSES[tone],
         className,
       )}

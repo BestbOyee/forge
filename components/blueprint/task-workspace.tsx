@@ -151,7 +151,7 @@ export function TaskWorkspace({
   }
 
   return (
-    <Card className="border-accent/40">
+    <Card>
       <CardHeader className="border-b border-line pb-3 sm:pb-3">
         <div className="min-w-0 flex-1">
           <button
@@ -273,7 +273,7 @@ export function TaskWorkspace({
               if (resources.length === 0) return null;
               return (
                 <div key={kind}>
-                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                  <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                     {RESOURCE_GROUP_LABELS[kind]}
                   </p>
                   <ul className="mt-1 space-y-1">
@@ -289,7 +289,7 @@ export function TaskWorkspace({
                             <span className="block text-xs text-ink-faint">{resource.note}</span>
                           ) : null}
                         </span>
-                        <span className="font-mono text-[11px] uppercase tracking-[0.08em]">
+                        <span className="font-mono text-[11px] tracking-[0.01em]">
                           <ResourceAvailability available={resource.available} />
                         </span>
                       </li>

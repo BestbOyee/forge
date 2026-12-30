@@ -46,23 +46,23 @@ export function FeasibilityChart({ components }: { components: ProjectComponent[
     <figure className="rounded-md border border-line bg-surface-subtle p-3">
       <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-xs font-medium text-ink">Known estimated cost by category</span>
-        <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+        <span className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
           Estimated · catalog sources + AI estimates · USD
         </span>
       </figcaption>
       <div className="h-52 w-full" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#222a35" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#24282d" vertical={false} />
             <XAxis
               dataKey="name"
-              tick={{ fill: "#9aa6b6", fontSize: 11 }}
+              tick={{ fill: "#a4abb5", fontSize: 11 }}
               tickLine={false}
-              axisLine={{ stroke: "#222a35" }}
+              axisLine={{ stroke: "#24282d" }}
               interval={0}
             />
             <YAxis
-              tick={{ fill: "#9aa6b6", fontSize: 11 }}
+              tick={{ fill: "#a4abb5", fontSize: 11 }}
               tickLine={false}
               axisLine={false}
               width={56}
@@ -71,16 +71,16 @@ export function FeasibilityChart({ components }: { components: ProjectComponent[
             <Tooltip
               cursor={{ fill: "rgba(255,255,255,0.04)" }}
               contentStyle={{
-                backgroundColor: "#11151b",
-                border: "1px solid #222a35",
+                backgroundColor: "#121416",
+                border: "1px solid #24282d",
                 borderRadius: 6,
                 fontSize: 12,
-                color: "#e9edf3",
+                color: "#eef0f2",
               }}
-              labelStyle={{ color: "#9aa6b6" }}
+              labelStyle={{ color: "#a4abb5" }}
               formatter={(value) => [formatUsd(Number(Array.isArray(value) ? value[0] : value)), "Known estimate (Estimated)"]}
             />
-            <Bar dataKey="cost" fill="#ff7a1a" radius={[3, 3, 0, 0]} maxBarSize={44} />
+            <Bar dataKey="cost" fill="#ee7425" radius={[3, 3, 0, 0]} maxBarSize={44} />
           </BarChart>
         </ResponsiveContainer>
       </div>

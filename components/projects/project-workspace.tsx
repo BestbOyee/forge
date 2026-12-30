@@ -1301,11 +1301,11 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
             <DisciplineBadge discipline={project.discipline} />
             <ComplexityBadge complexity={project.complexity} />
           </div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">
+          <h1 className="mt-2 text-2xl font-semibold tracking-[-0.01em] text-ink sm:text-[28px]">
             {project.title}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">{project.description}</p>
-          <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+          <p className="mt-2 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
             Created {formatDate(project.createdAt)} · Updated {formatDate(project.updatedAt)} ·{" "}
             {EXPERIENCE_LEVEL_INFO[project.experienceLevel].label}
           </p>
@@ -1698,7 +1698,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
             </div>
             {softwareNeeded.length > 0 ? (
               <div className="rounded-md border border-line bg-surface-subtle p-3.5">
-                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                   Software and environments needed
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1957,7 +1957,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
         {taskAnnouncement}
       </p>
       {/* Phase 7: concise unified project header */}
-      <div className="rounded-lg border border-line bg-surface-subtle/60 p-4 sm:p-5">
+      <div className="rounded-md border border-line bg-surface bg-forge-panel p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/projects"
@@ -1966,7 +1966,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
             My Projects
           </Link>
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+          <span className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
             Created {formatDate(project.createdAt)} · Updated {formatDate(project.updatedAt)}
           </span>
         </div>
@@ -1989,7 +1989,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
             {project.projectMode === "team" ? "Team project" : "Individual project"}
           </Badge>
         </div>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">
+        <h1 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-[28px]">
           {project.title}
         </h1>
         <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-ink-muted">
@@ -2049,10 +2049,10 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                   onClick={() => openPrimaryTab(tab.id)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
                   className={cn(
-                    "-mb-px inline-flex items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                    "-mb-px inline-flex items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                     isActive
-                      ? "border-accent bg-surface-subtle/60 text-ink"
-                      : "border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink",
+                      ? "border-accent bg-surface-raised/50 text-ink"
+                      : "border-transparent text-ink-muted hover:text-ink",
                   )}
                 >
                   <Icon
@@ -2078,7 +2078,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               }
               setAdvancedOpen((value) => !value);
             }}
-            className="mb-1 inline-flex items-center gap-1.5 rounded-md border border-line bg-surface-subtle px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-accent/40 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="mb-1 inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors duration-150 hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
           >
             <ListTree className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
             Advanced tools
@@ -2091,7 +2091,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
         {advancedOpen ? (
           <div
             id="advanced-tools-panel"
-            className="rounded-md border border-line bg-surface-subtle/50 p-2.5"
+            className="rounded-md border border-line bg-surface-subtle p-3"
           >
             <p className="mb-2 text-[11px] leading-relaxed text-ink-faint">
               Direct access to the full engineering tools. The roadmap and blueprint organize the same
@@ -2121,8 +2121,8 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                     className={cn(
                       "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                       isActive
-                        ? "border-accent/50 bg-accent/10 text-ink"
-                        : "border-line bg-surface text-ink-muted hover:border-accent/35 hover:text-ink",
+                        ? "border-accent/40 bg-accent/10 text-ink"
+                        : "border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink",
                     )}
                   >
                     <Icon
@@ -2156,7 +2156,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               })}
               <Link
                 href={`/projects/${project.id}/report`}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-accent/35 hover:text-ink"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors duration-150 hover:border-line-strong hover:text-ink"
               >
                 <ExternalLink className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
                 Open report
@@ -2471,7 +2471,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                   </div>
                   {softwareNeeded.length > 0 ? (
                     <div className="rounded-md border border-line bg-surface-subtle p-3.5">
-                      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         Software and environments needed
                       </p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -2798,13 +2798,13 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               onOpenBuildPlan={() => openLegacyTool("build-plan")}
             />
           ) : (
-            <Card className="border-accent/35">
+            <Card>
               <div className="p-4 sm:p-5">
                 <div className="flex items-center gap-2">
                   <Gauge className="h-4 w-4 text-accent" aria-hidden />
                   <SectionLabel className="text-accent">What to do next</SectionLabel>
                 </div>
-                <h2 className="mt-2 text-base font-semibold tracking-tight text-ink">
+                <h2 className="mt-2 text-base font-semibold tracking-[-0.01em] text-ink">
                   {nextAction.title}
                 </h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
@@ -2934,7 +2934,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
             aria-modal="true"
             aria-labelledby="unsaved-settings-title"
             aria-describedby="unsaved-settings-description"
-            className="w-full max-w-md rounded-lg border border-line bg-surface p-5 shadow-2xl"
+            className="w-full max-w-md rounded-md border border-line bg-surface p-5 shadow-popover"
           >
             <h2 id="unsaved-settings-title" className="text-base font-semibold text-ink">
               Discard unsaved settings changes?

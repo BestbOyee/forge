@@ -54,8 +54,8 @@ export function ChangeImpactPanel({
   );
 
   return (
-    <Card className="border-accent/50 shadow-[0_0_0_1px_rgba(242,179,90,0.08)]">
-      <CardHeader className="border-b border-accent/20 pb-3 sm:pb-3">
+    <Card className="border-accent/40">
+      <CardHeader className="border-b border-line pb-3 sm:pb-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <GitCompareArrows className="h-4 w-4 text-accent" aria-hidden />
@@ -212,7 +212,7 @@ export function ChangeImpactPanel({
                 </div>
                 <p>{report.compatibilityChange.summary}</p>
                 {report.compatibilityChange.affectedResultIds.length > 0 ? (
-                  <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+                  <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                     {report.compatibilityChange.affectedResultIds.length} affected compatibility
                     result{report.compatibilityChange.affectedResultIds.length === 1 ? "" : "s"} will
                     be re-evaluated after approval.

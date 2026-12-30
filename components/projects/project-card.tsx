@@ -31,21 +31,19 @@ export function ProjectCard({
     : { hasBlueprint: false, completedStages: 0, totalStages: 0, percent: 0 };
 
   return (
-    <Card className="flex h-full flex-col">
+    <Card className="flex h-full flex-col transition-colors duration-150 hover:border-line-strong">
       <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <ProjectStatusBadge status={project.status} />
-          <div className="flex flex-wrap gap-1.5">
-            <DisciplineBadge discipline={project.discipline} />
-            <ComplexityBadge complexity={project.complexity} />
-          </div>
+          <DisciplineBadge discipline={project.discipline} />
+          <ComplexityBadge complexity={project.complexity} />
         </div>
 
         <div>
-          <h3 className="text-base font-semibold tracking-tight text-ink">
+          <h3 className="text-[15px] font-semibold leading-snug tracking-[-0.01em] text-ink">
             <Link
               href={`/projects/${project.id}`}
-              className="rounded-sm hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+              className="rounded-sm transition-colors hover:text-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/55"
             >
               {project.title}
             </Link>
@@ -64,7 +62,7 @@ export function ProjectCard({
             ) : (
               <span>Blueprint not generated yet</span>
             )}
-            <span className="font-mono text-ink-faint">{progress.percent}%</span>
+            <span className="font-mono text-[11px] text-ink-faint">{progress.percent}%</span>
           </div>
           <Progress value={progress.percent} label={`${project.title} stage progress`} />
           <p className="flex items-center gap-1.5 text-xs text-ink-faint">
@@ -74,7 +72,7 @@ export function ProjectCard({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5 sm:px-5">
         <Link
           href={`/projects/${project.id}`}
           className={buttonClasses({ variant: "secondary", size: "sm" })}

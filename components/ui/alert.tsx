@@ -8,11 +8,11 @@ const TONE_STYLES: Record<
   AlertTone,
   { box: string; icon: string; Icon: typeof Info }
 > = {
-  info: { box: "border-info/30 bg-info-soft", icon: "text-info", Icon: Info },
-  warn: { box: "border-warn/30 bg-warn-soft", icon: "text-warn", Icon: CircleExclamationPoint },
-  danger: { box: "border-danger/35 bg-danger-soft", icon: "text-danger", Icon: ShieldExclamationPoint },
-  ok: { box: "border-ok/30 bg-ok-soft", icon: "text-ok", Icon: CircleCheck },
-  accent: { box: "border-accent/30 bg-accent/10", icon: "text-accent", Icon: Info },
+  info: { box: "border-line bg-surface-subtle/80", icon: "text-info", Icon: Info },
+  warn: { box: "border-warn/25 bg-warn-soft/70", icon: "text-warn", Icon: CircleExclamationPoint },
+  danger: { box: "border-danger/30 bg-danger-soft/70", icon: "text-danger", Icon: ShieldExclamationPoint },
+  ok: { box: "border-ok/25 bg-ok-soft/70", icon: "text-ok", Icon: CircleCheck },
+  accent: { box: "border-accent/25 bg-accent/10", icon: "text-accent", Icon: Info },
 };
 
 export interface AlertProps {
@@ -32,9 +32,9 @@ export function Alert({ tone = "info", title, children, className, role }: Alert
     >
       <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", icon)} aria-hidden />
       <div className="min-w-0 flex-1">
-        {title ? <p className="font-semibold text-ink">{title}</p> : null}
+        {title ? <p className="font-medium text-ink">{title}</p> : null}
         {children ? (
-          <div className={cn("text-sm leading-relaxed text-ink-muted", title ? "mt-1" : undefined)}>
+          <div className={cn("text-sm leading-relaxed text-ink-muted", title ? "mt-0.5" : undefined)}>
             {children}
           </div>
         ) : null}

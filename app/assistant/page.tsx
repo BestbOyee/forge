@@ -12,8 +12,8 @@ export default function AssistantPage() {
     <Suspense
       fallback={
         <div className="animate-pulse space-y-4" aria-hidden>
-          <div className="h-20 rounded-lg border border-line bg-surface" />
-          <div className="h-[440px] rounded-lg border border-line bg-surface" />
+          <div className="h-20 rounded-md border border-line bg-surface" />
+          <div className="h-[440px] rounded-md border border-line bg-surface" />
         </div>
       }
     >

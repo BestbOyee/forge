@@ -115,12 +115,12 @@ function TaskCompletionToggle({
       <span
         aria-hidden
         className={cn(
-          "flex h-5 w-5 items-center justify-center rounded-sm border transition-colors",
+          "flex h-5 w-5 items-center justify-center rounded-[4px] border transition-colors duration-150",
           step.done
             ? "border-ok/40 bg-ok-soft text-ok"
             : disabled
               ? "cursor-not-allowed border-line bg-surface-raised/50 text-ink-faint"
-              : "border-accent/50 bg-accent/10 text-accent hover:bg-accent/20",
+              : "border-accent/40 bg-accent/5 text-accent hover:border-accent/70 hover:bg-accent/15",
         )}
       >
         {step.done ? <Check className="h-3.5 w-3.5" aria-hidden /> : <CircleDashed className="h-3.5 w-3.5" aria-hidden />}
@@ -179,15 +179,15 @@ export function StageActionPlan({
                 data-task-id={step.id}
                 aria-current={isNext ? "step" : undefined}
                 className={cn(
-                  "rounded-lg border transition-colors",
+                  "rounded-md border transition-colors duration-150",
                   isNext
-                    ? "border-accent/50 bg-accent/[0.045]"
+                    ? "border-accent/35 border-l-2 border-l-accent bg-surface-raised/50"
                     : step.done
-                      ? "border-ok/25 bg-ok-soft/10"
-                      : "border-line bg-surface-subtle/40",
+                      ? "border-line bg-surface-subtle/30"
+                      : "border-line bg-surface-subtle/40 hover:border-line-strong",
                 )}
               >
-                <div className="flex items-start gap-2.5 p-2.5">
+                <div className="flex items-start gap-2.5 p-3">
                   <TaskCompletionToggle
                     step={step}
                     describedBy={`${detailId}-criteria`}
@@ -208,14 +208,14 @@ export function StageActionPlan({
                       <span className="min-w-0">
                         <span
                           className={cn(
-                            "block text-xs font-medium leading-relaxed",
+                            "block text-[13px] font-medium leading-snug",
                             step.done ? "text-ink-muted" : "text-ink",
                           )}
                         >
                           <span className="mr-1.5 font-mono text-[11px] text-ink-faint">{index + 1}.</span>
                           {step.label}
                         </span>
-                        <span className="mt-0.5 block text-xs leading-relaxed text-ink-faint">
+                        <span className="mt-1 block text-xs leading-relaxed text-ink-muted">
                           {step.description}
                         </span>
                         {step.detail && step.detail !== step.description ? (
@@ -232,14 +232,14 @@ export function StageActionPlan({
                         aria-hidden
                       />
                     </button>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
                       <span
                         className={cn(
-                          "rounded px-1.5 py-0.5 font-mono uppercase tracking-[0.08em]",
+                          "rounded-[4px] px-1.5 py-0.5 font-mono text-[11px] tracking-[0.01em]",
                           step.done
                             ? "bg-ok-soft text-ok"
                             : isNext
-                              ? "bg-accent/15 text-accent"
+                              ? "bg-accent/10 text-accent"
                               : "bg-surface-raised text-ink-faint",
                         )}
                       >
@@ -268,10 +268,10 @@ export function StageActionPlan({
                 {isExpanded ? (
                   <div
                     id={detailId}
-                    className="space-y-3 border-t border-line/70 px-2.5 pb-3 pt-2.5 sm:px-3"
+                    className="space-y-3.5 border-t border-line px-3 pb-3.5 pt-3 sm:px-3.5"
                   >
                     <div>
-                      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <p className="font-mono text-[11px] font-medium text-ink-muted">
                         Steps
                       </p>
                       <ol className="mt-1 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-ink-muted">
@@ -281,7 +281,7 @@ export function StageActionPlan({
                       </ol>
                     </div>
                     <div>
-                      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <p className="font-mono text-[11px] font-medium text-ink-muted">
                         Done when
                       </p>
                       <ul className="mt-1 space-y-1">
@@ -431,7 +431,11 @@ export function StageToolWorkbench({
   return (
     <div className="space-y-3">
       {toolOptions.length > 1 ? (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Stage work tools">
+        <div
+          className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md border border-line bg-surface-subtle p-1"
+          role="group"
+          aria-label="Stage work tools"
+        >
           {toolOptions.map((tool) => {
             const info = TOOL_INFO[tool];
             const Icon = info.icon;
@@ -443,10 +447,10 @@ export function StageToolWorkbench({
                 aria-pressed={isActive}
                 onClick={() => setSelectedTool(tool)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                  "inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                   isActive
-                    ? "border-accent/50 bg-accent/10 text-ink"
-                    : "border-line bg-surface-subtle text-ink-muted hover:border-accent/35 hover:text-ink",
+                    ? "border-line bg-surface-raised text-ink"
+                    : "border-transparent text-ink-muted hover:bg-surface-raised/50 hover:text-ink",
                 )}
               >
                 <Icon className={cn("h-3.5 w-3.5", isActive ? "text-accent" : "text-ink-faint")} aria-hidden />
@@ -457,7 +461,7 @@ export function StageToolWorkbench({
         </div>
       ) : null}
 
-      <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+      <div className="flex items-center gap-1.5 font-mono text-[11px] text-ink-faint">
         <ToolIcon className="h-3.5 w-3.5 text-accent" aria-hidden />
         {toolInfo.label}
       </div>
@@ -485,7 +489,7 @@ function NeedChips({
 }) {
   return (
     <div>
-      <p className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+      <p className="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
         <Icon className="h-3.5 w-3.5" aria-hidden />
         {title}
       </p>
@@ -562,7 +566,7 @@ export function StageWorkspace({
             Stage {stage.number} of {roadmap.totalStages}
           </SectionLabel>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">{stage.title}</h2>
+            <h2 className="text-xl font-semibold tracking-[-0.02em] text-ink sm:text-2xl">{stage.title}</h2>
             <Badge tone={STATUS_BADGE_TONE[stage.status]}>
               <StatusGlyph status={stage.status} />
               {STATUS_LABEL[stage.status]}
@@ -583,7 +587,7 @@ export function StageWorkspace({
       </div>
 
       {stage.blockerTitles.length > 0 ? (
-        <div className="flex items-start gap-2 rounded-lg border border-danger/25 bg-danger-soft/30 px-3 py-2.5 text-xs leading-relaxed text-ink-muted">
+        <div className="flex items-start gap-2 rounded-md border border-danger/25 bg-danger-soft/30 px-3 py-2.5 text-xs leading-relaxed text-ink-muted">
           <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" aria-hidden />
           <div>
             <span className="font-medium text-ink">Blocked: </span>
@@ -637,7 +641,7 @@ export function StageWorkspace({
       stage.components.length > 0 ||
       stage.tools.length > 0 ||
       stage.materials.length > 0 ? (
-        <details className="rounded-lg border border-line bg-surface-subtle/60 px-3.5 py-2.5">
+        <details className="rounded-md border border-line bg-surface-subtle/60 px-3.5 py-2.5">
           <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">
             What you need
           </summary>
@@ -658,7 +662,7 @@ export function StageWorkspace({
         </details>
       ) : null}
 
-      <div className="rounded-lg border border-line bg-surface-subtle/60">
+      <div className="rounded-md border border-line bg-surface-subtle/60">
         <button
           type="button"
           aria-expanded={showHelp}

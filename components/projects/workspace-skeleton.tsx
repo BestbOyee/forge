@@ -10,12 +10,12 @@ export function WorkspaceSkeleton() {
       </div>
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-8">
-          <div className="h-56 rounded-lg border border-line bg-surface" />
-          <div className="h-72 rounded-lg border border-line bg-surface" />
+          <div className="h-56 rounded-md border border-line bg-surface" />
+          <div className="h-72 rounded-md border border-line bg-surface" />
         </div>
         <div className="space-y-5 lg:col-span-4">
-          <div className="h-36 rounded-lg border border-line bg-surface" />
-          <div className="h-96 rounded-lg border border-line bg-surface" />
+          <div className="h-36 rounded-md border border-line bg-surface" />
+          <div className="h-96 rounded-md border border-line bg-surface" />
         </div>
       </div>
     </div>

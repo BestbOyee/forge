@@ -29,7 +29,7 @@ import { formatDateTime } from "./shared-ui";
 function ReportSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="report-section break-inside-avoid border-t border-line pt-4">
-      <h2 className="text-base font-semibold tracking-tight text-ink">{title}</h2>
+      <h2 className="text-base font-semibold tracking-[-0.01em] text-ink">{title}</h2>
       <div className="mt-2 space-y-2 text-sm leading-relaxed text-ink-muted">{children}</div>
     </section>
   );
@@ -72,7 +72,7 @@ function ReportComparisonBars({ entries }: { entries: MeasurementComparisonEntry
   ) || 1;
   return (
     <div className="mt-2 space-y-3 rounded-sm border border-line bg-surface-subtle p-3">
-      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+      <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
         Measured vs predicted (same unit; predicted is Estimated)
       </p>
       {comparable.map((entry) => {
@@ -178,8 +178,8 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
     <div className="report-print space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-accent">FORGE engineering project report</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">{report.project.title}</h1>
+          <p className="font-mono text-[11px] tracking-[0.08em] text-accent">FORGE engineering project report</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.01em] text-ink">{report.project.title}</h1>
           <p className="mt-1 text-sm text-ink-muted">
             {report.project.discipline} · {report.project.experienceLevel} · Generated {formatDateTime(report.generatedAt)}
           </p>
@@ -199,7 +199,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
       <p className="rounded-md border border-line bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-ink-muted">{report.disclaimer}</p>
 
       <div className="rounded-md border border-line bg-surface-subtle px-3 py-2.5">
-        <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+        <p className="mb-1.5 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
           Evidence and confidence labels
         </p>
         <EvidenceLegend />
@@ -207,7 +207,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
 
       <div className={`rounded-md border px-4 py-3.5 ${outcomeTone}`}>
         <div className="flex flex-wrap items-center gap-2">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">Final outcome</p>
+          <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">Final outcome</p>
           <Badge tone={report.summary.finalOutcomeStatus === "verified-by-student-tests" ? "ok" : report.summary.finalOutcomeStatus === "tests-failed-or-needs-investigation" ? "danger" : "warn"}>
             {outcomeLabel[report.summary.finalOutcomeStatus]}
           </Badge>

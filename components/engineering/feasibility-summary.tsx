@@ -104,7 +104,7 @@ function MissingList({ label, items }: { label: string; items: string[] }) {
   if (items.length === 0) return null;
   return (
     <div className="mt-1.5">
-      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-warn">{label}</p>
+      <p className="font-mono text-[11px] tracking-[0.01em] text-warn">{label}</p>
       <ul className="mt-1 space-y-1">
         {items.map((item) => (
           <li key={item} className="text-sm leading-relaxed text-ink">
@@ -166,7 +166,7 @@ export function FeasibilitySummary({
             detail="Planning calculation from saved project data; not a physical validation or supplier quote."
           />
         </div>
-        <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+        <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
           Checked {formatDate(report.generatedAt)}
         </p>
       </div>
@@ -243,7 +243,7 @@ export function FeasibilitySummary({
           ) : null}
           {budgetAnalysis && budgetAnalysis.potentiallyUnnecessary.length > 0 ? (
             <div className="mt-2 border-t border-line pt-2">
-              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
+              <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                 Possibly unnecessary spending
               </p>
               <ul className="mt-1 space-y-1">
@@ -434,7 +434,7 @@ export function FeasibilitySummary({
 
           <div className="mt-3 grid gap-3 border-t border-line pt-3 md:grid-cols-2">
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-ok">
+              <p className="font-mono text-[11px] tracking-[0.01em] text-ok">
                 Skills you already have
               </p>
               {skillAssessment.possessedSkills.length > 0 ? (
@@ -450,7 +450,7 @@ export function FeasibilitySummary({
               )}
               {skillAssessment.prerequisites.length > 0 ? (
                 <>
-                  <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
+                  <p className="mt-3 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                     Prerequisite knowledge
                   </p>
                   <ul className="mt-1 space-y-1">
@@ -465,7 +465,7 @@ export function FeasibilitySummary({
             </div>
 
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-info">
+              <p className="font-mono text-[11px] tracking-[0.01em] text-info">
                 Skills to learn
               </p>
               {skillAssessment.skillsToLearn.length > 0 ? (
@@ -482,7 +482,7 @@ export function FeasibilitySummary({
               )}
               {skillAssessment.difficultConcepts.length > 0 ? (
                 <>
-                  <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.1em] text-warn">
+                  <p className="mt-3 font-mono text-[11px] tracking-[0.01em] text-warn">
                     Concepts that may need extra practice
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -499,7 +499,7 @@ export function FeasibilitySummary({
 
           {skillAssessment.learningSequence.length > 0 ? (
             <div className="mt-3 border-t border-line pt-3">
-              <p className="mb-2 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
+              <p className="mb-2 flex items-center gap-1.5 font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                 <ListChecks className="h-3.5 w-3.5" aria-hidden />
                 Suggested learning sequence
               </p>
@@ -586,7 +586,7 @@ export function FeasibilitySummary({
                   className="flex flex-wrap items-start gap-2 rounded-md border border-line bg-surface-subtle px-3 py-2"
                 >
                   <UnresolvedSeverityBadge severity={item.severity} />
-                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
+                  <span className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                     {UNRESOLVED_CATEGORY_LABELS[item.category] ?? item.category}
                   </span>
                   <p className="w-full text-xs leading-relaxed text-ink-muted sm:w-auto sm:flex-1">

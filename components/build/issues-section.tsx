@@ -76,7 +76,7 @@ function IssueCard({
   }
 
   return (
-    <article className="rounded-lg border border-line bg-surface p-4">
+    <article className="rounded-md border border-line bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">

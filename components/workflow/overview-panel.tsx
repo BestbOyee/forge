@@ -63,7 +63,7 @@ export function OverviewPanel({
     <div className="grid gap-4 lg:grid-cols-12">
       <div className="min-w-0 space-y-4 lg:col-span-8">
         {/* Continue your project */}
-        <Card className="border-accent/35">
+        <Card>
           <div className="p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-2">
               <ListChecks className="h-4 w-4 text-accent" aria-hidden />
@@ -77,7 +77,7 @@ export function OverviewPanel({
               )}
             </div>
 
-            <h2 className="mt-2 text-lg font-semibold tracking-tight text-ink sm:text-xl">
+            <h2 className="mt-2 text-lg font-semibold tracking-[-0.01em] text-ink sm:text-xl">
               {topAction ? topAction.title : "All roadmap stages are complete"}
             </h2>
             <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-muted">
@@ -142,7 +142,7 @@ export function OverviewPanel({
                     STRIP_STYLES[stage.status] ?? STRIP_STYLES.upcoming,
                   )}
                 >
-                  <span className="flex items-center justify-between gap-1 font-mono text-[11px] uppercase tracking-[0.1em]">
+                  <span className="flex items-center justify-between gap-1 font-mono text-[11px] tracking-[0.01em]">
                     {String(stage.number).padStart(2, "0")}
                     {stage.status === "completed" ? <CircleCheck className="h-3 w-3" aria-hidden /> : null}
                   </span>

@@ -322,7 +322,7 @@ export function RelationshipMap({
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-ink-muted">
-        <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Legend</span>
+        <span className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">Legend</span>
         {(["compatible", "compatible-with-conditions", "incompatible", "unknown"] as const).map((status) => (
           <span key={status} className="inline-flex items-center gap-1.5">
             <span

@@ -6,22 +6,23 @@ export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "dan
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE_CLASSES =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:pointer-events-none disabled:opacity-45";
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "border-accent bg-accent font-semibold text-accent-ink hover:border-accent-strong hover:bg-accent-strong",
+    "border-accent bg-accent font-semibold text-accent-ink hover:border-accent-strong hover:bg-accent-strong active:bg-accent",
   secondary:
-    "border-line bg-surface-raised text-ink hover:border-line-strong hover:bg-surface",
-  outline: "border-accent/50 bg-accent/10 text-accent hover:border-accent/70 hover:bg-accent/15",
-  ghost: "border-transparent bg-transparent text-ink-muted hover:bg-surface hover:text-ink",
-  danger: "border-danger/40 bg-danger-soft text-danger hover:border-danger/70",
+    "border-line bg-surface text-ink hover:border-line-strong hover:bg-surface-raised",
+  outline:
+    "border-accent/35 bg-transparent text-accent hover:border-accent/60 hover:bg-accent/10",
+  ghost: "border-transparent bg-transparent text-ink-muted hover:bg-surface-raised hover:text-ink",
+  danger: "border-danger/35 bg-transparent text-danger hover:border-danger/60 hover:bg-danger-soft",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-xs",
-  md: "h-9 px-4 text-sm",
-  lg: "h-11 px-5 text-sm",
+  sm: "h-8 px-2.5 text-xs",
+  md: "h-9 px-3.5 text-sm",
+  lg: "h-10 px-4 text-sm",
 };
 
 export function buttonClasses(options: {

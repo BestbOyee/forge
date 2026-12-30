@@ -743,7 +743,7 @@ export function NewProjectWizard() {
                 <SectionLabel>
                   Step {stepNumber} of {STEPS.length}
                 </SectionLabel>
-                <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
+                <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
                   What do you want to build?
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted">
@@ -888,7 +888,7 @@ export function NewProjectWizard() {
                 <SectionLabel>
                   Step {stepNumber} of {STEPS.length}
                 </SectionLabel>
-                <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
+                <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
                   Your constraints
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted">
@@ -1079,7 +1079,7 @@ export function NewProjectWizard() {
                 <SectionLabel>
                   Step {stepNumber} of {STEPS.length}
                 </SectionLabel>
-                <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
+                <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
                   What do you already have?
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted">
@@ -1193,7 +1193,7 @@ export function NewProjectWizard() {
                 <SectionLabel>
                   Step {stepNumber} of {STEPS.length}
                 </SectionLabel>
-                <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
+                <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
                   Clarify your idea
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted">
@@ -1373,7 +1373,7 @@ export function NewProjectWizard() {
                 <SectionLabel>
                   Step {stepNumber} of {STEPS.length}
                 </SectionLabel>
-                <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
+                <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
                   Review your project brief
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted">
@@ -1386,7 +1386,7 @@ export function NewProjectWizard() {
               {reviewRequest ? (
                 <dl className="space-y-3 rounded-md border border-line bg-surface-subtle p-4 text-sm">
                   <div>
-                    <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                    <dt className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                       Project name
                     </dt>
                     <dd className="mt-1 leading-relaxed text-ink">
@@ -1396,7 +1396,7 @@ export function NewProjectWizard() {
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                    <dt className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                       Your idea
                     </dt>
                     <dd className="mt-1 whitespace-pre-wrap leading-relaxed text-ink">
@@ -1405,7 +1405,7 @@ export function NewProjectWizard() {
                   </div>
                   <div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
                     <div>
-                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         Primary discipline
                       </dt>
                       <dd className="mt-1 text-ink">
@@ -1413,7 +1413,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         Project type
                       </dt>
                       <dd className="mt-1 text-ink">
@@ -1421,7 +1421,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         Experience level
                       </dt>
                       <dd className="mt-1 text-ink">
@@ -1429,7 +1429,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         Budget
                       </dt>
                       <dd className="mt-1 text-ink">
@@ -1437,7 +1437,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         Time available
                       </dt>
                       <dd className="mt-1 text-ink">
@@ -1447,7 +1447,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         Tools
                       </dt>
                       <dd className="mt-1 leading-relaxed text-ink-muted">
@@ -1457,7 +1457,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         Materials
                       </dt>
                       <dd className="mt-1 leading-relaxed text-ink-muted">
@@ -1467,7 +1467,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         Software
                       </dt>
                       <dd className="mt-1 leading-relaxed text-ink-muted">
@@ -1477,7 +1477,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         Skills
                       </dt>
                       <dd className="mt-1 leading-relaxed text-ink-muted">
@@ -1489,7 +1489,7 @@ export function NewProjectWizard() {
                   </div>
                   {reviewRequest.desiredOutcome ? (
                     <div className="border-t border-line pt-3">
-                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         Desired outcome
                       </dt>
                       <dd className="mt-1 leading-relaxed text-ink-muted">
@@ -1499,7 +1499,7 @@ export function NewProjectWizard() {
                   ) : null}
                   {reviewClarifications.length > 0 ? (
                     <div className="border-t border-line pt-3">
-                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
                         Your clarification answers
                       </dt>
                       <dd className="mt-2 space-y-2">
@@ -1559,12 +1559,12 @@ export function NewProjectWizard() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <SectionLabel>Review the interpretation</SectionLabel>
-                  <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
+                  <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
                     Check the objective before generating the design
                   </h2>
                 </div>
                 {draftSaved ? (
-                  <span className="rounded-sm border border-ok/30 bg-ok-soft px-2 py-1 font-mono text-[11px] uppercase tracking-[0.08em] text-ok">
+                  <span className="rounded-sm border border-ok/30 bg-ok-soft px-2 py-1 font-mono text-[11px] tracking-[0.01em] text-ok">
                     Draft saved
                   </span>
                 ) : null}

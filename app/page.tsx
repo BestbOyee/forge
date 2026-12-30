@@ -3,7 +3,7 @@ import { ArrowRight, Bot, Compass, Gauge, Play, Plus, UserRound, Wrench } from "
 import { ENGINEERING_DISCIPLINES } from "@/types/engineering";
 import { DISCIPLINE_INFO } from "@/lib/engineering/disciplines";
 import { buttonClasses } from "@/components/ui/button";
-import { Card, SectionLabel } from "@/components/ui/card";
+import { SectionLabel } from "@/components/ui/card";
 
 const WORKFLOW_STEPS = [
   {
@@ -42,20 +42,20 @@ const ENGINE_POINTS = [
 
 export default function HomePage() {
   return (
-    <div className="space-y-10">
-      <section className="relative overflow-hidden rounded-xl border border-line bg-surface">
+    <div className="space-y-12">
+      <section className="relative overflow-hidden rounded-md border border-line bg-surface">
         <div className="bg-grid-fade pointer-events-none absolute inset-0" aria-hidden />
-        <div className="relative px-6 py-10 sm:px-10 sm:py-14 lg:py-16">
+        <div className="relative px-6 py-10 sm:px-10 sm:py-14">
           <SectionLabel className="text-accent">FORGE · Engineering project platform</SectionLabel>
-          <h1 className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight text-ink sm:text-5xl">
+          <h1 className="mt-3 max-w-3xl text-3xl font-semibold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[42px]">
             From imagination to engineering.
           </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-muted">
+          <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-ink-muted sm:text-base">
             FORGE helps students turn rough ideas into real engineering projects, whatever your
             budget, equipment, or experience. AI interprets your idea. A separate deterministic
             engine checks whether it is achievable. You build and test.
           </p>
-          <div className="mt-6 flex flex-wrap items-center gap-2">
+          <div className="mt-7 flex flex-wrap items-center gap-2">
             <Link
               href="/projects/new"
               className={buttonClasses({ variant: "primary", size: "lg" })}
@@ -72,114 +72,118 @@ export default function HomePage() {
             </Link>
             <Link
               href="/dashboard"
-              className={buttonClasses({ variant: "outline", size: "lg" })}
+              className={buttonClasses({ variant: "ghost", size: "lg" })}
             >
               <UserRound className="h-4 w-4" aria-hidden />
               Continue as guest
             </Link>
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
-            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
-              Account
-            </span>
-            <Link
-              href="/account?mode=signin"
-              className="font-medium text-accent underline-offset-2 hover:underline"
-            >
-              Sign in
-            </Link>
-            <span aria-hidden>·</span>
-            <Link
-              href="/account?mode=signup"
-              className="font-medium text-accent underline-offset-2 hover:underline"
-            >
-              Create account
-            </Link>
-            <span aria-hidden>·</span>
-            <span>Guest projects stay in this browser only.</span>
-          </div>
-          <div className="mt-7 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
-              Built for
-            </span>
-            {ENGINEERING_DISCIPLINES.map((discipline) => (
-              <span
-                key={discipline}
-                className="rounded-sm border border-line bg-surface-subtle px-2 py-1 text-xs text-ink-muted"
+
+          <div className="mt-8 grid gap-5 border-t border-line pt-5 sm:grid-cols-[auto_1fr] sm:items-start sm:gap-8">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted">
+              <span className="font-mono text-[11px] text-ink-faint">Account</span>
+              <Link
+                href="/account?mode=signin"
+                className="font-medium text-accent underline-offset-2 hover:underline"
               >
-                {DISCIPLINE_INFO[discipline].label}
-              </span>
-            ))}
+                Sign in
+              </Link>
+              <span aria-hidden className="text-line-strong">·</span>
+              <Link
+                href="/account?mode=signup"
+                className="font-medium text-accent underline-offset-2 hover:underline"
+              >
+                Create account
+              </Link>
+              <span aria-hidden className="text-line-strong">·</span>
+              <span>Guest projects stay in this browser only.</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+              <span className="mr-1 font-mono text-[11px] text-ink-faint">Built for</span>
+              {ENGINEERING_DISCIPLINES.map((discipline) => (
+                <span
+                  key={discipline}
+                  className="rounded-[4px] border border-line bg-surface-subtle px-2 py-0.5 text-[11px] text-ink-muted"
+                >
+                  {DISCIPLINE_INFO[discipline].label}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
       <section aria-labelledby="how-it-works-heading">
-        <SectionLabel>How it works</SectionLabel>
-        <h2
-          id="how-it-works-heading"
-          className="mt-1 text-xl font-semibold tracking-tight text-ink"
-        >
-          An engineering workflow, not a chatbot
-        </h2>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
+        <div className="flex flex-col gap-1">
+          <SectionLabel>How it works</SectionLabel>
+          <h2
+            id="how-it-works-heading"
+            className="text-xl font-semibold tracking-[-0.015em] text-ink"
+          >
+            An engineering workflow, not a chatbot
+          </h2>
+        </div>
+        <div className="mt-4 grid divide-y divide-line overflow-hidden rounded-md border border-line bg-surface md:grid-cols-3 md:divide-x md:divide-y-0">
           {WORKFLOW_STEPS.map(({ number, icon: Icon, title, body }) => (
-            <Card key={number} className="p-5">
+            <article key={number} className="p-5 sm:p-6">
               <div className="flex items-center justify-between">
-                <span className="flex h-9 w-9 items-center justify-center rounded-md border border-line bg-surface-raised text-accent">
+                <span className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-surface-raised text-ink-muted">
                   <Icon className="h-4 w-4" aria-hidden />
                 </span>
-                <span className="font-mono text-xs text-ink-faint">{number}</span>
+                <span className="font-mono text-[11px] text-ink-faint">{number}</span>
               </div>
-              <h3 className="mt-4 text-base font-semibold tracking-tight text-ink">{title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-ink-muted">{body}</p>
-            </Card>
+              <h3 className="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{body}</p>
+            </article>
           ))}
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2" aria-label="How AI and the engineering engine work together">
-        <Card className="border-accent/25 p-5 sm:p-6">
+      <section
+        className="grid gap-8 border-t border-line pt-8 md:grid-cols-2 md:gap-12"
+        aria-label="How AI and the engineering engine work together"
+      >
+        <div className="border-t-2 border-t-accent/60 pt-4">
           <div className="flex items-center gap-2">
             <Bot className="h-4 w-4 text-accent" aria-hidden />
             <SectionLabel className="text-accent">AI layer</SectionLabel>
           </div>
-          <h2 className="mt-2 text-lg font-semibold tracking-tight text-ink">
+          <h2 className="mt-2 text-lg font-semibold tracking-[-0.015em] text-ink">
             AI interprets and explains
           </h2>
           <ul className="mt-3 space-y-2">
             {AI_POINTS.map((point) => (
               <li key={point} className="flex gap-2.5 text-sm leading-relaxed text-ink-muted">
-                <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-accent" aria-hidden />
+                <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-accent/80" aria-hidden />
                 <span>{point}</span>
               </li>
             ))}
           </ul>
-        </Card>
+        </div>
 
-        <Card className="border-info/25 p-5 sm:p-6">
+        <div className="border-t border-t-line pt-4 md:border-t-2 md:border-t-info/50">
           <div className="flex items-center gap-2">
             <Gauge className="h-4 w-4 text-info" aria-hidden />
             <SectionLabel className="text-info">Engineering engine</SectionLabel>
           </div>
-          <h2 className="mt-2 text-lg font-semibold tracking-tight text-ink">
+          <h2 className="mt-2 text-lg font-semibold tracking-[-0.015em] text-ink">
             The engine calculates and checks
           </h2>
           <ul className="mt-3 space-y-2">
             {ENGINE_POINTS.map((point) => (
               <li key={point} className="flex gap-2.5 text-sm leading-relaxed text-ink-muted">
-                <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-info" aria-hidden />
+                <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-info/80" aria-hidden />
                 <span>{point}</span>
               </li>
             ))}
           </ul>
-        </Card>
+        </div>
       </section>
 
-      <section className="flex flex-col items-start justify-between gap-5 rounded-xl border border-line bg-surface p-6 sm:flex-row sm:items-center sm:p-8">
+      <section className="flex flex-col items-start justify-between gap-5 border-y border-line py-8 sm:flex-row sm:items-center">
         <div>
           <SectionLabel>Ready when you are</SectionLabel>
-          <h2 className="mt-1 text-xl font-semibold tracking-tight text-ink">
+          <h2 className="mt-1.5 text-xl font-semibold tracking-[-0.015em] text-ink">
             Have an idea you want to build?
           </h2>
           <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-ink-muted">

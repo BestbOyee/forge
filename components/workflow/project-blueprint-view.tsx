@@ -42,9 +42,9 @@ function Stat({
   tone?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-lg border border-line bg-surface-subtle/80 px-3 py-2.5">
-      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">{label}</p>
-      <p className={cn("mt-1 truncate font-mono text-base font-semibold leading-tight", tone)}>
+    <div className="min-w-0 rounded-md border border-line bg-surface/85 px-3 py-2.5">
+      <p className="font-mono text-[11px] text-ink-faint">{label}</p>
+      <p className={cn("mt-1 truncate font-mono text-base font-medium leading-tight", tone)}>
         {value}
       </p>
       {hint ? <p className="mt-0.5 truncate text-[11px] text-ink-faint">{hint}</p> : null}
@@ -82,7 +82,7 @@ function ChipGroup({
               aria-hidden
             />
             {item}
-            {isMissing ? <span className="font-mono text-[11px] uppercase">missing</span> : null}
+            {isMissing ? <span className="font-mono text-[11px]">missing</span> : null}
           </span>
         );
       })}
@@ -153,11 +153,11 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
   return (
     <div className="space-y-4">
       <Card className="overflow-hidden">
-        <div className="bg-forge-panel border-b border-line bg-surface-subtle/50 p-5 sm:p-6">
+        <div className="bg-forge-panel border-b border-line p-5 sm:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl">
               <SectionLabel className="text-accent">Complete project reference</SectionLabel>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">
+              <h2 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-[26px]">
                 Project blueprint
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
@@ -173,15 +173,15 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
             </div>
           </div>
 
-          <div className="mt-4 rounded-lg border border-line bg-surface/70 px-3 py-2.5">
-            <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+          <div className="mt-4 rounded-md border border-line bg-surface/80 px-3 py-2.5">
+            <p className="mb-1.5 font-mono text-[11px] text-ink-faint">
               Evidence and confidence labels
             </p>
             <EvidenceLegend />
           </div>
 
           <div className="mt-5 grid gap-3 lg:grid-cols-3">
-            <div className="rounded-xl border border-line bg-surface/80 p-4 lg:col-span-2">
+            <div className="rounded-md border border-line bg-surface/85 p-4 lg:col-span-2">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <SectionLabel>Objective</SectionLabel>
@@ -260,7 +260,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
         <Card className="min-w-0 lg:col-span-7">
           <CardHeader className="pb-3 sm:pb-3">
             <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-accent/30 bg-accent/10 text-accent">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-accent/30 bg-accent/10 text-accent">
                 <Cpu className="h-4 w-4" aria-hidden />
               </span>
               <div>
@@ -274,7 +274,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
           </CardHeader>
           <CardContent className="space-y-4">
             {components.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-line px-3 py-3 text-xs text-ink-faint">
+              <p className="rounded-md border border-dashed border-line px-3 py-3 text-xs text-ink-faint">
                 No components selected yet.
               </p>
             ) : (
@@ -289,7 +289,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
                   return (
                     <li
                       key={component.id}
-                      className="rounded-lg border border-line bg-surface-subtle/70 px-3 py-2.5"
+                      className="rounded-md border border-line bg-surface-subtle/70 px-3 py-2.5"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -442,7 +442,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
         <Card className="min-w-0 lg:col-span-5">
           <CardHeader className="pb-3 sm:pb-3">
             <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-info/30 bg-info-soft/50 text-info">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-info/30 bg-info-soft/50 text-info">
                 <ListChecks className="h-4 w-4" aria-hidden />
               </span>
               <div>
@@ -502,7 +502,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
               </div>
             ) : null}
             {knownCost > 0 ? (
-              <div className="grid grid-cols-2 gap-2 rounded-lg border border-line bg-surface/70 px-3 py-2 text-[11px]">
+              <div className="grid grid-cols-2 gap-2 rounded-md border border-line bg-surface/70 px-3 py-2 text-[11px]">
                 <div>
                   <p className="flex items-center gap-1.5 text-ink-faint">
                     Sourced catalog prices <EvidenceLabelBadge label="verified" />
@@ -521,7 +521,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
               <p className="text-xs leading-relaxed text-ink-muted">{budgetAssessment.summary}</p>
             ) : null}
             {unknownCosts.length > 0 ? (
-              <p className="flex items-start gap-2 rounded-lg border border-warn/25 bg-warn-soft/25 px-3 py-2 text-[11px] leading-relaxed text-ink-muted">
+              <p className="flex items-start gap-2 rounded-md border border-warn/25 bg-warn-soft/25 px-3 py-2 text-[11px] leading-relaxed text-ink-muted">
                 <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" aria-hidden />
                 <span>
                   No cost estimate for {unknownCosts.map((item) => item.name).join(", ")}. The total
@@ -535,7 +535,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
         <Card className="min-w-0 lg:col-span-5">
           <CardHeader className="pb-3 sm:pb-3">
             <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface-raised text-ink-muted">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-strong bg-surface-raised text-ink-muted">
                 <Wrench className="h-4 w-4" aria-hidden />
               </span>
               <div>
@@ -586,7 +586,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
         <Card className="min-w-0 lg:col-span-7">
           <CardHeader className="pb-3 sm:pb-3">
             <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-danger/25 bg-danger-soft/40 text-danger">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-danger/25 bg-danger-soft/40 text-danger">
                 <ShieldExclamationPoint className="h-4 w-4" aria-hidden />
               </span>
               <div>
@@ -664,7 +664,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
       <Card>
         <CardHeader className="pb-3 sm:pb-3">
           <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-info/30 bg-info-soft/40 text-info">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-info/30 bg-info-soft/40 text-info">
               <Network className="h-4 w-4" aria-hidden />
             </span>
             <div>
@@ -688,7 +688,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
               components={components}
             />
           ) : (
-            <p className="rounded-lg border border-dashed border-line px-3 py-3 text-xs text-ink-faint">
+            <p className="rounded-md border border-dashed border-line px-3 py-3 text-xs text-ink-faint">
               No subsystems recorded yet.
             </p>
           )}
@@ -707,7 +707,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
                   return (
                     <div
                       key={connection.id}
-                      className="rounded-lg border border-line bg-surface-subtle/70 px-3 py-2.5"
+                      className="rounded-md border border-line bg-surface-subtle/70 px-3 py-2.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-medium text-ink">

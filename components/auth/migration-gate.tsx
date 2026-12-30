@@ -111,12 +111,12 @@ export function MigrationGate() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="migration-title"
-        className="w-full max-w-md rounded-lg border border-line bg-surface p-5 shadow-2xl"
+        className="w-full max-w-md rounded-md border border-line bg-surface p-5 shadow-popover"
       >
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-accent">
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-accent">
           Guest project import
         </p>
-        <h2 id="migration-title" className="mt-1 text-lg font-semibold tracking-tight text-ink">
+        <h2 id="migration-title" className="mt-1.5 text-lg font-semibold tracking-[-0.01em] text-ink">
           {hasOutcome
             ? outcome.failed > 0
               ? "Import incomplete"

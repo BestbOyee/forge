@@ -150,7 +150,7 @@ export function AdaptiveControls({
             />
             <label
               htmlFor="adaptive-outcome"
-              className="mt-2 block font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint"
+              className="mt-2 block font-mono text-[11px] tracking-[0.01em] text-ink-faint"
             >
               Desired outcome
             </label>

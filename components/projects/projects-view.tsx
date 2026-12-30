@@ -20,7 +20,7 @@ function ProjectsSkeleton() {
   return (
     <div className="grid animate-pulse gap-4 md:grid-cols-2 lg:grid-cols-3" aria-hidden>
       {[0, 1, 2].map((index) => (
-        <div key={index} className="h-64 rounded-lg border border-line bg-surface" />
+        <div key={index} className="h-64 rounded-md border border-line bg-surface" />
       ))}
     </div>
   );

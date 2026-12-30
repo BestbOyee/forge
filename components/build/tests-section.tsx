@@ -74,7 +74,7 @@ function TestCard({
     .filter((measurement): measurement is NonNullable<typeof measurement> => measurement != null);
 
   return (
-    <article className="rounded-lg border border-line bg-surface p-4">
+    <article className="rounded-md border border-line bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -123,13 +123,13 @@ function TestCard({
 
       <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
         <div className="rounded-md border border-line bg-surface-subtle p-3">
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Objective and hypothesis</p>
+          <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">Objective and hypothesis</p>
           <p className="mt-1 text-xs leading-relaxed text-ink-muted">{test.objective}</p>
           {test.hypothesis ? <p className="mt-1 text-xs leading-relaxed text-ink-muted"><span className="font-medium text-ink">Hypothesis:</span> {test.hypothesis}</p> : null}
           {test.expectedResults ? <p className="mt-1 text-xs leading-relaxed text-ink-muted"><span className="font-medium text-ink">Expected:</span> {test.expectedResults}</p> : null}
         </div>
         <div className="rounded-md border border-line bg-surface-subtle p-3">
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Procedure and conditions</p>
+          <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">Procedure and conditions</p>
           <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-xs leading-relaxed text-ink-muted">
             {test.procedure.map((step, index) => (
               <li key={`${index}-${step}`}>{step}</li>

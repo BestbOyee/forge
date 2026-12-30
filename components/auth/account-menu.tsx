@@ -93,12 +93,12 @@ export function AccountMenu() {
           setOpen((value) => !value);
         }}
         className={cn(
-          "flex h-9 items-center gap-2 rounded-md border px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+          "flex h-9 items-center gap-2 rounded-md border px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/55",
           isDemo
-            ? "border-warn/50 bg-warn-soft text-ink hover:border-warn/70"
+            ? "border-warn/40 bg-warn-soft text-ink hover:border-warn/60"
             : isGuest
-              ? "border-line bg-surface-raised text-ink hover:border-line-strong"
-              : "border-accent/40 bg-accent/10 text-ink hover:border-accent/60",
+              ? "border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink"
+              : "border-accent/35 bg-accent/10 text-ink hover:border-accent/55",
         )}
       >
         {isDemo ? (
@@ -128,7 +128,7 @@ export function AccountMenu() {
           ref={popupRef}
           id="account-menu-popup"
           role="dialog"
-          className="absolute right-0 z-50 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface p-4 shadow-2xl"
+          className="absolute right-0 z-50 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-md border border-line bg-surface p-4 shadow-popover"
           aria-label={
             isDemo
               ? "Demo account menu"
@@ -139,7 +139,7 @@ export function AccountMenu() {
         >
           {isDemo ? (
             <>
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-warn">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-warn">
                 DEMO session
               </p>
               <p className="mt-1 text-sm font-medium text-ink">Public demo workspace</p>
@@ -160,7 +160,7 @@ export function AccountMenu() {
             </>
           ) : isGuest ? (
             <>
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-faint">
                 Guest mode
               </p>
               <p className="mt-1 text-sm font-medium text-ink">You are using FORGE as a guest.</p>
@@ -188,7 +188,7 @@ export function AccountMenu() {
                 <Link
                   href="/account?mode=demo"
                   onClick={() => setOpen(false)}
-                  className={buttonClasses({ variant: "outline", size: "sm", className: "w-full" })}
+                  className={buttonClasses({ variant: "secondary", size: "sm", className: "w-full" })}
                 >
                   <Play className="h-3.5 w-3.5" aria-hidden />
                   Demo account
@@ -208,7 +208,7 @@ export function AccountMenu() {
             </>
           ) : (
             <>
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-faint">
                 Registered account
               </p>
               <p className="mt-1 break-all text-sm font-medium text-ink">{email}</p>

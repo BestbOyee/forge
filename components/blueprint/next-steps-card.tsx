@@ -25,7 +25,7 @@ export function NextStepsCard({
   const progress = getBlueprintProgress(blueprint.tasks, blueprint.stages);
 
   return (
-    <Card className="border-accent/30">
+    <Card>
       <CardHeader className="pb-3 sm:pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">

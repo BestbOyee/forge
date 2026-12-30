@@ -740,7 +740,7 @@ export function ComponentManager({
           are not live supplier quotes. Applying a compatibility change saves the prior configuration below.
         </p>
         <div className="text-right">
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+          <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
             Known estimated total
           </p>
           <p className="text-base font-semibold text-ink">{formatUsd(summary.knownTotal)}</p>
