@@ -21,13 +21,13 @@ export function SuggestedIdeaCard({ idea }: { idea: SuggestedIdea }) {
         <p className="text-sm leading-relaxed text-ink-muted">{idea.summary}</p>
         <dl className="mt-auto grid grid-cols-2 gap-3 border-t border-line pt-3 text-xs">
           <div>
-            <dt className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+            <dt className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
               Starter budget
             </dt>
             <dd className="mt-0.5 text-ink">~{formatUsd(idea.suggestedBudget)}</dd>
           </div>
           <div>
-            <dt className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+            <dt className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
               Suggested time
             </dt>
             <dd className="mt-0.5 leading-relaxed text-ink-muted">{idea.suggestedTime}</dd>

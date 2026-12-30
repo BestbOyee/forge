@@ -204,7 +204,7 @@ export function ComponentDetail({
               <div>
                 {essentialGroups.map((group) => (
                   <div key={group.section} className="border-t border-line">
-                    <p className="bg-surface-subtle px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint sm:px-5">
+                    <p className="bg-surface-subtle px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint sm:px-5">
                       {group.section}
                     </p>
                     <div>
@@ -228,7 +228,7 @@ export function ComponentDetail({
                     <div className="border-t border-line">
                       {advancedGroups.map((group) => (
                         <div key={group.section} className="border-b border-line last:border-b-0">
-                          <p className="bg-surface-subtle px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint sm:px-5">
+                          <p className="bg-surface-subtle px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint sm:px-5">
                             {group.section}
                           </p>
                           {group.rows.map((row) => (

@@ -125,7 +125,7 @@ export function LogSection({ project, onProjectChange, onNotice }: LogSectionPro
       );
       const saved = await commitProjectChange(onProjectChange, result.project);
       if (!saved) {
-        setError("FORGE could not save this build log entry in your browser. Your previous saved version is unchanged.");
+        setError("FORGE could not save this build log entry. Your previous saved version is unchanged.");
         return;
       }
       const message = "Build log entry saved.";
@@ -152,7 +152,7 @@ export function LogSection({ project, onProjectChange, onNotice }: LogSectionPro
     try {
       const saved = await commitProjectChange(onProjectChange, deleteBuildLogEntry(project, id, nowIso()));
       if (!saved) {
-        setError("FORGE could not save the deletion in your browser. The build log entry is still saved.");
+        setError("FORGE could not save the deletion. The build log entry is still saved.");
         return;
       }
       setNotice("Build log entry deleted.");
@@ -167,7 +167,7 @@ export function LogSection({ project, onProjectChange, onNotice }: LogSectionPro
     <div className="space-y-4">
       <SectionIntro title="Engineering build log">
         Document what you actually built, changed, observed, and plan next. Photographs attach to specific log entries and
-        are stored in this browser with the project. Maximum {MAX_BUILD_LOG_IMAGES} images per entry, each up to{" "}
+        are stored with the project. Maximum {MAX_BUILD_LOG_IMAGES} images per entry, each up to{" "}
         {(MAX_BUILD_LOG_IMAGE_BYTES / 1_000_000).toFixed(1)} MB ({ALLOWED_BUILD_LOG_IMAGE_TYPES.map((type) => type.replace("image/", "").toUpperCase()).join(", ")} only).
       </SectionIntro>
       <InlineError message={error} />
@@ -332,7 +332,7 @@ export function LogSection({ project, onProjectChange, onNotice }: LogSectionPro
                   {entry.attachments.map((attachment) => (
                     <figure key={attachment.id} className="overflow-hidden rounded-md border border-line bg-surface-subtle">
                       <Image src={attachment.dataUrl} alt={attachment.fileName} width={240} height={160} unoptimized className="h-32 w-48 object-cover" />
-                      <figcaption className="truncate px-2 py-1 text-[10px] text-ink-faint">{attachment.fileName}</figcaption>
+                      <figcaption className="truncate px-2 py-1 text-[11px] text-ink-faint">{attachment.fileName}</figcaption>
                     </figure>
                   ))}
                 </div>

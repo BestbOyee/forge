@@ -68,13 +68,13 @@ export function SubsystemList({
 
                 <div className="mt-2 grid gap-2 text-xs leading-relaxed text-ink-muted sm:grid-cols-2">
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                       Function
                     </p>
                     <p className="mt-0.5">{subsystem.function}</p>
                   </div>
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                       Description
                     </p>
                     <p className="mt-0.5">{subsystem.description}</p>
@@ -83,7 +83,7 @@ export function SubsystemList({
 
                 {(subsystem.requiredFunctions ?? []).length > 0 ? (
                   <div className="mt-3">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                       Required functions
                     </p>
                     <ul className="mt-1 space-y-1">
@@ -99,7 +99,7 @@ export function SubsystemList({
 
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                       Associated components
                     </p>
                     {subsystemComponents.length > 0 ? (
@@ -116,7 +116,7 @@ export function SubsystemList({
                   </div>
 
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                       Depends on
                     </p>
                     {subsystemDependencies.length > 0 ? (
@@ -154,7 +154,7 @@ export function SubsystemList({
                   <div className="mt-3 grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
                     {(subsystem.majorChallenges ?? []).length > 0 ? (
                       <div>
-                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                        <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                           Major challenges
                         </p>
                         <ul className="mt-1 space-y-1">
@@ -168,7 +168,7 @@ export function SubsystemList({
                     ) : null}
                     {(subsystem.completionCriteria ?? []).length > 0 ? (
                       <div>
-                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                        <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                           Completion criteria
                         </p>
                         <ul className="mt-1 space-y-1">

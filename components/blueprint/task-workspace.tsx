@@ -237,7 +237,7 @@ export function TaskWorkspace({
           <ol className="mt-2 space-y-2">
             {task.instructions.map((instruction, index) => (
               <li key={index} className="flex gap-2.5 text-sm leading-relaxed text-ink-muted">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-line bg-surface-raised font-mono text-[10px] text-ink-faint">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-line bg-surface-raised font-mono text-[11px] text-ink-faint">
                   {index + 1}
                 </span>
                 <span>{instruction}</span>
@@ -273,7 +273,7 @@ export function TaskWorkspace({
               if (resources.length === 0) return null;
               return (
                 <div key={kind}>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                     {RESOURCE_GROUP_LABELS[kind]}
                   </p>
                   <ul className="mt-1 space-y-1">
@@ -289,7 +289,7 @@ export function TaskWorkspace({
                             <span className="block text-xs text-ink-faint">{resource.note}</span>
                           ) : null}
                         </span>
-                        <span className="font-mono text-[10px] uppercase tracking-[0.08em]">
+                        <span className="font-mono text-[11px] uppercase tracking-[0.08em]">
                           <ResourceAvailability available={resource.available} />
                         </span>
                       </li>
@@ -521,7 +521,7 @@ export function TaskWorkspace({
                     <Badge tone={note.kind === "issue" ? "warn" : "neutral"}>
                       {note.kind === "issue" ? "Issue" : "Note"}
                     </Badge>
-                    <span className="font-mono text-[10px] text-ink-faint">
+                    <span className="font-mono text-[11px] text-ink-faint">
                       {formatDate(note.createdAt)}
                     </span>
                   </div>

@@ -403,4 +403,29 @@ describe("ProjectWorkspace", () => {
       "/projects",
     );
   });
+
+  it("supports arrow-key navigation in the Advanced tools tab list", async () => {
+    await getProjectRepository().save(makeProject());
+    const user = userEvent.setup();
+    render(<ProjectWorkspace projectId="proj-1" />);
+    await screen.findByRole("heading", { level: 1, name: validInterpretation.title });
+
+    await user.click(screen.getByRole("button", { name: /Advanced tools/i }));
+    const firstTab = screen.getByRole("tab", { name: /^Build Plan/ });
+    expect(firstTab).toHaveAttribute("tabindex", "0");
+    expect(firstTab).not.toHaveAttribute("aria-controls");
+    firstTab.focus();
+
+    await user.keyboard("{ArrowRight}");
+    const secondTab = screen.getByRole("tab", { name: /^Build Workspace/ });
+    expect(secondTab).toHaveAttribute("aria-selected", "true");
+    expect(secondTab).toHaveFocus();
+    expect(secondTab).toHaveAttribute("aria-controls", "workspace-panel-build-workspace");
+
+    await user.keyboard("{End}");
+    expect(screen.getByRole("tab", { name: /^Development Roadmap/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
 });

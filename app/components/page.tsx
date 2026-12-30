@@ -18,7 +18,7 @@ export default function ComponentsPage() {
         title="Component Explorer"
         description="Discover engineering parts, check how their specifications were verified, and learn what each value means before you select parts for a project. Browse by discipline, category, interface, or verification status."
         actions={
-          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
             Catalog {CATALOG_VERSION}
           </span>
         }

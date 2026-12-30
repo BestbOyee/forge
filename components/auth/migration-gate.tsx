@@ -113,7 +113,7 @@ export function MigrationGate() {
         aria-labelledby="migration-title"
         className="w-full max-w-md rounded-lg border border-line bg-surface p-5 shadow-2xl"
       >
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-accent">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-accent">
           Guest project import
         </p>
         <h2 id="migration-title" className="mt-1 text-lg font-semibold tracking-tight text-ink">

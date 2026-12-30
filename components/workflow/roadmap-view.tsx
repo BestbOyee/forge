@@ -144,7 +144,7 @@ function TimelineStage({
         >
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-faint">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-faint">
                 Stage {String(stage.number).padStart(2, "0")}
               </span>
               <Badge tone={STATUS_TONES[stage.status]}>
@@ -152,9 +152,9 @@ function TimelineStage({
                 {STATUS_LABELS[stage.status]}
               </Badge>
               {stage.requiredTasksComplete ? (
-                <span className="text-[11px] text-ok">All required tasks complete</span>
+                <span className="text-xs text-ok">All required tasks complete</span>
               ) : (
-                <span className="text-[11px] text-ink-faint">
+                <span className="text-xs text-ink-faint">
                   {pendingSteps} required {pendingSteps === 1 ? "task" : "tasks"} left
                 </span>
               )}
@@ -164,13 +164,13 @@ function TimelineStage({
               <span className="font-medium text-ink">Goal:</span> {stage.objective}
             </p>
             {stage.status === "blocked" && stage.blockerTitles.length > 0 ? (
-              <p className="mt-1 line-clamp-1 text-[11px] text-danger">
+              <p className="mt-1 line-clamp-1 text-xs text-danger">
                 Blocked: {stage.blockerTitles[0]}
               </p>
             ) : null}
             <div className="mt-2.5 flex max-w-md items-center gap-3">
               <Progress value={stage.progressPercent} label={`${stage.title} stage progress`} className="h-1 flex-1" />
-              <span className="w-9 text-right font-mono text-[10px] text-ink-faint">{stage.progressPercent}%</span>
+              <span className="w-9 text-right font-mono text-[11px] text-ink-faint">{stage.progressPercent}%</span>
             </div>
           </div>
           <span className="flex shrink-0 flex-col items-center gap-1 pt-0.5 text-ink-faint">
@@ -178,7 +178,7 @@ function TimelineStage({
               className={cn("h-4 w-4 transition-transform duration-200", expanded && "rotate-180 text-accent")}
               aria-hidden
             />
-            <span className="hidden font-mono text-[9px] uppercase tracking-[0.1em] sm:inline">
+            <span className="hidden font-mono text-[11px] uppercase tracking-[0.1em] sm:inline">
               {expanded ? "Close" : "Open"}
             </span>
           </span>
@@ -207,7 +207,7 @@ function TimelineStage({
             <div className="rounded-lg border border-line bg-surface-subtle/40 p-3.5 sm:p-4">
               <div>
                 <SectionLabel>Do it here</SectionLabel>
-                <p className="mt-0.5 text-[11px] text-ink-faint">
+                <p className="mt-0.5 text-xs text-ink-faint">
                   Complete the work for this stage. Every change saves to this project.
                 </p>
               </div>
@@ -227,7 +227,7 @@ function TimelineStage({
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ok/30 bg-ok-soft/20 px-3.5 py-3">
                 <p className="flex items-center gap-2 text-xs text-ink-muted">
                   <CircleCheck className="h-4 w-4 shrink-0 text-ok" aria-hidden />
-                  All required tasks complete. This phase is complete.
+                  All required tasks complete. This stage is complete.
                 </p>
                 {nextStage ? (
                   <Button size="sm" variant="secondary" onClick={() => onOpenStage(nextStage.id)}>
@@ -239,8 +239,11 @@ function TimelineStage({
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface-subtle/40 px-3.5 py-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-ink">Phase not complete</p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-ink-faint">
+                  <p className="text-xs font-medium text-ink">Stage not complete</p>
+                  <p
+                    id={`stage-${stage.id}-pending-reason`}
+                    className="mt-0.5 text-xs leading-relaxed text-ink-faint"
+                  >
                     Finish {pendingRequired.length} required {pendingRequired.length === 1 ? "task" : "tasks"} first
                     {pendingRequired.length > 0
                       ? `: ${pendingRequired.slice(0, 2).map((step) => step.label).join("; ")}${
@@ -249,9 +252,14 @@ function TimelineStage({
                       : "."}
                   </p>
                 </div>
-                <Button size="sm" variant="secondary" disabled title="Complete all required tasks first">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled
+                  aria-describedby={`stage-${stage.id}-pending-reason`}
+                >
                   <Check className="h-3.5 w-3.5" aria-hidden />
-                  Complete phase
+                  Complete stage
                 </Button>
               </div>
             )}
@@ -321,7 +329,7 @@ export function RoadmapView({
           {topAction ? (
             <div className="flex flex-col gap-3 rounded-lg border border-accent/35 bg-accent/[0.045] p-3.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-accent">Continue your project</p>
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-accent">Continue your project</p>
                 <p className="mt-1 text-sm font-semibold text-ink">{topAction.title}</p>
                 {currentStage?.status === "blocked" && currentStage.blockerTitles[0] ? (
                   <p className="mt-0.5 text-xs text-danger">{currentStage.blockerTitles[0]}</p>

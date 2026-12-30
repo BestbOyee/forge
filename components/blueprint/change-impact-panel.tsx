@@ -194,7 +194,7 @@ export function ChangeImpactPanel({
             {report.compatibilityChange ? (
               <div className="mt-2 space-y-2 text-xs leading-relaxed text-ink-muted">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[10px] text-ink-faint">Before</span>
+                  <span className="font-mono text-[11px] text-ink-faint">Before</span>
                   <Badge tone="neutral">
                     {report.compatibilityChange.before.compatible} compatible ·{" "}
                     {report.compatibilityChange.before.conditional} conditional ·{" "}
@@ -202,7 +202,7 @@ export function ChangeImpactPanel({
                     {report.compatibilityChange.before.unknown} unknown
                   </Badge>
                   <ArrowRight className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
-                  <span className="font-mono text-[10px] text-ink-faint">After</span>
+                  <span className="font-mono text-[11px] text-ink-faint">After</span>
                   <Badge tone="info">
                     {report.compatibilityChange.after.compatible} compatible ·{" "}
                     {report.compatibilityChange.after.conditional} conditional ·{" "}
@@ -212,7 +212,7 @@ export function ChangeImpactPanel({
                 </div>
                 <p>{report.compatibilityChange.summary}</p>
                 {report.compatibilityChange.affectedResultIds.length > 0 ? (
-                  <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                     {report.compatibilityChange.affectedResultIds.length} affected compatibility
                     result{report.compatibilityChange.affectedResultIds.length === 1 ? "" : "s"} will
                     be re-evaluated after approval.
@@ -230,10 +230,10 @@ export function ChangeImpactPanel({
             {report.feasibilityChange ? (
               <div className="mt-2 space-y-2 text-xs leading-relaxed text-ink-muted">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-[10px] text-ink-faint">Before</span>
+                  <span className="font-mono text-[11px] text-ink-faint">Before</span>
                   <OverallStatusBadge status={report.feasibilityChange.beforeStatus} />
                   <ArrowRight className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
-                  <span className="font-mono text-[10px] text-ink-faint">After</span>
+                  <span className="font-mono text-[11px] text-ink-faint">After</span>
                   <OverallStatusBadge status={report.feasibilityChange.afterStatus} />
                 </div>
                 <p>{report.feasibilityChange.summary}</p>

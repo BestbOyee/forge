@@ -38,7 +38,7 @@ function SimulationsViewContent() {
         if (!cancelled) setProjects(list);
       } catch {
         if (!cancelled) {
-          setLoadError("FORGE could not read your saved projects from this browser.");
+          setLoadError("FORGE could not load your saved projects. Reload the page and try again.");
           setProjects([]);
         }
       }
@@ -68,7 +68,7 @@ function SimulationsViewContent() {
       setSaveError(
         caught instanceof ProjectStorageError
           ? caught.message
-          : "FORGE could not save the experiment or design change in this browser.",
+          : "FORGE could not save the experiment or design change.",
       );
       return false;
     }
@@ -85,7 +85,7 @@ function SimulationsViewContent() {
         Simulations run in your browser with validated input ranges and bounded numerical methods.
         Project values load only from linked catalog records or project data; missing values stay
         clearly labeled as illustrative. Saved experiments and approved design changes are stored
-        with your project in this browser.
+        with your project.
       </Alert>
       {loadError ? (
         <Alert tone="danger" role="alert" className="mb-5">

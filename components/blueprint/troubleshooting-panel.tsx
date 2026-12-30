@@ -132,7 +132,7 @@ function DiagnosticList({
             className="rounded-md border border-line bg-surface-subtle px-3 py-2.5"
           >
             <div className="flex gap-2.5">
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-line bg-surface font-mono text-[10px] text-ink-faint">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-line bg-surface font-mono text-[11px] text-ink-faint">
                 {index + 1}
               </span>
               <div className="min-w-0">
@@ -241,7 +241,7 @@ export function TroubleshootingPanel({
           <div>
             <label
               htmlFor="troubleshooting-problem"
-              className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint"
+              className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-faint"
             >
               Describe the problem
             </label>
@@ -289,7 +289,7 @@ export function TroubleshootingPanel({
               <CardTitle>Saved records ({records.length})</CardTitle>
             </div>
             <CardDescription className="text-xs">
-              Stored in this browser with the project.
+              Stored with the project.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -317,7 +317,7 @@ export function TroubleshootingPanel({
                           <Badge tone={record.status === "resolved" ? "ok" : "warn"}>
                             {record.status === "resolved" ? "Resolved" : "Open"}
                           </Badge>
-                          <span className="font-mono text-[10px] text-ink-faint">
+                          <span className="font-mono text-[11px] text-ink-faint">
                             {formatDate(record.createdAt)}
                           </span>
                         </div>
@@ -325,7 +325,7 @@ export function TroubleshootingPanel({
                           {record.problem}
                         </p>
                         {record.source === "deterministic-and-ai" ? (
-                          <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-accent">
+                          <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-accent">
                             <Sparkles className="h-2.5 w-2.5" aria-hidden /> Includes AI suggestions
                           </span>
                         ) : null}

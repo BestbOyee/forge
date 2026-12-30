@@ -23,8 +23,8 @@ export default function RouteError({
       <div className="space-y-2">
         <h1 className="text-xl font-semibold text-ink">Something went wrong on this page</h1>
         <p className="text-sm leading-relaxed text-ink-muted">
-          FORGE hit an unexpected problem. Your saved projects are still in this browser. Try the
-          page again, or return to the dashboard.
+          FORGE hit an unexpected problem. Your saved projects are not changed. Try the page
+          again, or return to the dashboard.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">

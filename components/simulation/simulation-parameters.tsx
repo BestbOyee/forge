@@ -92,7 +92,7 @@ function ParameterField({
         <label htmlFor={inputId} className="text-xs font-medium text-ink">
           {parameter.label}
           {parameter.unit ? (
-            <span className="ml-1 font-mono text-[10px] text-ink-faint">({parameter.unit})</span>
+            <span className="ml-1 font-mono text-[11px] text-ink-faint">({parameter.unit})</span>
           ) : null}
         </label>
         <SourceTag info={source} />
@@ -131,7 +131,7 @@ function ParameterField({
             ) : null}
           </div>
           {hasRange ? (
-            <p className="font-mono text-[10px] text-ink-faint">
+            <p className="font-mono text-[11px] text-ink-faint">
               Valid range: {parameter.min} to {parameter.max} {parameter.unit}
               {parameter.step ? ` · step ${parameter.step}` : ""}
             </p>
@@ -303,7 +303,7 @@ export function SimulationParametersPanel({
                 {obstacles.map((obstacle, index) => (
                   <li key={obstacle.id} className="rounded border border-line bg-canvas px-2.5 py-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                      <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                         Obstacle {index + 1}: ({obstacle.x.toFixed(2)}, {obstacle.y.toFixed(2)}) m · r {obstacle.radius.toFixed(2)} m
                       </span>
                       <button
@@ -316,7 +316,7 @@ export function SimulationParametersPanel({
                       </button>
                     </div>
                     <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
-                      <label className="block text-[10px] text-ink-faint">
+                      <label className="block text-[11px] text-ink-faint">
                         X (m)
                         <input
                           type="range"
@@ -335,7 +335,7 @@ export function SimulationParametersPanel({
                           className="mt-1 w-full accent-[#ff7a1a]"
                         />
                       </label>
-                      <label className="block text-[10px] text-ink-faint">
+                      <label className="block text-[11px] text-ink-faint">
                         Y (m)
                         <input
                           type="range"
@@ -354,7 +354,7 @@ export function SimulationParametersPanel({
                           className="mt-1 w-full accent-[#ff7a1a]"
                         />
                       </label>
-                      <label className="block text-[10px] text-ink-faint">
+                      <label className="block text-[11px] text-ink-faint">
                         Radius (m)
                         <input
                           type="range"

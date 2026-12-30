@@ -70,7 +70,7 @@ function HeaderShell({ pathname }: { pathname: string }) {
           </span>
           <span className="flex flex-col leading-none">
             <span className="font-mono text-sm font-semibold tracking-[0.22em] text-ink">FORGE</span>
-            <span className="mt-1 hidden text-[10px] uppercase tracking-[0.14em] text-ink-faint sm:block">
+            <span className="mt-1 hidden text-[11px] uppercase tracking-[0.14em] text-ink-faint sm:block">
               From imagination to engineering
             </span>
           </span>

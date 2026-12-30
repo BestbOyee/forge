@@ -61,7 +61,7 @@ function RequirementBlock({
 }) {
   return (
     <div className="rounded-md border border-line bg-surface-subtle p-3.5">
-      <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">{label}</h3>
+      <h3 className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-muted">{label}</h3>
       <div className="mt-2">
         <BulletList items={items} emptyText={emptyText} />
       </div>
@@ -93,7 +93,7 @@ function ChallengeCard({ challenge, index }: { challenge: EngineeringChallenge; 
           </p>
           <div className="mt-3 grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
             <div>
-              <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+              <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                 What you will learn
               </p>
               {challenge.whatToLearn.length > 0 ? (
@@ -109,7 +109,7 @@ function ChallengeCard({ challenge, index }: { challenge: EngineeringChallenge; 
               )}
             </div>
             <div>
-              <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+              <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                 Approaches to try
               </p>
               <ul className="space-y-1">
@@ -183,7 +183,7 @@ export function RequirementsPanel({
           </div>
           <p className="mt-2 text-sm leading-relaxed text-ink">{requirements.problemStatement}</p>
           <div className="mt-3 border-t border-accent/20 pt-3">
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
               Engineering objective
             </p>
             <p className="mt-1 text-sm font-medium leading-relaxed text-ink">{requirements.objective}</p>
@@ -243,7 +243,7 @@ export function RequirementsPanel({
                   <Badge tone={style.badge} dot>
                     {REQUIREMENT_SOURCE_LABELS[source]}
                   </Badge>
-                  <span className="font-mono text-[10px] text-ink-faint">{items.length}</span>
+                  <span className="font-mono text-[11px] text-ink-faint">{items.length}</span>
                 </div>
                 <p className="mt-2 text-[11px] leading-relaxed text-ink-faint">
                   {SOURCE_DESCRIPTIONS[source]}

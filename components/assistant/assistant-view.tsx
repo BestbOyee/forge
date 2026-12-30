@@ -78,7 +78,7 @@ function AssistantViewContent() {
           requestedProjectId && list.some((project) => project.id === requestedProjectId);
         setSelectedId(validRequested ? requestedProjectId : (list[0]?.id ?? null));
       } catch {
-        if (!cancelled) setLoadError("FORGE could not read your saved projects from this browser.");
+        if (!cancelled) setLoadError("FORGE could not load your saved projects. Reload the page and try again.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -120,7 +120,7 @@ function AssistantViewContent() {
       setSaveError(
         caught instanceof ProjectStorageError
           ? caught.message
-          : "FORGE could not save the conversation in this browser.",
+          : "FORGE could not save the conversation.",
       );
     }
   }
@@ -168,7 +168,7 @@ function AssistantViewContent() {
               <div className="lg:col-span-4">
                 <label
                   htmlFor="assistant-project-select"
-                  className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint"
+                  className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint"
                 >
                   Project context
                 </label>
@@ -189,7 +189,7 @@ function AssistantViewContent() {
                   <ProjectStatusBadge status={selected.status} />
                   <DisciplineBadge discipline={selected.discipline} />
                   <ComplexityBadge complexity={selected.complexity} />
-                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                     Updated {formatDate(selected.updatedAt)}
                   </span>
                 </div>

@@ -322,7 +322,7 @@ export function RelationshipMap({
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-ink-muted">
-        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">Legend</span>
+        <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Legend</span>
         {(["compatible", "compatible-with-conditions", "incompatible", "unknown"] as const).map((status) => (
           <span key={status} className="inline-flex items-center gap-1.5">
             <span
@@ -368,12 +368,12 @@ export function RelationshipMap({
                     {connection.status ? (
                       <CompatibilityStatusBadge status={connection.status} />
                     ) : (
-                      <span className="rounded-sm border border-line px-1.5 py-0.5 font-mono text-[10px] text-ink-faint">
+                      <span className="rounded-sm border border-line px-1.5 py-0.5 font-mono text-[11px] text-ink-faint">
                         Not evaluated
                       </span>
                     )}
                     {connection.crossSubsystem ? (
-                      <span className="rounded-sm border border-info/30 bg-info-soft px-1.5 py-0.5 font-mono text-[10px] text-info">
+                      <span className="rounded-sm border border-info/30 bg-info-soft px-1.5 py-0.5 font-mono text-[11px] text-info">
                         Cross-subsystem
                       </span>
                     ) : null}

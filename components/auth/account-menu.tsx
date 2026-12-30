@@ -23,17 +23,26 @@ export function AccountMenu() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
   useEffect(() => {
     if (!open) return;
+    const firstFocusable = popupRef.current?.querySelector<HTMLElement>(
+      'a[href], button:not([disabled])',
+    );
+    firstFocusable?.focus();
     function handlePointerDown(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setOpen(false);
       }
     }
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     }
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
@@ -65,9 +74,11 @@ export function AccountMenu() {
   return (
     <div ref={containerRef} className="relative order-2 ml-auto sm:order-3 sm:ml-0">
       <button
+        ref={triggerRef}
         type="button"
-        aria-haspopup="true"
+        aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? "account-menu-popup" : undefined}
         aria-label={
           !resolved
             ? "Account menu"
@@ -114,6 +125,9 @@ export function AccountMenu() {
 
       {open ? (
         <div
+          ref={popupRef}
+          id="account-menu-popup"
+          role="dialog"
           className="absolute right-0 z-50 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface p-4 shadow-2xl"
           aria-label={
             isDemo
@@ -125,7 +139,7 @@ export function AccountMenu() {
         >
           {isDemo ? (
             <>
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-warn">
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-warn">
                 DEMO session
               </p>
               <p className="mt-1 text-sm font-medium text-ink">Public demo workspace</p>
@@ -146,7 +160,7 @@ export function AccountMenu() {
             </>
           ) : isGuest ? (
             <>
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
                 Guest mode
               </p>
               <p className="mt-1 text-sm font-medium text-ink">You are using FORGE as a guest.</p>
@@ -194,7 +208,7 @@ export function AccountMenu() {
             </>
           ) : (
             <>
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
                 Registered account
               </p>
               <p className="mt-1 break-all text-sm font-medium text-ink">{email}</p>

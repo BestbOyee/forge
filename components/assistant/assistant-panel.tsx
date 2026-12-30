@@ -163,7 +163,7 @@ export function AssistantPanel({
 
                 {message.keyPoints && message.keyPoints.length > 0 ? (
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                       Key points
                     </p>
                     <ul className="mt-1 space-y-1">

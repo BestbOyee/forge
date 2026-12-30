@@ -126,7 +126,7 @@ export function ProposalForm({
       );
       const saved = await commitProjectChange(onProjectChange, result.project);
       if (!saved) {
-        setError("FORGE could not save the proposal in your browser. Nothing was changed.");
+        setError("FORGE could not save the proposal. Nothing was changed.");
         return;
       }
       onNotice?.("Design improvement proposal created. Preview its impact and approve it before anything changes in the project.");
@@ -271,7 +271,7 @@ function ProposalCard({
       const result = approveDesignImprovement(project, proposal.id, {}, nowIso());
       const saved = await commitProjectChange(onProjectChange, result.project);
       if (!saved) {
-        setError("FORGE could not save the approved change in your browser. The proposal and project are unchanged.");
+        setError("FORGE could not save the approved change. The proposal and project are unchanged.");
         return;
       }
       setPreview(null);
@@ -295,7 +295,7 @@ function ProposalCard({
         rejectDesignImprovement(project, proposal.id, "Rejected by student", nowIso()),
       );
       if (!saved) {
-        setError("FORGE could not save the rejection in your browser. The proposal is still awaiting a decision.");
+        setError("FORGE could not save the rejection. The proposal is still awaiting a decision.");
         return;
       }
       setPreview(null);
@@ -331,7 +331,7 @@ function ProposalCard({
         ) : null}
         <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">Possible causes</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Possible causes</p>
             <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-ink-muted">
               {proposal.possibleCauses.map((cause) => (
                 <li key={cause}>{cause}</li>
@@ -339,7 +339,7 @@ function ProposalCard({
             </ul>
           </div>
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">Possible trade-offs</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Possible trade-offs</p>
             <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-ink-muted">
               {proposal.tradeOffs.map((item) => (
                 <li key={item}>{item}</li>

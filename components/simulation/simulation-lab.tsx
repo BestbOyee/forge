@@ -490,7 +490,7 @@ export function SimulationLab({
       const updatedProject = saveExperimentToProject(project, experiment);
       const saved = await commitProjectChange(onSaveProject, updatedProject);
       if (!saved) {
-        setSaveError("FORGE could not save the experiment in your browser. Your previous saved version is unchanged.");
+        setSaveError("FORGE could not save the experiment. Your previous saved version is unchanged.");
         return;
       }
       setViewedExperimentId(experiment.id);
@@ -567,7 +567,7 @@ export function SimulationLab({
       const updated = removeExperimentFromProject(project, experimentId);
       const saved = await commitProjectChange(onSaveProject, updated);
       if (!saved) {
-        setSaveError("FORGE could not save the deletion in your browser. The experiment is still saved.");
+        setSaveError("FORGE could not save the deletion. The experiment is still saved.");
         return;
       }
       setCompareIds((previous) => previous.filter((id) => id !== experimentId));
@@ -732,7 +732,7 @@ export function SimulationLab({
       }
       const saved = await commitProjectChange(onSaveProject, updatedProject);
       if (!saved) {
-        setProposalError("FORGE could not save the approved change in your browser. Nothing was applied.");
+        setProposalError("FORGE could not save the approved change. Nothing was applied.");
         return;
       }
       const nextSubsystemId =
@@ -792,7 +792,7 @@ export function SimulationLab({
         <div className="flex flex-wrap items-end gap-3">
           {lockedProject ? (
             <div className="min-w-0">
-              <p className="text-[10px] font-mono uppercase tracking-[0.12em] text-ink-faint">Project</p>
+              <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-ink-faint">Project</p>
               <p className="mt-1 text-sm font-medium text-ink">
                 {project?.title ?? "No project open"}
               </p>
@@ -864,7 +864,7 @@ export function SimulationLab({
                   <span className="text-sm font-semibold text-ink">{item.name}</span>
                   {active ? <Badge tone="accent">Active</Badge> : null}
                 </span>
-                <span className="mt-1 block font-mono text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                <span className="mt-1 block font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                   {SIMULATION_CATEGORY_LABELS[item.category]} · {SIMULATION_MODEL_KIND_LABELS[item.modelKind]}
                 </span>
                 <span className="mt-1.5 block text-[11px] leading-relaxed text-ink-muted">
@@ -1070,7 +1070,7 @@ export function SimulationLab({
                               return (
                                 <li
                                   key={`${followUp.title}-${change.parameter}`}
-                                  className="rounded border border-line bg-canvas px-2 py-1 font-mono text-[10px] text-ink-muted"
+                                  className="rounded border border-line bg-canvas px-2 py-1 font-mono text-[11px] text-ink-muted"
                                 >
                                   {parameter?.label ?? change.parameter} → {String(change.value)}{" "}
                                   {change.unit}

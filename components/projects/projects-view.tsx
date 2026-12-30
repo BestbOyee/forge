@@ -10,7 +10,7 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProjectCard } from "@/components/projects/project-card";
 import { AccountModeNotice } from "@/components/auth/account-mode-notice";
-import { useAuthRevision } from "@/components/auth/auth-context";
+import { useAuth, useAuthRevision } from "@/components/auth/auth-context";
 import {
   getProjectRepository,
   ProjectStorageError,
@@ -32,6 +32,7 @@ export function ProjectsView() {
 }
 
 function ProjectsViewContent() {
+  const { mode } = useAuth();
   const [projects, setProjects] = useState<EngineeringProject[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -46,7 +47,7 @@ function ProjectsViewContent() {
         if (!cancelled) setProjects(list);
       } catch {
         if (!cancelled) {
-          setLoadError("FORGE could not read your saved projects from this browser.");
+          setLoadError("FORGE could not load your saved projects. Reload the page and try again.");
           setProjects([]);
         }
       }
@@ -67,7 +68,7 @@ function ProjectsViewContent() {
       setError(
         caught instanceof ProjectStorageError
           ? caught.message
-          : "FORGE could not delete the project from this browser.",
+          : "FORGE could not delete the project. Try again.",
       );
     } finally {
       setDeletingId(null);
@@ -79,7 +80,11 @@ function ProjectsViewContent() {
       <PageHeader
         eyebrow="Library"
         title="My Projects"
-        description="Every project you started, saved in this browser. Open a workspace to review its blueprint, stages, feasibility report, and assistant."
+        description={
+          mode === "registered"
+            ? "Every project in your account. Open a workspace to review its blueprint, stages, feasibility report, and assistant."
+            : "Every project you started, saved in this browser. Open a workspace to review its blueprint, stages, feasibility report, and assistant."
+        }
         actions={
           <Link href="/projects/new" className={buttonClasses({ variant: "primary" })}>
             <Plus className="h-4 w-4" aria-hidden />

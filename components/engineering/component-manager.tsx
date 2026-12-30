@@ -355,7 +355,7 @@ export function ComponentManager({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs leading-relaxed text-ink-muted">
           Select catalog parts, link AI-proposed parts to structured data, assign subsystems, and
-          re-run the deterministic compatibility engine. Every change stays in this browser and
+          re-run the deterministic compatibility engine. Every change saves with the project and
           keeps prior configurations in history.
         </p>
         <Button size="sm" variant="secondary" loading={rerunning} onClick={onRerun}>
@@ -493,7 +493,7 @@ export function ComponentManager({
                       <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                         {component.purpose}
                       </p>
-                      <p className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-ink-faint">
+                      <p className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-ink-faint">
                         <span>
                           Qty {component.quantity} · Unit{" "}
                           {component.estimatedCost != null ? formatUsd(component.estimatedCost) : "unknown"}
@@ -653,7 +653,7 @@ export function ComponentManager({
                                 )}
                               </dd>
                             ) : (
-                              <dd className="mt-0.5 text-[10px] text-warn">
+                              <dd className="mt-0.5 text-[11px] text-warn">
                                 No source recorded for this value.
                               </dd>
                             )}
@@ -740,7 +740,7 @@ export function ComponentManager({
           are not live supplier quotes. Applying a compatibility change saves the prior configuration below.
         </p>
         <div className="text-right">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
             Known estimated total
           </p>
           <p className="text-base font-semibold text-ink">{formatUsd(summary.knownTotal)}</p>
@@ -802,7 +802,7 @@ export function ComponentManager({
           </ul>
         )}
         <p className={cn("mt-2 text-[11px] leading-relaxed text-ink-faint")}>
-          History is stored in this browser with the project. Restoring keeps the current
+          History is stored with the project. Restoring keeps the current
           configuration as a new history record, so you can go back again.
         </p>
       </div>

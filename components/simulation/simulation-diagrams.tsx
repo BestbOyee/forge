@@ -394,7 +394,7 @@ export function RoverArena({ result, trailIndex = null }: RoverArenaProps) {
     <figure className="rounded-md border border-line bg-surface-subtle p-3">
       <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-xs">
         <span className="font-medium text-ink">Rover arena — top-down view</span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+        <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
           x {fmt(currentX, 2)} m · y {fmt(currentY, 2)} m · heading {fmt((heading * 180) / Math.PI, 0)}°
         </span>
       </figcaption>
@@ -553,7 +553,7 @@ export function TrajectoryDiagram({ result, progress = null }: TrajectoryDiagram
     <figure className="rounded-md border border-line bg-surface-subtle p-3">
       <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-xs">
         <span className="font-medium text-ink">Projectile trajectory</span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+        <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
           range {fmt(range, 2)} m · max height {fmt(maxHeight, 2)} m
         </span>
       </figcaption>

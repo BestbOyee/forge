@@ -12,7 +12,7 @@ export default function NotFound() {
         <p className="font-mono text-xs uppercase tracking-[0.16em] text-accent">404</p>
         <h1 className="text-xl font-semibold text-ink">This page does not exist</h1>
         <p className="text-sm leading-relaxed text-ink-muted">
-          The page may have moved, or the project was deleted from this browser.
+          The page may have moved, or the project is no longer available.
         </p>
       </div>
       <Link href="/dashboard" className={buttonClasses({ variant: "primary" })}>

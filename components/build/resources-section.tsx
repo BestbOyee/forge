@@ -71,7 +71,7 @@ function ComponentRow({
       );
       const saved = await commitProjectChange(onProjectChange, persistInventory(project, inventory));
       if (!saved) {
-        setError("FORGE could not save the inventory update in your browser. Your previous saved version is unchanged.");
+        setError("FORGE could not save the inventory update. Your previous saved version is unchanged.");
         return;
       }
       onNotice?.(`Updated inventory for ${item.name}.`);
@@ -109,7 +109,7 @@ function ComponentRow({
       );
       const saved = await commitProjectChange(onProjectChange, result.project);
       if (!saved) {
-        setError("FORGE could not save the substitution proposal in your browser. Nothing was changed.");
+        setError("FORGE could not save the substitution proposal. Nothing was changed.");
         return;
       }
       onNotice?.(`Substitution proposal created for ${option.title}. Preview and approve it in the proposals list below. Nothing changed yet.`);
@@ -228,7 +228,7 @@ function MaterialRow({
       );
       const saved = await commitProjectChange(onProjectChange, persistInventory(project, inventory));
       if (!saved) {
-        setError("FORGE could not save the material update in your browser. Your previous saved version is unchanged.");
+        setError("FORGE could not save the material update. Your previous saved version is unchanged.");
         return;
       }
       onNotice?.(`Updated material ${item.name}.`);
@@ -255,7 +255,7 @@ function MaterialRow({
       );
       const saved = await commitProjectChange(onProjectChange, result.project);
       if (!saved) {
-        setError("FORGE could not save the material substitution proposal in your browser. Nothing was changed.");
+        setError("FORGE could not save the material substitution proposal. Nothing was changed.");
         return;
       }
       onNotice?.(`Material substitution proposal created for ${option.title}. Preview and approve it below.`);
@@ -303,7 +303,7 @@ function MaterialRow({
               const inventory = updateMaterialInventory(workspace.inventory, item.id, { quantityAvailable: 0 }, nowIso());
               const saved = await commitProjectChange(onProjectChange, persistInventory(project, inventory));
               if (!saved) {
-                setError("FORGE could not mark the material unavailable in your browser. Your previous saved version is unchanged.");
+                setError("FORGE could not mark the material unavailable. Your previous saved version is unchanged.");
                 return;
               }
               setAvailable("0");
@@ -353,7 +353,7 @@ function ToolRow({
       const inventory = updateToolInventory(workspace.inventory, item.id, { available, alternativeToolSuitable }, nowIso());
       const saved = await commitProjectChange(onProjectChange, persistInventory(project, inventory));
       if (!saved) {
-        setError("FORGE could not save the tool update in your browser. Your previous saved version is unchanged.");
+        setError("FORGE could not save the tool update. Your previous saved version is unchanged.");
         return;
       }
       onNotice?.(`Updated tool ${item.name}.`);
@@ -380,7 +380,7 @@ function ToolRow({
       );
       const saved = await commitProjectChange(onProjectChange, result.project);
       if (!saved) {
-        setError("FORGE could not save the tool substitution proposal in your browser. Nothing was changed.");
+        setError("FORGE could not save the tool substitution proposal. Nothing was changed.");
         return;
       }
       onNotice?.(`Tool substitution proposal created for ${option.title}. Preview and approve it below.`);
@@ -476,7 +476,7 @@ export function ResourcesSection({ project, onProjectChange, onNotice }: Resourc
             }`}
           >
             {id === "components" ? <Package className="h-3.5 w-3.5" aria-hidden /> : <Wrench className="h-3.5 w-3.5" aria-hidden />}
-            {label} <span className="font-mono text-[10px] text-ink-faint">{count}</span>
+            {label} <span className="font-mono text-[11px] text-ink-faint">{count}</span>
           </button>
         ))}
       </div>

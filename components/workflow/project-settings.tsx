@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Cog, FileText, Save } from "lucide-react";
 import type { EngineeringProject } from "@/types/project";
 import { DISCIPLINE_INFO, EXPERIENCE_LEVEL_INFO } from "@/lib/engineering/disciplines";
+import { useAuth } from "@/components/auth/auth-context";
+import { useHydrated } from "@/components/auth/use-hydrated";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,21 +42,48 @@ export interface ProjectSettingsSaveOutcome {
 export function ProjectSettings({
   project,
   onSave,
+  onDirtyChange,
 }: {
   project: EngineeringProject;
   onSave: (
     patch: ProjectSettingsPatch,
   ) => Promise<ProjectSettingsSaveResult | ProjectSettingsSaveOutcome>;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const { ready, mode } = useAuth();
+  const hydrated = useHydrated();
+  const resolvedMode = hydrated && ready ? mode : "guest";
+  const savedBudget = project.budget != null ? String(project.budget) : "";
+  const savedTools = project.availableTools.join("\n");
+  const savedMaterials = project.availableMaterials.join("\n");
   const [title, setTitle] = useState(project.title);
   const [objective, setObjective] = useState(project.objective);
   const [desiredOutcome, setDesiredOutcome] = useState(project.desiredOutcome);
-  const [budget, setBudget] = useState(project.budget != null ? String(project.budget) : "");
-  const [tools, setTools] = useState(project.availableTools.join("\n"));
-  const [materials, setMaterials] = useState(project.availableMaterials.join("\n"));
+  const [budget, setBudget] = useState(savedBudget);
+  const [tools, setTools] = useState(savedTools);
+  const [materials, setMaterials] = useState(savedMaterials);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dirty =
+    title !== project.title ||
+    objective !== project.objective ||
+    desiredOutcome !== project.desiredOutcome ||
+    budget !== savedBudget ||
+    tools !== savedTools ||
+    materials !== savedMaterials;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  useEffect(() => {
+    return () => onDirtyChange?.(false);
+  }, [onDirtyChange]);
+
+  const saveErrorFallback =
+    resolvedMode === "registered"
+      ? "FORGE could not save the project settings to your account. Check your connection and try again."
+      : "FORGE could not save the project settings. Check browser storage and try again.";
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,24 +124,25 @@ export function ProjectSettings({
       outcome = {
         status: "error",
         error:
-          caught instanceof Error && caught.message
-            ? caught.message
-            : "FORGE could not save the project settings. Check browser storage and try again.",
+          caught instanceof Error && caught.message ? caught.message : saveErrorFallback,
       };
     } finally {
       setSaving(false);
     }
     if (outcome.status === "saved") {
+      setTitle(cleanTitle);
+      setObjective(cleanObjective);
+      setDesiredOutcome(desiredOutcome.trim());
+      setBudget(parsedBudget != null ? String(parsedBudget) : "");
+      setTools(splitList(tools).join("\n"));
+      setMaterials(splitList(materials).join("\n"));
       setNotice("Project settings saved.");
     } else if (outcome.status === "pending-approval") {
       setNotice(
         "Review the change-impact report above. Approve it to update the project, build plan, and feasibility, or cancel to keep the current settings.",
       );
     } else {
-      setError(
-        outcome.error ??
-          "FORGE could not save the project settings. Check browser storage and try again.",
-      );
+      setError(outcome.error ?? saveErrorFallback);
     }
   }
 
@@ -232,7 +262,12 @@ export function ProjectSettings({
               >
                 Reset
               </Button>
-              <span className="font-mono text-[10px] text-ink-faint">
+              {dirty ? (
+                <span role="status" className="text-xs font-medium text-warn">
+                  Unsaved changes
+                </span>
+              ) : null}
+              <span className="font-mono text-[11px] text-ink-faint">
                 Updated {formatDateTime(project.updatedAt)}
               </span>
             </div>
@@ -257,14 +292,26 @@ export function ProjectSettings({
               className={buttonClasses({ variant: "secondary", size: "sm" })}
             >
               <FileText className="h-3.5 w-3.5" aria-hidden />
-              Open printable report
+              Open report
             </Link>
           </CardContent>
         </Card>
-        <Alert tone="info" title="Local browser storage">
-          This project is saved in this browser only. Editing settings updates the same local record. Clearing
-          browser data removes it.
-        </Alert>
+        {resolvedMode === "registered" ? (
+          <Alert tone="ok" title="Cloud account">
+            This project is saved to your account. Editing settings updates the saved record for
+            this account.
+          </Alert>
+        ) : resolvedMode === "demo" ? (
+          <Alert tone="warn" title="DEMO session">
+            This project is saved in the isolated demo workspace in this browser. Reset demo
+            restores the example project.
+          </Alert>
+        ) : (
+          <Alert tone="info" title="Local browser storage">
+            This project is saved in this browser only. Editing settings updates the same local
+            record. Clearing browser data removes it.
+          </Alert>
+        )}
       </div>
     </div>
   );

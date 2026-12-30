@@ -173,7 +173,7 @@ describe("SimulationLab UI", () => {
     render(<SimulationLab projects={[project]} lockedProject onSaveProject={() => false} />);
     await user.type(screen.getByLabelText(/Experiment name/), "Unsaved run");
     await user.click(screen.getByRole("button", { name: /Save experiment/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/could not save the experiment in your browser/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not save the experiment\./i);
     expect(screen.queryByText("Experiment saved")).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Experiment name/)).toHaveValue("Unsaved run");
   });

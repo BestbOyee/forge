@@ -79,7 +79,7 @@ describe("Phase 6 Build Workspace UI", () => {
     spy.mockRestore();
 
     expect(
-      await screen.findByText(/could not save this measurement in your browser/i),
+      await screen.findByText(/could not save this measurement\./i),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Recorded Unsaved voltage/)).not.toBeInTheDocument();
     expect(await screen.findByText("Changes not saved")).toBeInTheDocument();

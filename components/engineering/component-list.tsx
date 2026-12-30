@@ -31,7 +31,7 @@ export function ComponentList({
 
   return (
     <div>
-      <div className="hidden grid-cols-12 gap-3 border-y border-line bg-surface-subtle px-5 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint sm:grid">
+      <div className="hidden grid-cols-12 gap-3 border-y border-line bg-surface-subtle px-5 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint sm:grid">
         <span className="col-span-5">Component</span>
         <span className="col-span-1">Qty</span>
         <span className="col-span-2">Unit estimate</span>
@@ -57,7 +57,7 @@ export function ComponentList({
                 <div className="col-span-2 sm:col-span-5">
                   <p className="text-sm font-medium text-ink">{component.name}</p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                       {COMPONENT_CATEGORY_LABELS[component.category]}
                     </p>
                     {subsystemName ? (
@@ -68,13 +68,13 @@ export function ComponentList({
                   </div>
                 </div>
                 <div className="sm:col-span-1">
-                  <span className="mr-1 font-mono text-[10px] uppercase text-ink-faint sm:hidden">
+                  <span className="mr-1 font-mono text-[11px] uppercase text-ink-faint sm:hidden">
                     Qty
                   </span>
                   <span className="text-sm text-ink">{component.quantity}</span>
                 </div>
                 <div className="sm:col-span-2">
-                  <span className="mr-1 font-mono text-[10px] uppercase text-ink-faint sm:hidden">
+                  <span className="mr-1 font-mono text-[11px] uppercase text-ink-faint sm:hidden">
                     Unit
                   </span>
                   <span className="text-sm text-ink">
@@ -82,7 +82,7 @@ export function ComponentList({
                   </span>
                 </div>
                 <div className="sm:col-span-2">
-                  <span className="mr-1 font-mono text-[10px] uppercase text-ink-faint sm:hidden">
+                  <span className="mr-1 font-mono text-[11px] uppercase text-ink-faint sm:hidden">
                     Line
                   </span>
                   <span className={cn("text-sm", lineTotal != null ? "text-ink" : "text-ink-faint")}>
@@ -159,7 +159,7 @@ export function ComponentList({
           against real datasheets and suppliers.
         </p>
         <div className="text-right">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
             Known estimated total
           </p>
           <p className="text-base font-semibold text-ink">{formatUsd(summary.knownTotal)}</p>

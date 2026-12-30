@@ -580,7 +580,7 @@ test.describe("FORGE Phase 8 browser workflows", () => {
       };
     });
     await page.getByRole("button", { name: "Save measurement" }).click();
-    await expect(page.getByText(/could not save this measurement in your browser/i)).toBeVisible();
+    await expect(page.getByText(/could not save this measurement\./i)).toBeVisible();
     await expect(page.getByText(/Recorded Recovered voltage/)).toHaveCount(0);
     expect((await readProjects(page))[0].buildWorkspace?.measurements ?? []).toHaveLength(0);
     await page.evaluate(() => {

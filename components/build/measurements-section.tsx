@@ -87,7 +87,7 @@ export function MeasurementsSection({ project, onProjectChange, onNotice }: Meas
       );
       const saved = await commitProjectChange(onProjectChange, result.project);
       if (!saved) {
-        setError("FORGE could not save this measurement in your browser. Your previous saved version is unchanged.");
+        setError("FORGE could not save this measurement. Your previous saved version is unchanged.");
         return;
       }
       const message = `Recorded ${result.measurement.name}: ${formatMeasurementValue(result.measurement.value, result.measurement.unit)}.`;
@@ -109,7 +109,7 @@ export function MeasurementsSection({ project, onProjectChange, onNotice }: Meas
     try {
       const saved = await commitProjectChange(onProjectChange, deleteMeasurement(project, id, nowIso()));
       if (!saved) {
-        setError("FORGE could not save the deletion in your browser. The measurement is still saved.");
+        setError("FORGE could not save the deletion. The measurement is still saved.");
         return;
       }
       setNotice("Measurement deleted. Linked records no longer reference it.");

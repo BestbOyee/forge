@@ -161,14 +161,14 @@ export function MiniLineChart({
             <title>{`${point.value} ${unit}`}</title>
           </circle>
         ))}
-        <text x={padding} y={14} className="fill-current text-[10px] text-ink-faint">
+        <text x={padding} y={14} className="fill-current text-[11px] text-ink-faint">
           {max} {unit}
         </text>
-        <text x={padding} y={height - 4} className="fill-current text-[10px] text-ink-faint">
+        <text x={padding} y={height - 4} className="fill-current text-[11px] text-ink-faint">
           {min} {unit}
         </text>
       </svg>
-      <div className="mt-1 flex justify-between text-[10px] text-ink-faint">
+      <div className="mt-1 flex justify-between text-[11px] text-ink-faint">
         <span>{formatDateTime(points[0]?.timestamp)}</span>
         <span>{formatDateTime(points[points.length - 1]?.timestamp)}</span>
       </div>
@@ -186,7 +186,7 @@ export function AiAnalysisView({ analysis }: { analysis: BuildAssistantResponse 
       <p className="text-sm leading-relaxed text-ink">{analysis.summary}</p>
       {analysis.knownFacts.length > 0 ? (
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">What is known</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">What is known</p>
           <ul className="mt-1.5 list-disc space-y-1 pl-4 text-sm leading-relaxed text-ink-muted">
             {analysis.knownFacts.map((fact) => (
               <li key={fact}>{fact}</li>
@@ -196,7 +196,7 @@ export function AiAnalysisView({ analysis }: { analysis: BuildAssistantResponse 
       ) : null}
       {analysis.missingInformation.length > 0 ? (
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">Information still missing</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Information still missing</p>
           <ul className="mt-1.5 list-disc space-y-1 pl-4 text-sm leading-relaxed text-ink-muted">
             {analysis.missingInformation.map((item) => (
               <li key={item}>{item}</li>
@@ -206,7 +206,7 @@ export function AiAnalysisView({ analysis }: { analysis: BuildAssistantResponse 
       ) : null}
       {analysis.possibleCauses.length > 0 ? (
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">Possible explanations</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Possible explanations</p>
           <ul className="mt-2 space-y-2">
             {analysis.possibleCauses.map((cause) => (
               <li key={cause.title} className="rounded-md border border-line bg-surface px-3 py-2">
@@ -221,7 +221,7 @@ export function AiAnalysisView({ analysis }: { analysis: BuildAssistantResponse 
         </div>
       ) : null}
       <div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">Suggested diagnostic steps</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Suggested diagnostic steps</p>
         <ol className="mt-2 space-y-2">
           {analysis.diagnosticSteps.map((step, index) => (
             <li key={`${step.title}-${index}`} className="rounded-md border border-line bg-surface px-3 py-2.5">
@@ -242,7 +242,7 @@ export function AiAnalysisView({ analysis }: { analysis: BuildAssistantResponse 
         </ol>
       </div>
       <div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">Recommended next steps</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Recommended next steps</p>
         <ul className="mt-1.5 list-disc space-y-1 pl-4 text-sm leading-relaxed text-ink-muted">
           {analysis.recommendations.map((item) => (
             <li key={item}>{item}</li>
@@ -251,7 +251,7 @@ export function AiAnalysisView({ analysis }: { analysis: BuildAssistantResponse 
       </div>
       {analysis.evidence.length > 0 ? (
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
             Evidence from your project records (deterministic)
           </p>
           <dl className="mt-1.5 space-y-1 text-xs">

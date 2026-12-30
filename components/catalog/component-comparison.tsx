@@ -411,11 +411,11 @@ function ComponentComparisonContent({
                 <p className="mt-1 text-xs text-ink-faint">Loading your saved projects…</p>
               ) : projects.length === 0 ? (
                 <p className="mt-1 text-xs text-ink-faint">
-                  No saved projects in this browser yet. Create one to see project-dependent fit.
+                  No saved projects yet. Create one to see project-dependent fit.
                 </p>
               ) : selectedProjectId && !selectedProject ? (
                 <p className="mt-1 text-xs text-warn">
-                  That project is not saved in this browser. Showing general comparison only.
+                  That project is no longer available. Showing general comparison only.
                 </p>
               ) : (
                 <p className="mt-1 text-xs text-ink-faint">
@@ -530,7 +530,7 @@ function ComponentComparisonContent({
                   )}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                       {getCategoryLabel(component.category)}
                     </p>
                     <CatalogVerificationBadge status={component.verificationStatus} />
@@ -548,7 +548,7 @@ function ComponentComparisonContent({
 
                   <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 text-xs">
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                         Interfaces
                       </dt>
                       <dd className="mt-0.5 text-ink-muted">
@@ -556,7 +556,7 @@ function ComponentComparisonContent({
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                         Programming
                       </dt>
                       <dd className="mt-0.5 text-ink-muted">
@@ -564,7 +564,7 @@ function ComponentComparisonContent({
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                         Reference price
                       </dt>
                       <dd className="mt-0.5 text-ink-muted">
@@ -574,7 +574,7 @@ function ComponentComparisonContent({
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                         Verification
                       </dt>
                       <dd className="mt-0.5 text-ink-muted">
@@ -597,7 +597,7 @@ function ComponentComparisonContent({
                       </p>
                     ) : (
                       <div className="mt-3 space-y-1.5 rounded-md border border-line bg-surface-subtle px-2.5 py-2">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                        <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                           Fit with this project
                         </p>
                         <p className="text-xs leading-relaxed text-ink-muted">{fit.summary}</p>
@@ -622,7 +622,7 @@ function ComponentComparisonContent({
 
                   {component.compatibilityConstraints.length > 0 ? (
                     <div className="mt-3">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Known compatibility considerations
                       </p>
                       <ul className="mt-1 space-y-1">
@@ -694,7 +694,7 @@ function ComponentComparisonContent({
                   <tr className="border-y border-line bg-surface-subtle">
                     <th
                       scope="col"
-                      className="w-56 px-4 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint"
+                      className="w-56 px-4 py-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint"
                     >
                       Property
                     </th>
@@ -780,7 +780,7 @@ function ComponentComparisonContent({
                         <th
                           scope="colgroup"
                           colSpan={sameRoleComponents.length + 1}
-                          className="px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint"
+                          className="px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint"
                         >
                           {group.section}
                         </th>

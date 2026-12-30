@@ -46,7 +46,7 @@ export function FeasibilityChart({ components }: { components: ProjectComponent[
     <figure className="rounded-md border border-line bg-surface-subtle p-3">
       <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-xs font-medium text-ink">Known estimated cost by category</span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+        <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
           Estimated · catalog sources + AI estimates · USD
         </span>
       </figcaption>

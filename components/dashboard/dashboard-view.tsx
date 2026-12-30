@@ -36,7 +36,7 @@ function DashboardSkeleton() {
 function StatTile({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-lg border border-line bg-surface p-4">
-      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">{label}</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">{label}</p>
       <p className="mt-1.5 font-mono text-2xl font-semibold text-ink">{value}</p>
       <p className="mt-1 text-xs leading-relaxed text-ink-muted">{hint}</p>
     </div>
@@ -81,7 +81,7 @@ function DashboardViewContent() {
         const list = await getProjectRepository().list();
         if (!cancelled) setProjects(list);
       } catch {
-        if (!cancelled) setError("FORGE could not read your saved projects from this browser.");
+        if (!cancelled) setError("FORGE could not load your saved projects. Reload the page and try again.");
       }
     })();
     return () => {
@@ -176,7 +176,7 @@ function DashboardViewContent() {
                   hint="Blueprints ready or currently in progress."
                 />
                 <StatTile
-                  label="Build stages"
+                  label="Stages"
                   value={`${progressTotals.completed} / ${progressTotals.total}`}
                   hint="Stages you marked complete across all projects."
                 />
@@ -249,7 +249,7 @@ function DashboardViewContent() {
                     <span className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-surface-raised text-accent">
                       <Icon className="h-4 w-4" aria-hidden />
                     </span>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
                       {step}
                     </span>
                   </div>

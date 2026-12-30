@@ -78,7 +78,7 @@ function PlaybackBar({
   const showResume = playback.playing || (!atEnd && playback.fraction > 0);
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface-subtle px-3 py-2.5">
-      <span className="mr-1 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+      <span className="mr-1 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
         Interactive playback
       </span>
       {playback.playing ? (
@@ -130,7 +130,7 @@ function PlaybackBar({
           onChange={(event) => playback.onSeek(Number(event.target.value))}
           className="w-full accent-[#ff7a1a]"
         />
-        <span className="shrink-0 font-mono text-[10px] text-ink-faint">
+        <span className="shrink-0 font-mono text-[11px] text-ink-faint">
           {formatSimulationDuration(playback.playbackSeconds)} / {formatSimulationDuration(playback.totalSeconds)}
         </span>
       </div>
@@ -286,7 +286,7 @@ export function SimulationResultsPanel({
                   {formatOutputValue(output.value, output.unit)}
                 </dd>
                 {output.note ? (
-                  <p className="mt-1 text-[10px] leading-relaxed text-ink-faint">{output.note}</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-ink-faint">{output.note}</p>
                 ) : null}
               </div>
             ))}
@@ -313,7 +313,7 @@ export function SimulationResultsPanel({
                 <li key={event.id} className="rounded border border-line bg-surface-subtle px-2.5 py-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium text-ink">{event.label}</span>
-                    <span className="font-mono text-[10px] text-ink-faint">t = {event.time.toFixed(2)} s</span>
+                    <span className="font-mono text-[11px] text-ink-faint">t = {event.time.toFixed(2)} s</span>
                   </div>
                   <p className="mt-0.5 leading-relaxed text-ink-muted">{event.detail}</p>
                 </li>
@@ -342,7 +342,7 @@ export function SimulationResultsPanel({
                     <code className="mt-1 block whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-accent">
                       {equation.expression}
                     </code>
-                    <p className="mt-1 text-[10px] leading-relaxed text-ink-faint">
+                    <p className="mt-1 text-[11px] leading-relaxed text-ink-faint">
                       {equation.variables
                         .map((variable) => `${variable.symbol}: ${variable.meaning}${variable.unit ? ` (${variable.unit})` : ""}`)
                         .join(" · ")}

@@ -727,6 +727,7 @@ FORGE supports guest, registered, and demo sessions without changing the enginee
 | `npm run lint`      | Run ESLint |
 | `npm test`          | Run the Vitest suite once (no real API key needed) |
 | `npm run test:watch`| Run Vitest in watch mode |
+| `npm run test:e2e`  | Run the Playwright end-to-end suite in Chrome (starts a dev server on port 3011, or uses `E2E_BASE_URL`) |
 
 ## Architecture
 

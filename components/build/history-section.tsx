@@ -107,7 +107,7 @@ export function HistorySection({ project, notice }: HistorySectionProps) {
                 <li key={event.id} className="relative">
                   <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border border-canvas bg-accent" aria-hidden />
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-[10px] text-ink-faint">{formatDateTime(event.at)}</span>
+                    <span className="font-mono text-[11px] text-ink-faint">{formatDateTime(event.at)}</span>
                     {badgeForHistoryKind(event.kind)}
                     {event.source === "derived" ? <Badge tone="outline">derived</Badge> : null}
                   </div>

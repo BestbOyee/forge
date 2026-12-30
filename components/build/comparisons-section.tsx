@@ -167,7 +167,7 @@ function ComparisonBars({ entries }: { entries: MeasurementComparisonEntry[] }) 
   ) || 1;
   return (
     <div className="space-y-3 rounded-md border border-line bg-surface-subtle p-3">
-      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">Measured vs predicted (same units)</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Measured vs predicted (same units)</p>
       {comparable.map((entry) => (
         <div key={entry.measurementId}>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -224,7 +224,7 @@ function ComparisonCard({
         deleteSimulationComparison(project, comparison.id, nowIso()),
       );
       if (!saved) {
-        setError("FORGE could not save the deletion in your browser. The comparison is still saved.");
+        setError("FORGE could not save the deletion. The comparison is still saved.");
         return;
       }
       setNotice("Simulation comparison deleted. Original saved experiments remain untouched.");
@@ -297,7 +297,7 @@ function ComparisonCard({
           </div>
           <table className="w-full min-w-[900px] border-collapse text-left">
             <thead>
-              <tr className="bg-surface-subtle/60 text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+              <tr className="bg-surface-subtle/60 text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                 <th className="px-2 py-2 font-medium">Measurement, conditions &amp; timestamp</th>
                 <th className="px-2 py-2 font-medium">Measured</th>
                 <th className="px-2 py-2 font-medium">Predicted (Estimated)</th>
@@ -430,7 +430,7 @@ export function ComparisonsSection({ project, onProjectChange, onNotice }: Compa
       );
       const saved = await commitProjectChange(onProjectChange, result.project);
       if (!saved) {
-        setError("FORGE could not save the comparison in your browser. Your previous saved version is unchanged.");
+        setError("FORGE could not save the comparison. Your previous saved version is unchanged.");
         return;
       }
       const message = `Simulation comparison created. ${result.comparison.cautionNotes[0] ?? "Review the comparability status of each entry."}`;
@@ -587,7 +587,7 @@ export function ComparisonsSection({ project, onProjectChange, onNotice }: Compa
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-line text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                  <tr className="border-b border-line text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                     <th className="py-1.5 pr-2 font-medium">Iteration</th>
                     <th className="py-1.5 pr-2 font-medium">Created</th>
                     <th className="py-1.5 pr-2 font-medium">Experiments</th>

@@ -43,7 +43,7 @@ function Stat({
 }) {
   return (
     <div className="min-w-0 rounded-lg border border-line bg-surface-subtle/80 px-3 py-2.5">
-      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-faint">{label}</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">{label}</p>
       <p className={cn("mt-1 truncate font-mono text-base font-semibold leading-tight", tone)}>
         {value}
       </p>
@@ -82,7 +82,7 @@ function ChipGroup({
               aria-hidden
             />
             {item}
-            {isMissing ? <span className="font-mono text-[9px] uppercase">missing</span> : null}
+            {isMissing ? <span className="font-mono text-[11px] uppercase">missing</span> : null}
           </span>
         );
       })}
@@ -174,7 +174,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
           </div>
 
           <div className="mt-4 rounded-lg border border-line bg-surface/70 px-3 py-2.5">
-            <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+            <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
               Evidence and confidence labels
             </p>
             <EvidenceLegend />
@@ -392,7 +392,7 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
                                   </dt>
                                   <dd className="font-mono text-ink-muted">{row.value}</dd>
                                   {row.sourceLabel ? (
-                                    <dd className="text-[10px] text-ink-faint">
+                                    <dd className="text-[11px] text-ink-faint">
                                       {row.sourceUrl ? (
                                         <a
                                           href={row.sourceUrl}
@@ -407,13 +407,13 @@ export function ProjectBlueprintView({ project }: { project: EngineeringProject 
                                       )}
                                     </dd>
                                   ) : (
-                                    <dd className="text-[10px] text-warn">No source recorded for this value.</dd>
+                                    <dd className="text-[11px] text-warn">No source recorded for this value.</dd>
                                   )}
                                 </div>
                               ))}
                             </dl>
                             {specRows.length > 8 ? (
-                              <p className="mt-1.5 text-[10px] text-ink-faint">
+                              <p className="mt-1.5 text-[11px] text-ink-faint">
                                 Showing 8 of {specRows.length} fields. Open the catalog page for all fields.
                               </p>
                             ) : null}

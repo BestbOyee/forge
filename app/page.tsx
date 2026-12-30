@@ -79,7 +79,7 @@ export default function HomePage() {
             </Link>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
               Account
             </span>
             <Link
@@ -99,7 +99,7 @@ export default function HomePage() {
             <span>Guest projects stay in this browser only.</span>
           </div>
           <div className="mt-7 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
               Built for
             </span>
             {ENGINEERING_DISCIPLINES.map((discipline) => (

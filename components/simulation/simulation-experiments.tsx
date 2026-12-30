@@ -335,7 +335,7 @@ export function SimulationExperimentsPanel({
                             <span className="font-medium text-ink">Notes:</span> {experiment.notes}
                           </p>
                         ) : null}
-                        <p className="font-mono text-[10px] text-ink-faint">
+                        <p className="font-mono text-[11px] text-ink-faint">
                           {formatDate(experiment.createdAt)}
                           {experiment.taskTitle ? ` · Task: ${experiment.taskTitle}` : ""}
                           {experiment.subsystemName ? ` · Subsystem: ${experiment.subsystemName}` : ""}
@@ -397,7 +397,7 @@ export function SimulationExperimentsPanel({
                   <caption className="px-3 py-2 text-left text-xs font-semibold text-ink">
                     Parameter differences (changed values highlighted)
                   </caption>
-                  <thead className="border-y border-line bg-surface-subtle text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                  <thead className="border-y border-line bg-surface-subtle text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                     <tr>
                       <th className="px-3 py-1.5">Parameter</th>
                       {comparison.seriesByExperiment.map((entry) => (
@@ -420,7 +420,7 @@ export function SimulationExperimentsPanel({
                             <td className="px-3 py-1.5 font-medium text-ink">
                               {difference.label}
                               {difference.unit ? (
-                                <span className="ml-1 font-mono text-[10px] text-ink-faint">({difference.unit})</span>
+                                <span className="ml-1 font-mono text-[11px] text-ink-faint">({difference.unit})</span>
                               ) : null}
                             </td>
                             {difference.values.map((value, index) => (
@@ -440,7 +440,7 @@ export function SimulationExperimentsPanel({
                   <caption className="px-3 py-2 text-left text-xs font-semibold text-ink">
                     Output differences (calculated values)
                   </caption>
-                  <thead className="border-y border-line bg-surface-subtle text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                  <thead className="border-y border-line bg-surface-subtle text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                     <tr>
                       <th className="px-3 py-1.5">Output</th>
                       {comparison.seriesByExperiment.map((entry) => (
@@ -463,7 +463,7 @@ export function SimulationExperimentsPanel({
                             <td className="px-3 py-1.5 font-medium text-ink">
                               {difference.label}
                               {difference.unit ? (
-                                <span className="ml-1 font-mono text-[10px] text-ink-faint">({difference.unit})</span>
+                                <span className="ml-1 font-mono text-[11px] text-ink-faint">({difference.unit})</span>
                               ) : null}
                             </td>
                             {difference.values.map((value, index) => (

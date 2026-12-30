@@ -104,7 +104,7 @@ export function SimulationChart({ series, height = 230 }: SimulationChartProps) 
     <figure className="rounded-md border border-line bg-surface-subtle p-3">
       <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-xs font-medium text-ink">{series.label}</span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+        <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
           x: {series.xLabel} ({series.xUnit}) · y: {series.yLabel} ({series.yUnit})
         </span>
       </figcaption>
@@ -229,7 +229,7 @@ export function OverlayChart({
     <figure className="rounded-md border border-line bg-surface-subtle p-3">
       <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-xs font-medium text-ink">{title}</span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+        <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
           x: {xLabel} ({xUnit}) · y: {yLabel} ({yUnit})
         </span>
       </figcaption>

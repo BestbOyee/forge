@@ -9,6 +9,7 @@ import {
   type AuthContextValue,
 } from "@/components/auth/auth-context";
 import { AccountMenu } from "@/components/auth/account-menu";
+import { ProjectSettings } from "@/components/workflow/project-settings";
 import { AccountModeNotice } from "@/components/auth/account-mode-notice";
 import { AccountView } from "@/components/auth/account-view";
 import { MigrationGate } from "@/components/auth/migration-gate";
@@ -111,12 +112,14 @@ describe("account menu and guest indicator", () => {
     expect(screen.queryByText("Guest mode")).not.toBeInTheDocument();
 
     await user.click(trigger);
+    expect(screen.getByRole("dialog", { name: /Guest account menu/i })).toBeInTheDocument();
     expect(screen.getByText("Guest mode")).toBeInTheDocument();
     expect(screen.getByText(/do not sync to other devices/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Create account/i })).toHaveAttribute(
       "href",
       "/account?mode=signup",
     );
+    expect(screen.getByRole("link", { name: /Create account/i })).toHaveFocus();
     expect(screen.getByRole("link", { name: /Sign in/i })).toHaveAttribute(
       "href",
       "/account?mode=signin",
@@ -128,6 +131,17 @@ describe("account menu and guest indicator", () => {
 
     await user.keyboard("{Escape}");
     expect(screen.queryByText("Guest mode")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("shows account-aware storage wording in Project Settings", () => {
+    renderWithAuth(
+      <ProjectSettings project={makeProject()} onSave={async () => "saved"} />,
+      makeAuth({ user: REGISTERED_USER, mode: "registered" }),
+    );
+    expect(screen.getByText("Cloud account")).toBeInTheDocument();
+    expect(screen.getByText(/saved to your account/i)).toBeInTheDocument();
+    expect(screen.queryByText("Local browser storage")).not.toBeInTheDocument();
   });
 
   it("shows the registered user's email and signs out from the account menu", async () => {

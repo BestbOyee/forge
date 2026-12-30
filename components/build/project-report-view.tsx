@@ -72,7 +72,7 @@ function ReportComparisonBars({ entries }: { entries: MeasurementComparisonEntry
   ) || 1;
   return (
     <div className="mt-2 space-y-3 rounded-sm border border-line bg-surface-subtle p-3">
-      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
         Measured vs predicted (same unit; predicted is Estimated)
       </p>
       {comparable.map((entry) => {
@@ -178,7 +178,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
     <div className="report-print space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">FORGE engineering project report</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-accent">FORGE engineering project report</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">{report.project.title}</h1>
           <p className="mt-1 text-sm text-ink-muted">
             {report.project.discipline} · {report.project.experienceLevel} · Generated {formatDateTime(report.generatedAt)}
@@ -199,7 +199,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
       <p className="rounded-md border border-line bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-ink-muted">{report.disclaimer}</p>
 
       <div className="rounded-md border border-line bg-surface-subtle px-3 py-2.5">
-        <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+        <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
           Evidence and confidence labels
         </p>
         <EvidenceLegend />
@@ -207,7 +207,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
 
       <div className={`rounded-md border px-4 py-3.5 ${outcomeTone}`}>
         <div className="flex flex-wrap items-center gap-2">
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">Final outcome</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">Final outcome</p>
           <Badge tone={report.summary.finalOutcomeStatus === "verified-by-student-tests" ? "ok" : report.summary.finalOutcomeStatus === "tests-failed-or-needs-investigation" ? "danger" : "warn"}>
             {outcomeLabel[report.summary.finalOutcomeStatus]}
           </Badge>
@@ -223,7 +223,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-line text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+              <tr className="border-b border-line text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                 <th className="py-1.5 pr-2 font-medium">Area</th>
                 <th className="py-1.5 pr-2 font-medium">Claim</th>
                 <th className="py-1.5 pr-2 font-medium">Confidence</th>
@@ -307,7 +307,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
             <div className="overflow-x-auto">
               <table className="w-full min-w-[880px] border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-line text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                  <tr className="border-b border-line text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                     <th className="py-1.5 pr-2 font-medium">Component</th>
                     <th className="py-1.5 pr-2 font-medium">Qty</th>
                     <th className="py-1.5 pr-2 font-medium">Reference price</th>
@@ -411,7 +411,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-line text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                  <tr className="border-b border-line text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                     <th className="py-1.5 pr-2 font-medium">Component</th>
                     <th className="py-1.5 pr-2 font-medium">Required</th>
                     <th className="py-1.5 pr-2 font-medium">Acquired</th>
@@ -488,7 +488,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
                     <div className="mt-1 overflow-x-auto">
                       <table className="w-full min-w-[520px] border-collapse text-left text-[11px]">
                         <thead>
-                          <tr className="border-b border-line text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                          <tr className="border-b border-line text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                             <th className="py-1 pr-2 font-medium">Parameter</th>
                             <th className="py-1 pr-2 font-medium">Value</th>
                             <th className="py-1 pr-2 font-medium">Source</th>
@@ -527,7 +527,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-line text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                <tr className="border-b border-line text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                   <th className="py-1.5 pr-2 font-medium">Measurement</th>
                   <th className="py-1.5 pr-2 font-medium">Value</th>
                   <th className="py-1.5 pr-2 font-medium">Type / mode</th>
@@ -592,7 +592,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
                 <div className="mt-1.5 overflow-x-auto">
                   <table className="w-full min-w-[860px] border-collapse text-left text-xs">
                     <thead>
-                      <tr className="border-b border-line text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                      <tr className="border-b border-line text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                         <th className="py-1 pr-2 font-medium">Measurement, conditions &amp; timestamp</th>
                         <th className="py-1 pr-2 font-medium">Measured</th>
                         <th className="py-1 pr-2 font-medium">Predicted (Estimated)</th>
@@ -845,7 +845,7 @@ function ReportContent({ report, projectId }: { report: ProjectReport; projectId
       </ReportSection>
 
       <p className="border-t border-line pt-3 text-[11px] text-ink-faint">
-        Report generated {formatDate(report.generatedAt)} from project records stored in this browser. Date of source data: project created {formatDate(report.project.createdAt)}, last updated {formatDate(report.project.updatedAt)}.
+        Report generated {formatDate(report.generatedAt)} from your saved project records. Date of source data: project created {formatDate(report.project.createdAt)}, last updated {formatDate(report.project.updatedAt)}.
       </p>
     </div>
   );
@@ -867,13 +867,13 @@ function ProjectReportViewContent({ projectId }: { projectId: string }) {
         const loaded = await getProjectRepository().get(projectId);
         if (!active) return;
         if (!loaded) {
-          setError("Project not found. It may have been deleted from this browser.");
+          setError("Project not found. It may have been deleted.");
           return;
         }
         setProject(loaded);
       } catch (caught) {
         if (!active) return;
-        setError(caught instanceof ProjectStorageError ? caught.message : "FORGE could not load this project from browser storage.");
+        setError(caught instanceof ProjectStorageError ? caught.message : "FORGE could not load this project.");
       }
     })();
     return () => {

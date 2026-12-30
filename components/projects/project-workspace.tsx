@@ -158,7 +158,7 @@ import type {
 import { RoadmapView } from "@/components/workflow/roadmap-view";
 import { StageWorkspace } from "@/components/workflow/stage-workspace";
 import type { StageToolRenderOptions } from "@/components/workflow/stage-workspace";
-import { useAuthRevision } from "@/components/auth/auth-context";
+import { useAuth, useAuthRevision, type AccountMode } from "@/components/auth/auth-context";
 
 type PrimaryTabId = "blueprint" | "roadmap" | "current-stage" | "activity" | "settings";
 type LegacyTabId = Exclude<WorkflowToolId, "report">;
@@ -197,6 +197,12 @@ const ADVANCED_TABS: {
 ];
 
 /** Snapshot of the student's constraints used for AI and analysis requests. */
+function saveErrorFallback(mode: AccountMode): string {
+  return mode === "registered"
+    ? "FORGE could not save this change to your account. Your previous saved version is unchanged."
+    : "FORGE could not save this change in this browser. Your previous saved version is unchanged.";
+}
+
 function constraintsFromProject(project: EngineeringProject, titleOverride?: string): ProjectConstraints {
   return {
     discipline: project.discipline,
@@ -220,6 +226,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 }
 
 function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
+  const { mode } = useAuth();
   const [project, setProject] = useState<EngineeringProject | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [activeTab, setActiveTab] = useState<TabId>("roadmap");
@@ -273,6 +280,12 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     string | null
   >(null);
   const [troubleshootingError, setTroubleshootingError] = useState<string | null>(null);
+  const [settingsDirty, setSettingsDirty] = useState(false);
+  const [taskAnnouncement, setTaskAnnouncement] = useState("");
+  const [pendingLeave, setPendingLeave] = useState<{ label: string; run: () => void } | null>(
+    null,
+  );
+  const storageAlertRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -303,6 +316,35 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
       panel.scrollIntoView({ block: "start" });
     }
   }, [pendingChange]);
+
+  useEffect(() => {
+    if (!storageError) return;
+    const node = storageAlertRef.current;
+    if (!node) return;
+    if (typeof node.scrollIntoView === "function") {
+      node.scrollIntoView({ block: "center" });
+    }
+    node.focus({ preventScroll: true });
+  }, [storageError]);
+
+  useEffect(() => {
+    if (!settingsDirty) return;
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [settingsDirty]);
+
+  useEffect(() => {
+    if (!pendingLeave) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setPendingLeave(null);
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [pendingLeave]);
 
   async function persistDetailed(
     next: EngineeringProject,
@@ -343,9 +385,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
         }
       }
       const message =
-        caught instanceof ProjectStorageError
-          ? caught.message
-          : "FORGE could not save this change in your browser. Your previous saved version is unchanged.";
+        caught instanceof ProjectStorageError ? caught.message : saveErrorFallback(mode);
       setStorageError(message);
       return { saved: false, error: message };
     }
@@ -1040,7 +1080,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     setStageTaskId(null);
   }
 
-  function openPrimaryTab(tab: PrimaryTabId) {
+  function applyPrimaryTab(tab: PrimaryTabId) {
     setAdvancedOpen(false);
     if (tab === "current-stage") {
       setSelectedStageId(null);
@@ -1052,9 +1092,27 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     setActiveTab(tab);
   }
 
-  function openLegacyTool(tool: LegacyTabId) {
+  function openPrimaryTab(tab: PrimaryTabId) {
+    if (tab !== activeTab && activeTab === "settings" && settingsDirty) {
+      const label = PRIMARY_TABS.find((item) => item.id === tab)?.label ?? "another tab";
+      setPendingLeave({ label, run: () => applyPrimaryTab(tab) });
+      return;
+    }
+    applyPrimaryTab(tab);
+  }
+
+  function applyLegacyTool(tool: LegacyTabId) {
     setActiveTab(tool);
     setAdvancedOpen(true);
+  }
+
+  function openLegacyTool(tool: LegacyTabId) {
+    if (tool !== activeTab && activeTab === "settings" && settingsDirty) {
+      const label = ADVANCED_TABS.find((item) => item.id === tool)?.label ?? "another tool";
+      setPendingLeave({ label, run: () => applyLegacyTool(tool) });
+      return;
+    }
+    applyLegacyTool(tool);
   }
 
   function handleTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
@@ -1070,7 +1128,20 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     document.getElementById(`workspace-tab-${nextTab.id}`)?.focus();
   }
 
-  function openStageFocus(
+  function handleAdvancedTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    let nextIndex = index;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % ADVANCED_TABS.length;
+    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + ADVANCED_TABS.length) % ADVANCED_TABS.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = ADVANCED_TABS.length - 1;
+    const nextTab = ADVANCED_TABS[nextIndex];
+    openLegacyTool(nextTab.id);
+    document.getElementById(`workspace-tab-${nextTab.id}`)?.focus();
+  }
+
+  function applyStageFocus(
     stageId: WorkflowStageId,
     tool: WorkflowToolId | null,
     buildSection: BuildSectionId | null = null,
@@ -1085,6 +1156,22 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     setStageNonce((value) => value + 1);
     setAdvancedOpen(false);
     setActiveTab("roadmap");
+  }
+
+  function openStageFocus(
+    stageId: WorkflowStageId,
+    tool: WorkflowToolId | null,
+    buildSection: BuildSectionId | null = null,
+    taskId: string | null = null,
+  ) {
+    if (activeTab === "settings" && settingsDirty) {
+      setPendingLeave({
+        label: "the roadmap",
+        run: () => applyStageFocus(stageId, tool, buildSection, taskId),
+      });
+      return;
+    }
+    applyStageFocus(stageId, tool, buildSection, taskId);
   }
 
   function handleWorkflowAction(action: WorkflowAction) {
@@ -1120,6 +1207,9 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
       return;
     }
     setActionError(null);
+    setTaskAnnouncement(
+      completed ? `Task marked complete: ${step.label}` : `Task reopened: ${step.label}`,
+    );
     const next = setRoadmapTaskCompletion(base, stageId, stepId, completed, nowIso());
     await persist(next);
   }
@@ -1154,8 +1244,9 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   if (loadState === "error") {
     return (
       <Alert tone="danger" title="Project could not be loaded">
-        FORGE could not read this project from browser storage. Reload the page or return to My
-        Projects.
+        {mode === "registered"
+          ? "FORGE could not load this project from your account. Check your connection and reload the page, or return to My Projects."
+          : "FORGE could not read this project from browser storage. Reload the page or return to My Projects."}
       </Alert>
     );
   }
@@ -1165,7 +1256,11 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
       <EmptyState
         icon={FolderKanban}
         title="Project not found"
-        description="This project is not in this browser's saved projects. It may have been deleted, or it was created in another browser."
+        description={
+          mode === "registered"
+            ? "This project was not found in your account. It may have been deleted, or it belongs to another account."
+            : "This project is not in this browser's saved projects. It may have been deleted, or it was created in another browser."
+        }
         action={
           <div className="flex flex-wrap items-center justify-center gap-2">
             <Link href="/projects" className={buttonClasses({ variant: "primary" })}>
@@ -1210,7 +1305,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
             {project.title}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">{project.description}</p>
-          <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+          <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
             Created {formatDate(project.createdAt)} · Updated {formatDate(project.updatedAt)} ·{" "}
             {EXPERIENCE_LEVEL_INFO[project.experienceLevel].label}
           </p>
@@ -1603,7 +1698,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
             </div>
             {softwareNeeded.length > 0 ? (
               <div className="rounded-md border border-line bg-surface-subtle p-3.5">
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                   Software and environments needed
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1804,7 +1899,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               href={`/projects/${project.id}/report`}
               className={buttonClasses({ variant: "primary", size: "sm" })}
             >
-              Open printable report
+              Open report
               <ExternalLink className="h-3.5 w-3.5" aria-hidden />
             </Link>
           </div>
@@ -1858,6 +1953,9 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-4">
+      <p className="sr-only" role="status" aria-live="polite">
+        {taskAnnouncement}
+      </p>
       {/* Phase 7: concise unified project header */}
       <div className="rounded-lg border border-line bg-surface-subtle/60 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1868,7 +1966,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
             My Projects
           </Link>
-          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
             Created {formatDate(project.createdAt)} · Updated {formatDate(project.updatedAt)}
           </span>
         </div>
@@ -1916,7 +2014,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               href={`/projects/${project.id}/report`}
               className={buttonClasses({ variant: "ghost", size: "sm" })}
             >
-              Report
+              Open report
             </Link>
           </div>
         </div>
@@ -1946,7 +2044,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                   role="tab"
                   id={`workspace-tab-${tab.id}`}
                   aria-selected={isActive}
-                  aria-controls={`workspace-panel-${tab.id}`}
+                  aria-controls={isActive ? `workspace-panel-${tab.id}` : undefined}
                   tabIndex={isActive ? 0 : -1}
                   onClick={() => openPrimaryTab(tab.id)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
@@ -1963,7 +2061,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                   />
                   {tab.label}
                   {count && count !== "0" ? (
-                    <span className="font-mono text-[10px] font-normal text-ink-faint">{count}</span>
+                    <span className="font-mono text-[11px] font-normal text-ink-faint">{count}</span>
                   ) : null}
                 </button>
               );
@@ -1984,7 +2082,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
           >
             <ListTree className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
             Advanced tools
-            <span className="font-mono text-[10px] font-normal text-ink-faint">
+            <span className="font-mono text-[11px] font-normal text-ink-faint">
               {advancedOpen ? "Hide" : ADVANCED_TABS.length}
             </span>
           </button>
@@ -2004,8 +2102,9 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               aria-label="Advanced project tools"
               className="flex flex-wrap gap-1"
             >
-              {ADVANCED_TABS.map((tab) => {
+              {ADVANCED_TABS.map((tab, index) => {
                 const isActive = activeTab === tab.id;
+                const hasActiveAdvancedTab = ADVANCED_TABS.some((item) => item.id === activeTab);
                 const Icon = tab.icon;
                 const count = tabCounts(tab.id);
                 return (
@@ -2015,9 +2114,10 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                     role="tab"
                     id={`workspace-tab-${tab.id}`}
                     aria-selected={isActive}
-                    aria-controls={`workspace-panel-${tab.id}`}
-                    tabIndex={isActive ? 0 : -1}
+                    aria-controls={isActive ? `workspace-panel-${tab.id}` : undefined}
+                    tabIndex={isActive || (!hasActiveAdvancedTab && index === 0) ? 0 : -1}
                     onClick={() => openLegacyTool(tab.id)}
+                    onKeyDown={(event) => handleAdvancedTabKeyDown(event, index)}
                     className={cn(
                       "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                       isActive
@@ -2031,7 +2131,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                     />
                     {tab.label}
                     {count ? (
-                      <span className="font-mono text-[10px] font-normal text-ink-faint">
+                      <span className="font-mono text-[11px] font-normal text-ink-faint">
                         {count}
                       </span>
                     ) : null}
@@ -2059,7 +2159,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                 className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-accent/35 hover:text-ink"
               >
                 <ExternalLink className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
-                Project report
+                Open report
               </Link>
             </div>
           </div>
@@ -2067,9 +2167,16 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
       </div>
 
       {storageError ? (
-        <Alert tone="warn" title="Changes not saved" role="status">
-          {storageError}
-        </Alert>
+        <div
+          ref={storageAlertRef}
+          id="workspace-storage-error"
+          tabIndex={-1}
+          className="scroll-mt-24 focus:outline-none"
+        >
+          <Alert tone="warn" title="Changes not saved" role="status">
+            {storageError}
+          </Alert>
+        </div>
       ) : null}
       {actionError ? (
         <Alert tone="danger" role="alert">
@@ -2090,7 +2197,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
       ) : null}
 
       {pendingChange ? (
-        <div id="change-impact-panel">
+        <div id="change-impact-panel" className="scroll-mt-24">
           <ChangeImpactPanel
             preview={pendingChange.preview}
             busy={applyingChange}
@@ -2161,7 +2268,12 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
           ) : null}
 
           {activeTab === "settings" ? (
-            <ProjectSettings key={project.id} project={project} onSave={handleSaveSettings} />
+            <ProjectSettings
+              key={project.id}
+              project={project}
+              onSave={handleSaveSettings}
+              onDirtyChange={setSettingsDirty}
+            />
           ) : null}
         </div>
       ) : (
@@ -2359,7 +2471,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                   </div>
                   {softwareNeeded.length > 0 ? (
                     <div className="rounded-md border border-line bg-surface-subtle p-3.5">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Software and environments needed
                       </p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -2648,8 +2760,8 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                   <div>
                     <CardTitle>Development roadmap</CardTitle>
                     <CardDescription>
-                      Work in order. Mark stages as you go to update progress. Progress is saved in
-                      this browser.
+                      Work in order. Mark stages as you go to update progress. Progress is saved{" "}
+                      {mode === "registered" ? "to your account." : "in this browser."}
                     </CardDescription>
                   </div>
                   <div className="w-full max-w-[180px] space-y-1.5">
@@ -2808,6 +2920,51 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
           </aside>
         </div>
       )}
+
+      {pendingLeave ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 p-4 backdrop-blur-sm"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPendingLeave(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="unsaved-settings-title"
+            aria-describedby="unsaved-settings-description"
+            className="w-full max-w-md rounded-lg border border-line bg-surface p-5 shadow-2xl"
+          >
+            <h2 id="unsaved-settings-title" className="text-base font-semibold text-ink">
+              Discard unsaved settings changes?
+            </h2>
+            <p
+              id="unsaved-settings-description"
+              className="mt-2 text-sm leading-relaxed text-ink-muted"
+            >
+              You have unsaved edits in Project Settings. Leaving for {pendingLeave.label} will
+              discard them.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <Button autoFocus onClick={() => setPendingLeave(null)}>
+                Keep editing
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  const next = pendingLeave;
+                  setPendingLeave(null);
+                  setSettingsDirty(false);
+                  next.run();
+                }}
+              >
+                Discard and leave
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

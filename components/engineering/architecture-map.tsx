@@ -578,7 +578,7 @@ export function ArchitectureMap({
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-accent">
+              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-accent">
                 Selected subsystem
               </p>
               <h3 className="mt-1 text-base font-semibold text-ink">{selectedSubsystem.name}</h3>
@@ -597,7 +597,7 @@ export function ArchitectureMap({
 
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                 What it does
               </p>
               <p className="mt-1 text-sm leading-relaxed text-ink-muted">
@@ -617,7 +617,7 @@ export function ArchitectureMap({
 
             <div className="space-y-3">
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                   Components
                 </p>
                 {selectedComponents.length > 0 ? (
@@ -634,7 +634,7 @@ export function ArchitectureMap({
               </div>
 
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                   Depends on
                 </p>
                 {selectedDependencies.length > 0 ? (
@@ -665,7 +665,7 @@ export function ArchitectureMap({
             <div className="mt-3 grid gap-3 border-t border-line pt-3 md:grid-cols-2">
               {(selectedSubsystem.majorChallenges ?? []).length > 0 ? (
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                     Major challenges
                   </p>
                   <ul className="mt-1 space-y-1">
@@ -679,7 +679,7 @@ export function ArchitectureMap({
               ) : null}
               {(selectedSubsystem.completionCriteria ?? []).length > 0 ? (
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                     Completion criteria
                   </p>
                   <ul className="mt-1 space-y-1">
@@ -699,7 +699,7 @@ export function ArchitectureMap({
       {/* Dependency relationship list */}
       <section aria-labelledby="dependency-map-heading" className="space-y-2.5">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
             Dependency map
           </p>
           <h3 id="dependency-map-heading" className="mt-0.5 text-sm font-semibold text-ink">
@@ -727,7 +727,7 @@ export function ArchitectureMap({
               >
                 <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-ink">
                   <span>{subsystemName.get(edge.subsystemId) ?? edge.subsystemId}</span>
-                  <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-faint">
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-faint">
                     <ArrowRight className="h-3 w-3 rotate-180" aria-hidden />
                     depends on
                   </span>

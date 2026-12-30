@@ -72,7 +72,7 @@ export function ActivityPanel({
             className={buttonClasses({ variant: "secondary", size: "sm" })}
           >
             <FileText className="h-3.5 w-3.5" aria-hidden />
-            Project report
+            Open report
           </Link>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -100,7 +100,7 @@ export function ActivityPanel({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge tone="neutral">{KIND_GROUPS[item.kind] ?? "Project"}</Badge>
-                      <span className="flex items-center gap-1 font-mono text-[10px] text-ink-faint">
+                      <span className="flex items-center gap-1 font-mono text-[11px] text-ink-faint">
                         <Clock className="h-3 w-3" aria-hidden />
                         {formatDateTime(item.at)}
                       </span>

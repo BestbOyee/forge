@@ -61,7 +61,7 @@ function ComponentCard({
       <div className="flex-1 space-y-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
               {getCategoryLabel(component.category)}
             </p>
             <h3 className="mt-1 text-sm font-semibold leading-snug text-ink">
@@ -96,7 +96,7 @@ function ComponentCard({
             {specs.map((spec) => (
               <span
                 key={spec}
-                className="rounded-sm border border-line bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-muted"
+                className="rounded-sm border border-line bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] text-ink-muted"
               >
                 {spec}
               </span>
@@ -109,7 +109,7 @@ function ComponentCard({
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[10px] text-ink-faint">
+          <span className="font-mono text-[11px] text-ink-faint">
             {component.estimatedCostUsd != null
               ? `${formatUsd(component.estimatedCostUsd)} catalog reference`
               : "Price not verified"}
@@ -383,7 +383,7 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
       )}
 
       <div className="rounded-lg border border-line bg-surface-subtle p-4">
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
           About this catalog
         </p>
         <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">

@@ -82,7 +82,7 @@ export function InstructionsSection({
       const next = action();
       const saved = await commitProjectChange(onProjectChange, next);
       if (!saved) {
-        setError("FORGE could not save this task update in your browser. Your previous saved version is unchanged.");
+        setError("FORGE could not save this task update. Your previous saved version is unchanged.");
         return false;
       }
       setNotice(message);
@@ -239,7 +239,7 @@ export function InstructionsSection({
                 <ol className="mt-2 space-y-2">
                   {instruction.procedure.map((step, index) => (
                     <li key={`${index}-${step}`} className="flex gap-2.5 text-sm leading-relaxed text-ink-muted">
-                      <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-accent/40 bg-accent/10 font-mono text-[10px] text-accent">
+                      <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-accent/40 bg-accent/10 font-mono text-[11px] text-accent">
                         {index + 1}
                       </span>
                       <span>{step}</span>

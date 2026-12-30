@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
@@ -19,13 +19,34 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const SITE_DESCRIPTION =
+  "FORGE is an engineering-first project platform that helps students turn ambitious ideas into real, achievable engineering projects.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  applicationName: "FORGE",
   title: {
     default: "FORGE — From imagination to engineering",
     template: "%s · FORGE",
   },
-  description:
-    "FORGE is an engineering-first project platform that helps students turn ambitious ideas into real, achievable engineering projects.",
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: "FORGE",
+    title: "FORGE — From imagination to engineering",
+    description: SITE_DESCRIPTION,
+    url: "/",
+  },
+  twitter: {
+    card: "summary",
+    title: "FORGE — From imagination to engineering",
+    description: SITE_DESCRIPTION,
+  },
+};
+
+export const viewport: Viewport = {
+  colorScheme: "dark",
+  themeColor: "#0a0d11",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -45,7 +66,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <DemoBanner />
           <main
             id="main-content"
-            className="mx-auto w-full max-w-[1240px] flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-[1240px] flex-1 px-4 pb-16 pt-6 focus:outline-none sm:px-6 lg:px-8"
           >
             {children}
           </main>

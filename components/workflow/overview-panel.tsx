@@ -142,12 +142,12 @@ export function OverviewPanel({
                     STRIP_STYLES[stage.status] ?? STRIP_STYLES.upcoming,
                   )}
                 >
-                  <span className="flex items-center justify-between gap-1 font-mono text-[10px] uppercase tracking-[0.1em]">
+                  <span className="flex items-center justify-between gap-1 font-mono text-[11px] uppercase tracking-[0.1em]">
                     {String(stage.number).padStart(2, "0")}
                     {stage.status === "completed" ? <CircleCheck className="h-3 w-3" aria-hidden /> : null}
                   </span>
                   <span className="mt-1 block text-xs font-semibold leading-tight text-ink">{stage.title}</span>
-                  <span className="mt-1 block text-[10px] leading-tight text-ink-muted">
+                  <span className="mt-1 block text-[11px] leading-tight text-ink-muted">
                     {stage.status === "current"
                       ? "Current"
                       : stage.status === "blocked"
@@ -236,7 +236,7 @@ export function OverviewPanel({
                     {item.detail ? (
                       <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-ink-muted">{item.detail}</p>
                     ) : null}
-                    <p className="mt-1 flex items-center gap-1 font-mono text-[10px] text-ink-faint">
+                    <p className="mt-1 flex items-center gap-1 font-mono text-[11px] text-ink-faint">
                       <Clock className="h-3 w-3" aria-hidden />
                       {formatDateTime(item.at)}
                     </p>

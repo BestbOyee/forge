@@ -51,7 +51,7 @@ function ListBlock({
     <div>
       <p
         className={cn(
-          "font-mono text-[10px] uppercase tracking-[0.1em]",
+          "font-mono text-[11px] uppercase tracking-[0.1em]",
           tone === "ok" ? "text-ok" : tone === "warn" ? "text-warn" : "text-ink-faint",
         )}
       >
@@ -134,7 +134,7 @@ export function AlternativesPanel({
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-2xl">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-accent">
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-accent">
             Adaptive project alternatives
           </p>
           <h3 className="mt-1 text-base font-semibold tracking-tight text-ink">
@@ -263,7 +263,7 @@ export function AlternativesPanel({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-accent">
+                      <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-accent">
                         Option {String.fromCharCode(65 + index)}
                       </span>
                       {isSelected ? (
@@ -283,7 +283,7 @@ export function AlternativesPanel({
 
                 <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <div className="rounded border border-line bg-surface px-2.5 py-2">
-                    <dt className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-faint">
+                    <dt className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                       Budget
                     </dt>
                     <dd className="mt-0.5 text-xs font-medium text-ink">
@@ -297,7 +297,7 @@ export function AlternativesPanel({
                     </dd>
                   </div>
                   <div className="rounded border border-line bg-surface px-2.5 py-2">
-                    <dt className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-faint">
+                    <dt className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                       Time
                     </dt>
                     <dd className="mt-0.5 text-xs font-medium text-ink">
@@ -308,7 +308,7 @@ export function AlternativesPanel({
                     </dd>
                   </div>
                   <div className="rounded border border-line bg-surface px-2.5 py-2">
-                    <dt className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-faint">
+                    <dt className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                       Skills
                     </dt>
                     <dd className="mt-0.5 text-xs font-medium text-ink">
@@ -321,7 +321,7 @@ export function AlternativesPanel({
                     ) : null}
                   </div>
                   <div className="rounded border border-line bg-surface px-2.5 py-2">
-                    <dt className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-faint">
+                    <dt className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                       Scope
                     </dt>
                     <dd className="mt-0.5 text-xs font-medium text-ink">
@@ -378,7 +378,7 @@ export function AlternativesPanel({
                 </div>
 
                 <div className="mt-3 rounded border border-line bg-surface px-3 py-2.5">
-                  <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-faint">
+                  <p className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
                     <ArrowRight className="h-3 w-3" aria-hidden />
                     Path toward the original idea
                   </p>

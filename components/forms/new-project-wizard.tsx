@@ -559,7 +559,7 @@ export function NewProjectWizard() {
         setStorageWarning(
           caught instanceof ProjectStorageError
             ? caught.message
-            : "FORGE could not save the draft in this browser. You can still generate the blueprint, but it may not persist.",
+            : "FORGE could not save the draft. You can still generate the blueprint, but it may not persist.",
         );
       }
     } catch (caught) {
@@ -648,7 +648,7 @@ export function NewProjectWizard() {
         setApiError(
           caught instanceof ProjectStorageError
             ? caught.message
-            : "The blueprint was generated, but FORGE could not save it. Turn on browser storage and try again.",
+            : "The blueprint was generated, but FORGE could not save it. Check your connection or browser storage and try again.",
         );
       }
     } catch (caught) {
@@ -702,7 +702,7 @@ export function NewProjectWizard() {
               >
                 <span
                   className={cn(
-                    "flex h-5 w-5 items-center justify-center rounded-sm font-mono text-[10px]",
+                    "flex h-5 w-5 items-center justify-center rounded-sm font-mono text-[11px]",
                     state === "current"
                       ? "bg-accent text-accent-ink"
                       : state === "done"
@@ -1386,7 +1386,7 @@ export function NewProjectWizard() {
               {reviewRequest ? (
                 <dl className="space-y-3 rounded-md border border-line bg-surface-subtle p-4 text-sm">
                   <div>
-                    <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                    <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                       Project name
                     </dt>
                     <dd className="mt-1 leading-relaxed text-ink">
@@ -1396,7 +1396,7 @@ export function NewProjectWizard() {
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                    <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                       Your idea
                     </dt>
                     <dd className="mt-1 whitespace-pre-wrap leading-relaxed text-ink">
@@ -1405,7 +1405,7 @@ export function NewProjectWizard() {
                   </div>
                   <div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Primary discipline
                       </dt>
                       <dd className="mt-1 text-ink">
@@ -1413,7 +1413,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Project type
                       </dt>
                       <dd className="mt-1 text-ink">
@@ -1421,7 +1421,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Experience level
                       </dt>
                       <dd className="mt-1 text-ink">
@@ -1429,7 +1429,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Budget
                       </dt>
                       <dd className="mt-1 text-ink">
@@ -1437,7 +1437,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Time available
                       </dt>
                       <dd className="mt-1 text-ink">
@@ -1447,7 +1447,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Tools
                       </dt>
                       <dd className="mt-1 leading-relaxed text-ink-muted">
@@ -1457,7 +1457,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Materials
                       </dt>
                       <dd className="mt-1 leading-relaxed text-ink-muted">
@@ -1467,7 +1467,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Software
                       </dt>
                       <dd className="mt-1 leading-relaxed text-ink-muted">
@@ -1477,7 +1477,7 @@ export function NewProjectWizard() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Skills
                       </dt>
                       <dd className="mt-1 leading-relaxed text-ink-muted">
@@ -1489,7 +1489,7 @@ export function NewProjectWizard() {
                   </div>
                   {reviewRequest.desiredOutcome ? (
                     <div className="border-t border-line pt-3">
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Desired outcome
                       </dt>
                       <dd className="mt-1 leading-relaxed text-ink-muted">
@@ -1499,7 +1499,7 @@ export function NewProjectWizard() {
                   ) : null}
                   {reviewClarifications.length > 0 ? (
                     <div className="border-t border-line pt-3">
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Your clarification answers
                       </dt>
                       <dd className="mt-2 space-y-2">
@@ -1564,7 +1564,7 @@ export function NewProjectWizard() {
                   </h2>
                 </div>
                 {draftSaved ? (
-                  <span className="rounded-sm border border-ok/30 bg-ok-soft px-2 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ok">
+                  <span className="rounded-sm border border-ok/30 bg-ok-soft px-2 py-1 font-mono text-[11px] uppercase tracking-[0.08em] text-ok">
                     Draft saved
                   </span>
                 ) : null}

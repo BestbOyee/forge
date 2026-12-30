@@ -109,7 +109,7 @@ export function BuildWorkspace({
       {embedded ? null : (
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">Phase 6 · Build Workspace</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-accent">Phase 6 · Build Workspace</p>
             <h2 className="mt-1 text-xl font-semibold tracking-tight text-ink">Build Workspace</h2>
             <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-muted">
               Move from simulated design to physical construction: follow project stages, record measurements and build logs,
@@ -144,7 +144,7 @@ export function BuildWorkspace({
               >
                 <Icon className={cn("h-3.5 w-3.5", isActive ? "text-accent" : "text-ink-faint")} aria-hidden />
                 {section.label}
-                {count ? <span className="font-mono text-[10px] font-normal text-ink-faint">{count}</span> : null}
+                {count ? <span className="font-mono text-[11px] font-normal text-ink-faint">{count}</span> : null}
               </button>
             );
           })}

@@ -42,7 +42,7 @@ export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElemen
 export function SectionLabel({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
   return (
     <p
-      className={cn("font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint", className)}
+      className={cn("font-mono text-[11px] uppercase tracking-[0.16em] text-ink-faint", className)}
       {...props}
     />
   );

@@ -63,7 +63,7 @@ function IssueCard({
     try {
       const saved = await commitProjectChange(onProjectChange, action());
       if (!saved) {
-        setError("FORGE could not save this issue update in your browser. Your previous saved version is unchanged.");
+        setError("FORGE could not save this issue update. Your previous saved version is unchanged.");
         return false;
       }
       setNotice(message);
@@ -264,7 +264,7 @@ export function IssuesSection({ project, onProjectChange, onNotice }: IssuesSect
       );
       const saved = await commitProjectChange(onProjectChange, result.project);
       if (!saved) {
-        setError("FORGE could not save the new issue in your browser. Your previous saved version is unchanged.");
+        setError("FORGE could not save the new issue. Your previous saved version is unchanged.");
         return;
       }
       const message = `Issue reported: ${result.issue.title}.`;

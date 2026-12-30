@@ -57,7 +57,7 @@ function TestCard({
     try {
       const saved = await commitProjectChange(onProjectChange, action());
       if (!saved) {
-        setError("FORGE could not save this test update in your browser. Your previous saved version is unchanged.");
+        setError("FORGE could not save this test update. Your previous saved version is unchanged.");
         return false;
       }
       setNotice(message);
@@ -106,7 +106,7 @@ function TestCard({
               try {
                 const saved = await commitProjectChange(onProjectChange, deletePhysicalTest(project, test.id, nowIso()));
                 if (!saved) {
-                  setError("FORGE could not save the deletion in your browser. The test is still saved.");
+                  setError("FORGE could not save the deletion. The test is still saved.");
                   return;
                 }
                 setNotice("Test deleted.");
@@ -123,13 +123,13 @@ function TestCard({
 
       <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
         <div className="rounded-md border border-line bg-surface-subtle p-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">Objective and hypothesis</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Objective and hypothesis</p>
           <p className="mt-1 text-xs leading-relaxed text-ink-muted">{test.objective}</p>
           {test.hypothesis ? <p className="mt-1 text-xs leading-relaxed text-ink-muted"><span className="font-medium text-ink">Hypothesis:</span> {test.hypothesis}</p> : null}
           {test.expectedResults ? <p className="mt-1 text-xs leading-relaxed text-ink-muted"><span className="font-medium text-ink">Expected:</span> {test.expectedResults}</p> : null}
         </div>
         <div className="rounded-md border border-line bg-surface-subtle p-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">Procedure and conditions</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">Procedure and conditions</p>
           <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-xs leading-relaxed text-ink-muted">
             {test.procedure.map((step, index) => (
               <li key={`${index}-${step}`}>{step}</li>
@@ -339,7 +339,7 @@ export function TestsSection({ project, onProjectChange, onNotice }: TestsSectio
       );
       const saved = await commitProjectChange(onProjectChange, result.project);
       if (!saved) {
-        setError("FORGE could not save the new test in your browser. Your previous saved version is unchanged.");
+        setError("FORGE could not save the new test. Your previous saved version is unchanged.");
         return;
       }
       const message = `Physical test created: ${result.test.name}.`;

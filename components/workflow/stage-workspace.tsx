@@ -50,7 +50,7 @@ const TOOL_INFO: Record<
 > = {
   requirements: { label: "Requirements", icon: ListChecks, description: "Project objective, requirements, and challenges." },
   architecture: { label: "Architecture", icon: Network, description: "Subsystem map and component relationships." },
-  subsystems: { label: "Components", icon: Network, description: "Add, link, and assign components from the catalog." },
+  subsystems: { label: "Subsystems", icon: Network, description: "Subsystem map, dependencies, and assigned components." },
   components: { label: "Components", icon: Cpu, description: "Add, link, and assign components from the catalog." },
   compatibility: { label: "Compatibility", icon: ShieldExclamationPoint, description: "Check electrical, power, mechanical, and resource compatibility." },
   feasibility: { label: "Feasibility", icon: Gauge, description: "Check budget, tools, materials, software, skills, and time." },
@@ -89,9 +89,11 @@ function StatusGlyph({ status }: { status: WorkflowStageStatus }) {
 function TaskCompletionToggle({
   step,
   onToggle,
+  describedBy,
 }: {
   step: WorkflowStageStep;
   onToggle?: (completed: boolean) => void;
+  describedBy?: string;
 }) {
   const disabled = !step.done && !step.criteriaMet;
   return (
@@ -105,19 +107,24 @@ function TaskCompletionToggle({
           : `Mark task complete: ${step.label}`
       }
       aria-disabled={disabled || undefined}
+      aria-describedby={disabled ? describedBy : undefined}
       disabled={disabled}
-      title={disabled ? "Complete the task criteria first" : undefined}
       onClick={() => onToggle?.(!step.done)}
-      className={cn(
-        "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-        step.done
-          ? "border-ok/40 bg-ok-soft text-ok"
-          : disabled
-            ? "cursor-not-allowed border-line bg-surface-raised/50 text-ink-faint/60"
-            : "border-accent/50 bg-accent/10 text-accent hover:bg-accent/20",
-      )}
+      className="-m-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [@media(pointer:coarse)]:-m-2.5 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
     >
-      {step.done ? <Check className="h-3.5 w-3.5" aria-hidden /> : <CircleDashed className="h-3.5 w-3.5" aria-hidden />}
+      <span
+        aria-hidden
+        className={cn(
+          "flex h-5 w-5 items-center justify-center rounded-sm border transition-colors",
+          step.done
+            ? "border-ok/40 bg-ok-soft text-ok"
+            : disabled
+              ? "cursor-not-allowed border-line bg-surface-raised/50 text-ink-faint"
+              : "border-accent/50 bg-accent/10 text-accent hover:bg-accent/20",
+        )}
+      >
+        {step.done ? <Check className="h-3.5 w-3.5" aria-hidden /> : <CircleDashed className="h-3.5 w-3.5" aria-hidden />}
+      </span>
     </button>
   );
 }
@@ -139,12 +146,16 @@ export function StageActionPlan({
   const doneRequired = requiredSteps.filter((step) => step.done).length;
   const pendingRequired = requiredSteps.filter((step) => !step.done);
 
+  function handleSetCompletion(step: WorkflowStageStep, completed: boolean) {
+    onSetTaskCompletion?.(step, completed);
+  }
+
   return (
     <div className="grid gap-4 lg:grid-cols-12">
       <section className="min-w-0 lg:col-span-7" aria-label={`${stage.title} tasks`}>
         <div className="flex items-center justify-between gap-2">
           <SectionLabel>What to do</SectionLabel>
-          <span className="font-mono text-[10px] text-ink-faint">
+          <span className="font-mono text-[11px] text-ink-faint">
             {doneRequired}/{requiredSteps.length} tasks
           </span>
         </div>
@@ -179,8 +190,11 @@ export function StageActionPlan({
                 <div className="flex items-start gap-2.5 p-2.5">
                   <TaskCompletionToggle
                     step={step}
+                    describedBy={`${detailId}-criteria`}
                     onToggle={
-                      onSetTaskCompletion ? (completed) => onSetTaskCompletion(step, completed) : undefined
+                      onSetTaskCompletion
+                        ? (completed) => handleSetCompletion(step, completed)
+                        : undefined
                     }
                   />
                   <div className="min-w-0 flex-1">
@@ -198,14 +212,14 @@ export function StageActionPlan({
                             step.done ? "text-ink-muted" : "text-ink",
                           )}
                         >
-                          <span className="mr-1.5 font-mono text-[10px] text-ink-faint">{index + 1}.</span>
+                          <span className="mr-1.5 font-mono text-[11px] text-ink-faint">{index + 1}.</span>
                           {step.label}
                         </span>
-                        <span className="mt-0.5 block text-[11px] leading-relaxed text-ink-faint">
+                        <span className="mt-0.5 block text-xs leading-relaxed text-ink-faint">
                           {step.description}
                         </span>
                         {step.detail && step.detail !== step.description ? (
-                          <span className="mt-0.5 block text-[10px] leading-relaxed text-ink-faint/80">
+                          <span className="mt-0.5 block text-xs leading-relaxed text-ink-faint">
                             {step.detail}
                           </span>
                         ) : null}
@@ -218,7 +232,7 @@ export function StageActionPlan({
                         aria-hidden
                       />
                     </button>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
                       <span
                         className={cn(
                           "rounded px-1.5 py-0.5 font-mono uppercase tracking-[0.08em]",
@@ -245,35 +259,41 @@ export function StageActionPlan({
                   </div>
                 </div>
 
+                {!step.done && !step.criteriaMet ? (
+                  <span id={`${detailId}-criteria`} className="sr-only">
+                    Complete the task criteria in {toolLabel} before marking this task complete.
+                  </span>
+                ) : null}
+
                 {isExpanded ? (
                   <div
                     id={detailId}
                     className="space-y-3 border-t border-line/70 px-2.5 pb-3 pt-2.5 sm:px-3"
                   >
                     <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Steps
                       </p>
-                      <ol className="mt-1 list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-ink-muted">
-                        {step.instructions.map((instruction) => (
-                          <li key={instruction}>{instruction}</li>
+                      <ol className="mt-1 list-decimal space-y-1 pl-4 text-xs leading-relaxed text-ink-muted">
+                        {step.instructions.map((instruction, instructionIndex) => (
+                          <li key={`${step.id}-instruction-${instructionIndex}`}>{instruction}</li>
                         ))}
                       </ol>
                     </div>
                     <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                         Done when
                       </p>
                       <ul className="mt-1 space-y-1">
-                        {step.criteria.map((criterion) => (
+                        {step.criteria.map((criterion, criterionIndex) => (
                           <li
-                            key={criterion.label}
-                            className="flex items-start gap-1.5 text-[11px] leading-relaxed"
+                            key={`${step.id}-criterion-${criterionIndex}`}
+                            className="flex items-start gap-1.5 text-xs leading-relaxed"
                           >
                             {criterion.met ? (
-                              <CircleCheck className="mt-0.5 h-3 w-3 shrink-0 text-ok" aria-hidden />
+                              <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" aria-hidden />
                             ) : (
-                              <CircleDashed className="mt-0.5 h-3 w-3 shrink-0 text-ink-faint" aria-hidden />
+                              <CircleDashed className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint" aria-hidden />
                             )}
                             <span className={criterion.met ? "text-ink-muted" : "text-ink"}>
                               {criterion.label}
@@ -283,7 +303,10 @@ export function StageActionPlan({
                       </ul>
                     </div>
                     {!step.criteriaMet && !step.done ? (
-                      <p className="text-[11px] leading-relaxed text-warn">
+                      <p
+                        id={`${detailId}-criteria-warning`}
+                        className="text-xs leading-relaxed text-warn"
+                      >
                         Complete the criteria in {toolLabel} before marking this task complete.
                       </p>
                     ) : null}
@@ -297,7 +320,7 @@ export function StageActionPlan({
                           size="sm"
                           variant="secondary"
                           aria-label={`Reopen task (undo completion): ${step.label}`}
-                          onClick={() => onSetTaskCompletion?.(step, false)}
+                          onClick={() => handleSetCompletion(step, false)}
                         >
                           <RotateCcw className="h-3.5 w-3.5" aria-hidden />
                           Reopen task
@@ -307,7 +330,10 @@ export function StageActionPlan({
                           size="sm"
                           variant="secondary"
                           disabled={!step.criteriaMet}
-                          onClick={() => onSetTaskCompletion?.(step, true)}
+                          aria-describedby={
+                            !step.criteriaMet ? `${detailId}-criteria-warning` : undefined
+                          }
+                          onClick={() => handleSetCompletion(step, true)}
                         >
                           <Check className="h-3.5 w-3.5" aria-hidden />
                           Mark task complete
@@ -316,9 +342,9 @@ export function StageActionPlan({
                       <button
                         type="button"
                         onClick={() => setExpandedTaskId(null)}
-                        className="text-[11px] text-ink-faint underline decoration-line underline-offset-2 hover:text-ink"
+                        className="py-1 text-xs text-ink-faint underline decoration-line underline-offset-2 hover:text-ink"
                       >
-                        Back to phase overview
+                        Back to stage overview
                       </button>
                     </div>
                   </div>
@@ -332,15 +358,15 @@ export function StageActionPlan({
         <div className="flex items-center justify-between gap-2">
           <SectionLabel>Finished when</SectionLabel>
           {showProgress ? (
-            <span className="font-mono text-[10px] text-ink-faint">{stage.progressPercent}%</span>
+            <span className="font-mono text-[11px] text-ink-faint">{stage.progressPercent}%</span>
           ) : null}
         </div>
         {showProgress ? (
           <Progress value={stage.progressPercent} label={`${stage.title} stage progress`} className="mt-2 h-1" />
         ) : null}
         <ul className="mt-2.5 space-y-1.5">
-          {stage.criteria.map((criterion) => (
-            <li key={criterion.label} className="flex items-start gap-2 text-xs leading-relaxed text-ink-muted">
+          {stage.criteria.map((criterion, criterionIndex) => (
+            <li key={`${stage.id}-criterion-${criterionIndex}`} className="flex items-start gap-2 text-xs leading-relaxed text-ink-muted">
               {criterion.met ? (
                 <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" aria-hidden />
               ) : (
@@ -351,12 +377,12 @@ export function StageActionPlan({
           ))}
         </ul>
         {stage.requiredTasksComplete ? (
-          <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-ok">
+          <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-ok">
             <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            All required tasks in this phase are complete.
+            All required tasks in this stage are complete.
           </p>
         ) : (
-          <p className="mt-3 text-[11px] leading-relaxed text-ink-faint">
+          <p className="mt-3 text-xs leading-relaxed text-ink-faint">
             {pendingRequired.length} required {pendingRequired.length === 1 ? "task" : "tasks"} left
             {pendingRequired.length > 0
               ? `: ${pendingRequired.slice(0, 2).map((step) => step.label).join("; ")}${
@@ -431,7 +457,7 @@ export function StageToolWorkbench({
         </div>
       ) : null}
 
-      <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+      <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
         <ToolIcon className="h-3.5 w-3.5 text-accent" aria-hidden />
         {toolInfo.label}
       </div>
@@ -459,7 +485,7 @@ function NeedChips({
 }) {
   return (
     <div>
-      <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+      <p className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">
         <Icon className="h-3.5 w-3.5" aria-hidden />
         {title}
       </p>

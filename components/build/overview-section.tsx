@@ -27,7 +27,7 @@ export interface OverviewSectionProps {
 function StatCard({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <div className="rounded-md border border-line bg-surface-subtle px-3 py-2.5">
-      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">{label}</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-faint">{label}</p>
       <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{value}</p>
       {detail ? <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">{detail}</p> : null}
     </div>
@@ -47,7 +47,7 @@ export function OverviewSection({ project, overview, onNavigate, notice, error }
       <Card>
         <CardHeader>
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">Build overview</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">Build overview</p>
             <CardTitle className="mt-1 text-lg">{project.title}</CardTitle>
             <CardDescription>
               {discipline.label} · {project.experienceLevel} student · {overview.currentStage ? `Current stage: ${overview.currentStage.title}` : overview.progress.totalTasks > 0 ? "All construction stages complete" : "No construction plan yet"}
@@ -59,7 +59,7 @@ export function OverviewSection({ project, overview, onNavigate, notice, error }
           <div className="rounded-md border border-accent/35 bg-accent/10 px-4 py-3.5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-accent">Recommended next action</p>
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-accent">Recommended next action</p>
                 <p className="mt-1 text-base font-semibold text-ink">{overview.nextAction.title}</p>
                 <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-muted">{overview.nextAction.detail}</p>
               </div>
