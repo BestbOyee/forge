@@ -13,6 +13,7 @@ import {
   Activity,
   ArrowLeft,
   ArrowRight,
+  Bot,
   Box,
   CircleAlert,
   CircleDot,
@@ -108,6 +109,20 @@ import {
   type StudioConnectionProposalView,
 } from "./studio-engineering";
 import type { StudioHighlightTone } from "./studio-models";
+import type {
+  StudioAiActiveProposalContext,
+  StudioAiProposalPreview,
+  StudioDesignProposal,
+} from "@/types/studio-ai";
+import {
+  buildStudioDesignContext,
+  projectContextFromProject,
+  summarizeActiveProposalContext,
+  type StudioAiProjectInput,
+} from "@/lib/studio/ai-context";
+import { applyProposalToDocument, buildProposalPreview } from "@/lib/studio/proposal";
+import { StudioAiPanel } from "./studio-ai-panel";
+import { StudioShortcutsDialog } from "./studio-shortcuts-dialog";
 import { StudioViewportBoundary } from "./studio-viewport-boundary";
 import {
   StudioSimulationEnvironment,
@@ -155,9 +170,12 @@ export interface StudioWorkspaceProps {
   /** External request from Blueprint to open saved simulation results. */
   simulationRequest?: StudioSimulationRequest | null;
   onSimulationRequestHandled?: () => void;
+  /** Structured project details for the AI Engineering Assistant context. */
+  aiProjectInput?: StudioAiProjectInput | null;
 }
 
-type PanelId = "library" | "properties";
+type PanelId = "library" | "properties" | "assistant";
+type RightPanelId = "properties" | "assistant";
 type WebglState = "checking" | "ok" | "unavailable";
 type QuickSpatial = { overlaps: number; failures: number; warnings: number; unknown: number };
 interface ConnectionDraft {
@@ -245,6 +263,7 @@ export function StudioWorkspace({
   onSaveSimulationRun,
   simulationRequest,
   onSimulationRequestHandled,
+  aiProjectInput,
 }: StudioWorkspaceProps) {
   const initial = useMemo(() => {
     const normalized = normalizeStudioDesign(initialDesign, projectId);
@@ -281,6 +300,10 @@ export function StudioWorkspace({
   const [previewMode, setPreviewMode] = useState(false);
   const [simulationOpen, setSimulationOpen] = useState(() => simulationRequest != null);
   const [openPanel, setOpenPanel] = useState<PanelId | null>(null);
+  const [rightPanel, setRightPanel] = useState<RightPanelId>("properties");
+  const [activeProposal, setActiveProposal] = useState<StudioDesignProposal | null>(null);
+  const [assistantHighlightIds, setAssistantHighlightIds] = useState<string[]>([]);
+  const aiPreviewActiveRef = useRef(false);
   const [webglState, setWebglState] = useState<WebglState>("checking");
 
   const [libraryQuery, setLibraryQuery] = useState("");
@@ -362,6 +385,37 @@ export function StudioWorkspace({
   const selectedInstance =
     selectedId != null
       ? document.components.find((instance) => instance.id === selectedId) ?? null
+      : null;
+
+  const aiPreviewActive = activeProposal != null;
+  aiPreviewActiveRef.current = aiPreviewActive;
+  const aiPreview = useMemo<StudioAiProposalPreview | null>(() => {
+    if (!activeProposal) return null;
+    return buildProposalPreview(activeProposal, document);
+  }, [activeProposal, document]);
+  const aiPreviewAnalysis = useMemo(
+    () => (aiPreview ? analyzeStudioDesign(aiPreview.document) : null),
+    [aiPreview],
+  );
+  const aiPreviewSummary = useMemo(
+    () => (aiPreview ? summarizeStudioDesign(aiPreview.document) : null),
+    [aiPreview],
+  );
+  const aiActiveProposalContext = useMemo<StudioAiActiveProposalContext | null>(() => {
+    if (!activeProposal) return null;
+    return summarizeActiveProposalContext(activeProposal, aiPreview?.document.components);
+  }, [activeProposal, aiPreview]);
+  const aiInstanceCatalog = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const component of document.components) map[component.id] = component.catalogComponentId;
+    for (const component of aiPreview?.document.components ?? []) {
+      map[component.id] = component.catalogComponentId;
+    }
+    return map;
+  }, [document.components, aiPreview]);
+  const aiProposalConflict =
+    activeProposal && meta.revision !== activeProposal.baseRevision
+      ? `The design changed to revision ${meta.revision} after this proposal was created for revision ${activeProposal.baseRevision}. Reject it or ask the assistant to refine the proposal before applying.`
       : null;
 
   useEffect(() => {
@@ -493,6 +547,8 @@ export function StudioWorkspace({
       updatedAt: nowIso(),
       components: doc.components,
       connections: doc.connections,
+      ...(doc.description?.trim() ? { description: doc.description } : {}),
+      ...(doc.groups && doc.groups.length > 0 ? { groups: doc.groups } : {}),
       ...(lastAnalysis ? { lastAnalysis } : {}),
     };
     setSaveState("saving");
@@ -718,6 +774,7 @@ export function StudioWorkspace({
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (isEditableTarget(event.target)) return;
+      if (aiPreviewActiveRef.current) return;
       if (!(event.metaKey || event.ctrlKey)) return;
       const key = event.key.toLowerCase();
       if (key === "z" && !event.shiftKey) {
@@ -735,6 +792,7 @@ export function StudioWorkspace({
   }, []);
 
   function handleUndo() {
+    if (aiPreviewActiveRef.current) return;
     const current = historyRef.current;
     const next = undoStudioHistory(current);
     if (next === current) return;
@@ -744,6 +802,7 @@ export function StudioWorkspace({
   }
 
   function handleRedo() {
+    if (aiPreviewActiveRef.current) return;
     const current = historyRef.current;
     const next = redoStudioHistory(current);
     if (next === current) return;
@@ -762,6 +821,7 @@ export function StudioWorkspace({
   }
 
   function handleAddComponent(catalogComponentId: string) {
+    if (aiPreviewActiveRef.current) return;
     if (!getStudioCatalogComponent(catalogComponentId)) return;
     const current = historyRef.current;
     const result = addComponentToDocument(current.present, catalogComponentId);
@@ -776,11 +836,13 @@ export function StudioWorkspace({
       typeof window !== "undefined" &&
       window.matchMedia("(max-width: 1023px)").matches
     ) {
+      setRightPanel("properties");
       setOpenPanel("properties");
     }
   }
 
   function handleDuplicate() {
+    if (aiPreviewActiveRef.current) return;
     if (!selectedId) return;
     const current = historyRef.current;
     const result = duplicateComponentInDocument(current.present, selectedId);
@@ -795,6 +857,7 @@ export function StudioWorkspace({
   }
 
   function handleDelete() {
+    if (aiPreviewActiveRef.current) return;
     if (!selectedId) return;
     const current = historyRef.current;
     const next = deleteComponentFromDocument(current.present, selectedId);
@@ -809,6 +872,7 @@ export function StudioWorkspace({
   }
 
   function handleReplaceComponent(instanceId: string, catalogComponentId: string) {
+    if (aiPreviewActiveRef.current) return;
     const current = historyRef.current;
     const next = replaceCatalogInDocument(current.present, instanceId, catalogComponentId);
     if (!next) return;
@@ -823,6 +887,7 @@ export function StudioWorkspace({
   }
 
   function handleTransformStart() {
+    if (aiPreviewActiveRef.current) return;
     transformStartRef.current = historyRef.current.present;
     draggingRef.current = true;
     cancelPendingAnalysis();
@@ -839,6 +904,7 @@ export function StudioWorkspace({
     instanceId: string,
     patch: { position?: StudioVector3; rotation?: StudioVector3 },
   ) {
+    if (aiPreviewActiveRef.current) return;
     updatePresent((current) => updateInstanceInDocument(current, instanceId, patch) ?? current);
     if (!draggingRef.current) return;
     const latest = historyRef.current.present;
@@ -866,6 +932,7 @@ export function StudioWorkspace({
     instanceId: string,
     patch?: { position: StudioVector3; rotation: StudioVector3 },
   ) {
+    if (aiPreviewActiveRef.current) return;
     const start = transformStartRef.current;
     transformStartRef.current = null;
     if (instanceId && patch) {
@@ -899,6 +966,7 @@ export function StudioWorkspace({
   }
 
   function handleDesignNameChange(name: string) {
+    if (aiPreviewActiveRef.current) return;
     updatePresent((current) => renameDocument(current, name));
   }
 
@@ -973,6 +1041,7 @@ export function StudioWorkspace({
   }
 
   function handleConfirmConnection() {
+    if (aiPreviewActiveRef.current) return;
     if (!draft || !draft.targetInstanceId || !draft.targetPointId) return;
     const current = historyRef.current;
     const result = addConnectionToDocument(current.present, {
@@ -1045,6 +1114,7 @@ export function StudioWorkspace({
   }
 
   function handleRemoveConnection(connectionId: string) {
+    if (aiPreviewActiveRef.current) return;
     const current = historyRef.current;
     const next = removeConnectionFromDocument(current.present, connectionId);
     if (!next) return;
@@ -1064,6 +1134,7 @@ export function StudioWorkspace({
   }
 
   function handleClearanceCommit(instanceId: string, value: number | null) {
+    if (aiPreviewActiveRef.current) return;
     const current = historyRef.current;
     const next = updateInstanceConfigurationInDocument(
       current.present,
@@ -1102,9 +1173,11 @@ export function StudioWorkspace({
     setFocusedIssueId(null);
     setHighlightedInstanceIds([]);
     setHighlightTone(null);
+    setAssistantHighlightIds([]);
   }
 
   function handleApplyAdjustment(issue: StudioValidationIssue) {
+    if (aiPreviewActiveRef.current) return;
     const adjustment = issue.proposedAdjustment;
     if (!adjustment) return;
     const current = historyRef.current;
@@ -1125,6 +1198,200 @@ export function StudioWorkspace({
     setAdjustmentNotice(`Applied suggested adjustment: ${adjustment.label}.`);
   }
 
+  const buildAiRequestContexts = useCallback(() => {
+    const doc = historyRef.current.present;
+    const currentMeta = metaRef.current;
+    const currentAnalysis = analyzeStudioDesign(doc);
+    const project = aiProjectInput ?? {
+      id: projectId,
+      title: projectTitle,
+      description: "",
+      originalIdea: "",
+      objective: "",
+      discipline: "robotics-electronics" as const,
+      experienceLevel: "beginner",
+      budget: null,
+      desiredOutcome: "",
+      availableTools: [],
+      availableMaterials: [],
+      availableTime: null,
+    };
+    const designContext = buildStudioDesignContext({
+      design: {
+        id: currentMeta.id,
+        projectId,
+        name: doc.name.trim() || "Untitled assembly",
+        description: doc.description,
+        revision: currentMeta.revision,
+        updatedAt: currentMeta.updatedAt,
+      },
+      document: doc,
+      project,
+      analysis: currentAnalysis,
+      simulationRuns: simulationRuns ?? [],
+    });
+    return {
+      designContext,
+      projectContext: projectContextFromProject(project),
+    };
+  }, [aiProjectInput, projectId, projectTitle, simulationRuns]);
+
+  function handleToggleAssistant() {
+    if (rightPanel === "assistant") {
+      setRightPanel("properties");
+      setOpenPanel((current) => (current === "assistant" ? null : current));
+      return;
+    }
+    setPreviewMode(false);
+    setSimulationOpen(false);
+    setRightPanel("assistant");
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 1023px)").matches
+    ) {
+      setOpenPanel("assistant");
+    }
+  }
+
+  function handleReceiveAiProposal(proposal: StudioDesignProposal) {
+    if (proposal.mode !== "replace" && proposal.mode !== "modify") return;
+    const preview = buildProposalPreview(proposal, historyRef.current.present);
+    setPreviewMode(false);
+    setSimulationOpen(false);
+    setActiveProposal(proposal);
+    setAssistantHighlightIds([]);
+    setSelectedId(null);
+    setSelectedConnectionId(null);
+    setFocusedIssueId(null);
+    setHighlightedInstanceIds([]);
+    setHighlightTone(null);
+    setDraft(null);
+    setConnectionMode(false);
+    setSnapPreview(null);
+    snapPreviewRef.current = null;
+    setToolMode("select");
+    setAdjustmentNotice(null);
+    setAnalysisOpen(false);
+    const focusIds =
+      preview.changedInstanceIds.length > 0
+        ? preview.changedInstanceIds
+        : preview.document.components.map((component) => component.id);
+    const bounds = focusBoundsForInstanceIds(preview.document.components, focusIds);
+    if (bounds) {
+      setFocusRequest((current) => ({
+        center: bounds.center,
+        radiusCm: bounds.radiusCm,
+        nonce: (current?.nonce ?? 0) + 1,
+      }));
+    }
+  }
+
+  async function handleAiApplyProposal(
+    selectedOperationIds?: string[],
+  ): Promise<{ ok: boolean; error?: string }> {
+    const proposal = activeProposal;
+    if (!proposal) {
+      return { ok: false, error: "There is no active AI proposal to apply." };
+    }
+    const currentMeta = metaRef.current;
+    if (currentMeta.revision !== proposal.baseRevision) {
+      return {
+        ok: false,
+        error: `The design changed to revision ${currentMeta.revision} after this proposal was created for revision ${proposal.baseRevision}. Ask the assistant to refine the proposal before applying it.`,
+      };
+    }
+    const current = historyRef.current;
+    const applied = applyProposalToDocument(current.present, proposal, selectedOperationIds);
+    if (!applied.ok || !applied.document) {
+      return {
+        ok: false,
+        error:
+          applied.errors.join(" ") ||
+          "The proposal could not be applied. The design was not changed.",
+      };
+    }
+    applyHistory(commitStudioDocument(current, applied.document));
+    touchedRef.current = true;
+    setActiveProposal(null);
+    setAssistantHighlightIds([]);
+    setSelectedId(null);
+    setSelectedConnectionId(null);
+    setFocusedIssueId(null);
+    setHighlightedInstanceIds([]);
+    setHighlightTone(null);
+    setDraft(null);
+    setConnectionMode(false);
+    setSnapPreview(null);
+    snapPreviewRef.current = null;
+    setToolMode("select");
+    setAdjustmentNotice(null);
+    setOpenPanel((currentPanel) => (currentPanel === "assistant" ? null : currentPanel));
+    scheduleAnalysis(0);
+    const saved = await saveNow();
+    if (!saved) {
+      return {
+        ok: false,
+        error: "The proposal is applied in the editor, but saving failed. Retry Save design.",
+      };
+    }
+    return { ok: true };
+  }
+
+  function handleAiRejectProposal() {
+    setActiveProposal(null);
+    setAssistantHighlightIds([]);
+    setSelectedId((current) =>
+      current && historyRef.current.present.components.some((component) => component.id === current)
+        ? current
+        : null,
+    );
+    setSelectedConnectionId(null);
+    setDraft(null);
+    setConnectionMode(false);
+    setSnapPreview(null);
+    snapPreviewRef.current = null;
+  }
+
+  function handleAiInspectInstance(instanceId: string) {
+    const sourceComponents = aiPreview
+      ? aiPreview.document.components
+      : historyRef.current.present.components;
+    if (!sourceComponents.some((component) => component.id === instanceId)) return;
+    setSelectedId(instanceId);
+    setSelectedConnectionId(null);
+    setFocusedIssueId(null);
+    setDraft(null);
+    setConnectionMode(false);
+    setSnapPreview(null);
+    snapPreviewRef.current = null;
+    setToolMode("select");
+    setHighlightedInstanceIds([]);
+    setHighlightTone(null);
+    setAssistantHighlightIds([instanceId]);
+    const bounds = focusBoundsForInstanceIds(sourceComponents, [instanceId]);
+    if (bounds) {
+      setFocusRequest((current) => ({
+        center: bounds.center,
+        radiusCm: bounds.radiusCm,
+        nonce: (current?.nonce ?? 0) + 1,
+      }));
+    }
+  }
+
+  function handleAiHighlightInstances(instanceIds: string[]) {
+    const unique = Array.from(new Set(instanceIds)).slice(0, 20);
+    setAssistantHighlightIds(unique);
+    if (unique.length > 0) {
+      setFocusedIssueId(null);
+      setHighlightedInstanceIds([]);
+      setHighlightTone(null);
+    }
+  }
+
+  function handleClearAiHighlight() {
+    setAssistantHighlightIds([]);
+  }
+
   function handleDragStart(event: DragEvent<HTMLElement>, componentId: string) {
     event.dataTransfer.setData(STUDIO_COMPONENT_MIME, componentId);
     event.dataTransfer.setData("text/plain", componentId);
@@ -1132,14 +1399,14 @@ export function StudioWorkspace({
   }
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
-    if (previewMode) return;
+    if (previewMode || aiPreviewActiveRef.current) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "copy";
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
-    if (previewMode) return;
+    if (previewMode || aiPreviewActiveRef.current) return;
     const componentId =
       event.dataTransfer.getData(STUDIO_COMPONENT_MIME) ||
       event.dataTransfer.getData("text/plain");
@@ -1173,6 +1440,7 @@ export function StudioWorkspace({
   );
 
   function togglePreviewMode() {
+    if (aiPreviewActiveRef.current) return;
     setPreviewMode((current) => {
       const next = !current;
       if (next) {
@@ -1197,10 +1465,15 @@ export function StudioWorkspace({
         snapPreviewRef.current = null;
         return;
       }
-      if (focusedIssueId || highlightedInstanceIds.length > 0) {
+      if (
+        focusedIssueId ||
+        highlightedInstanceIds.length > 0 ||
+        assistantHighlightIds.length > 0
+      ) {
         setFocusedIssueId(null);
         setHighlightedInstanceIds([]);
         setHighlightTone(null);
+        setAssistantHighlightIds([]);
         return;
       }
       if (selectedConnectionId) {
@@ -1209,7 +1482,14 @@ export function StudioWorkspace({
     }
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [draft, connectionMode, focusedIssueId, highlightedInstanceIds.length, selectedConnectionId]);
+  }, [
+    draft,
+    connectionMode,
+    focusedIssueId,
+    highlightedInstanceIds.length,
+    assistantHighlightIds.length,
+    selectedConnectionId,
+  ]);
 
   const canUndo = history.past.length > 0;
   const canRedo = history.future.length > 0;
@@ -1333,6 +1613,39 @@ export function StudioWorkspace({
     ? currentAnalysis.overview.checkCounts.fail + currentAnalysis.overview.checkCounts.warning
     : 0;
 
+  const aiPreviewConnectionStatuses = useMemo(() => {
+    const statuses: Record<string, StudioConnectionStatus | "invalid"> = {};
+    if (aiPreviewAnalysis) {
+      for (const item of aiPreviewAnalysis.connections) {
+        statuses[item.connectionId] = item.status;
+      }
+    }
+    return statuses;
+  }, [aiPreviewAnalysis]);
+  const sceneComponents = aiPreview ? aiPreview.document.components : document.components;
+  const sceneConnections = aiPreview ? aiPreview.document.connections : document.connections;
+  const sceneConnectionStatuses = aiPreview ? aiPreviewConnectionStatuses : connectionStatuses;
+  const sceneSelectedConnectionId = aiPreview ? null : selectedConnection?.id ?? null;
+  const sceneVisiblePointIds = aiPreview ? [] : visiblePointInstanceIds;
+  const sceneSnapPreview = aiPreview ? null : snapPreview;
+  const sceneSelectedId = aiPreview
+    ? selectedId != null && aiPreview.document.components.some((component) => component.id === selectedId)
+      ? selectedId
+      : null
+    : selectedInstance
+      ? selectedInstance.id
+      : null;
+  const sceneHighlightedIds = aiPreview
+    ? Array.from(new Set([...aiPreview.changedInstanceIds, ...assistantHighlightIds]))
+    : Array.from(new Set([...highlightedInstanceIds, ...assistantHighlightIds]));
+  const sceneHighlightTone: StudioHighlightTone | null = aiPreview
+    ? "proposal"
+    : highlightedInstanceIds.length > 0
+      ? highlightTone
+      : assistantHighlightIds.length > 0
+        ? "connection"
+        : highlightTone;
+
   const libraryPanel = (
     <StudioLibraryPanel
       query={libraryQuery}
@@ -1401,13 +1714,13 @@ export function StudioWorkspace({
     <section
       aria-label="FORGE Studio 3D workspace"
       data-studio-workspace="true"
-      className="flex min-w-0 flex-col overflow-hidden rounded-md border border-line bg-surface max-lg:h-auto lg:h-[calc(100dvh-10rem)] lg:min-h-[620px]"
+      className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-panel)] max-lg:h-auto lg:h-[calc(100dvh-10rem)] lg:min-h-[620px]"
     >
-      <header className="shrink-0 border-b border-line bg-forge-panel">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2">
+      <header className="shrink-0 border-b border-line bg-[linear-gradient(180deg,rgb(255_255_255/0.025),transparent)] bg-shell/40">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-semibold tracking-[0.09em] text-ink">
-              <Box className="h-4 w-4 text-accent" aria-hidden />
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-accent/25 bg-accent/10 px-1.5 py-1 font-mono text-[10.5px] font-semibold tracking-[0.09em] text-ink">
+              <Box className="h-3.5 w-3.5 text-accent" aria-hidden />
               FORGE STUDIO
             </span>
             <span aria-hidden className="hidden h-4 w-px bg-line sm:block" />
@@ -1441,7 +1754,7 @@ export function StudioWorkspace({
             <button
               type="button"
               onClick={handleUndo}
-              disabled={!canUndo}
+              disabled={!canUndo || aiPreviewActive}
               aria-label="Undo"
               title="Undo"
               className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-line bg-surface-raised text-ink-muted transition-colors hover:text-ink disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
@@ -1451,12 +1764,29 @@ export function StudioWorkspace({
             <button
               type="button"
               onClick={handleRedo}
-              disabled={!canRedo}
+              disabled={!canRedo || aiPreviewActive}
               aria-label="Redo"
               title="Redo"
               className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-line bg-surface-raised text-ink-muted transition-colors hover:text-ink disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
             >
               <Redo2 className="h-4 w-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              data-testid="studio-ai-toggle"
+              aria-pressed={rightPanel === "assistant"}
+              aria-label="AI Assistant"
+              onClick={handleToggleAssistant}
+              className={cn(
+                "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                rightPanel === "assistant"
+                  ? "border-accent/50 bg-accent/10 text-accent"
+                  : "border-line bg-surface-raised text-ink-muted hover:text-ink",
+              )}
+              title="Open or collapse the AI Engineering Assistant"
+            >
+              <Bot className="h-3.5 w-3.5" aria-hidden />
+              AI Assistant
             </button>
             <button
               type="button"
@@ -1490,13 +1820,18 @@ export function StudioWorkspace({
               type="button"
               aria-pressed={previewMode}
               onClick={togglePreviewMode}
+              disabled={aiPreviewActive}
               className={cn(
-                "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 disabled:cursor-not-allowed disabled:opacity-45",
                 previewMode
                   ? "border-accent/50 bg-accent/10 text-accent"
                   : "border-line bg-surface-raised text-ink-muted hover:text-ink",
               )}
-              title="Toggle clean preview mode"
+              title={
+                aiPreviewActive
+                  ? "Apply or reject the AI proposal before entering preview mode"
+                  : "Toggle clean preview mode"
+              }
             >
               <Eye className="h-3.5 w-3.5" aria-hidden />
               {previewMode ? "Exit preview" : "Preview mode"}
@@ -1518,7 +1853,7 @@ export function StudioWorkspace({
           data-testid="studio-header-design-summary"
           className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-1.5 font-mono text-[10px] text-ink-muted"
         >
-          <span>{summary.componentCount} placed</span>
+          <span className="text-ink">{summary.componentCount} placed</span>
           <StudioSummaryMetrics summary={summary} />
           <span>
             {summary.boundingBoxCm
@@ -1555,9 +1890,10 @@ export function StudioWorkspace({
               type="button"
               aria-expanded={openPanel === "properties"}
               aria-controls="studio-properties-panel"
-              onClick={() =>
-                setOpenPanel((current) => (current === "properties" ? null : "properties"))
-              }
+              onClick={() => {
+                setRightPanel("properties");
+                setOpenPanel((current) => (current === "properties" ? null : "properties"));
+              }}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-line bg-surface-raised px-2.5 text-xs font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
@@ -1586,7 +1922,7 @@ export function StudioWorkspace({
         ) : null}
       </header>
 
-      {!previewMode && changeSummary ? (
+      {!previewMode && !aiPreviewActive && changeSummary ? (
         <div
           role="status"
           data-testid="studio-change-summary"
@@ -1673,13 +2009,21 @@ export function StudioWorkspace({
           onInspectComponent={handleInspectFromSimulation}
           onReturnToAssembly={() => setSimulationOpen(false)}
         />
-      ) : (
+      ) : null}
+
       <div
         className={cn(
-          "flex min-h-0 flex-1",
-          previewMode
-            ? "lg:grid lg:grid-cols-1"
-            : "lg:grid lg:grid-cols-[250px_minmax(0,1fr)_272px] xl:grid-cols-[272px_minmax(0,1fr)_292px]",
+          "min-h-0 flex-1",
+          simulationOpen
+            ? "hidden"
+            : cn(
+                "flex",
+                previewMode
+                  ? "lg:grid lg:grid-cols-1"
+                  : rightPanel === "assistant"
+                    ? "lg:grid lg:grid-cols-[250px_minmax(0,1fr)_360px] xl:grid-cols-[272px_minmax(0,1fr)_380px]"
+                    : "lg:grid lg:grid-cols-[250px_minmax(0,1fr)_272px] xl:grid-cols-[272px_minmax(0,1fr)_292px]",
+              ),
         )}
       >
         {!previewMode ? (
@@ -1699,13 +2043,13 @@ export function StudioWorkspace({
         ) : null}
 
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          {!previewMode ? (
+          {!previewMode && !aiPreviewActive ? (
             <div
               role="toolbar"
               aria-label="Viewport tools"
-              className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface-raised/40 px-2 py-1.5"
+              className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface-raised/30 px-2 py-2"
             >
-              <div className="flex items-center gap-0.5 rounded-md border border-line bg-surface-subtle p-0.5" role="group" aria-label="Transform mode">
+              <div className="flex items-center gap-0.5 rounded-lg border border-line/80 bg-surface-subtle p-0.5 shadow-[0_1px_0_0_rgb(255_255_255/0.03)_inset]" role="group" aria-label="Transform mode">
                 {TOOL_MODES.map((tool) => {
                   const Icon = tool.icon;
                   const active = toolMode === tool.id;
@@ -1718,7 +2062,7 @@ export function StudioWorkspace({
                       className={cn(
                         "inline-flex min-h-9 items-center gap-1 rounded-[4px] border px-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                         active
-                          ? "border-accent/50 bg-accent/15 text-ink"
+                          ? "border-accent/50 bg-accent/15 text-ink shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]"
                           : "border-transparent text-ink-muted hover:bg-surface-raised hover:text-ink",
                       )}
                     >
@@ -1735,7 +2079,7 @@ export function StudioWorkspace({
                 <button
                   type="button"
                   onClick={handleUndo}
-                  disabled={!canUndo}
+                  disabled={!canUndo || aiPreviewActive}
                   aria-label="Undo"
                   title="Undo"
                   className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-line bg-surface-subtle text-ink-muted hover:text-ink disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
@@ -1745,7 +2089,7 @@ export function StudioWorkspace({
                 <button
                   type="button"
                   onClick={handleRedo}
-                  disabled={!canRedo}
+                  disabled={!canRedo || aiPreviewActive}
                   aria-label="Redo"
                   title="Redo"
                   className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-line bg-surface-subtle text-ink-muted hover:text-ink disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
@@ -1902,11 +2246,12 @@ export function StudioWorkspace({
               <button
                 type="button"
                 onClick={() => setViewPreset("perspective")}
-                className="inline-flex h-9 items-center gap-1 rounded-md border border-line bg-surface-subtle px-2 text-[11px] font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                className="inline-flex h-9 items-center gap-1 rounded-md border border-line bg-surface-subtle px-2 text-[11px] font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden />
                 Reset camera
               </button>
+              <StudioShortcutsDialog />
 
               <div className="ml-auto hidden items-center pl-2 2xl:flex">
                 <StudioSummaryMetrics summary={summary} />
@@ -1914,7 +2259,7 @@ export function StudioWorkspace({
             </div>
           ) : null}
 
-          {!previewMode && connectionMode ? (
+          {!previewMode && !aiPreviewActive && connectionMode ? (
             <StudioConnectionProposalBar
               proposal={draftProposal}
               onConfirm={handleConfirmConnection}
@@ -1928,7 +2273,7 @@ export function StudioWorkspace({
             onDragOver={handleDragOver}
             onDrop={handleDrop}
             className={cn(
-              "relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[#0b0d10] max-lg:h-[56dvh] max-lg:min-h-[360px]",
+              "relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[#0a0c0f] max-lg:h-[56dvh] max-lg:min-h-[360px]",
               analysisOpen ? "max-lg:flex-none lg:min-h-[200px]" : "lg:min-h-[420px]",
             )}
           >
@@ -1938,24 +2283,25 @@ export function StudioWorkspace({
               <StudioViewportBoundary fallback={<ViewportFallback />}>
                 <div className="absolute inset-0">
                   <StudioScene
-                    components={document.components}
-                    connections={document.connections}
-                    connectionStatuses={connectionStatuses}
-                    selectedConnectionId={selectedConnection?.id ?? null}
-                    selectedPointId={draft?.targetPointId ?? draft?.sourcePointId ?? null}
-                    visiblePointInstanceIds={visiblePointInstanceIds}
-                    snapTargetPointId={snapPreview?.fixedPointId ?? null}
-                    snapPreview={snapPreview}
-                    highlightedInstanceIds={highlightedInstanceIds}
-                    highlightTone={highlightTone}
+                    components={sceneComponents}
+                    connections={sceneConnections}
+                    connectionStatuses={sceneConnectionStatuses}
+                    selectedConnectionId={sceneSelectedConnectionId}
+                    selectedPointId={aiPreview ? null : draft?.targetPointId ?? draft?.sourcePointId ?? null}
+                    visiblePointInstanceIds={sceneVisiblePointIds}
+                    snapTargetPointId={sceneSnapPreview?.fixedPointId ?? null}
+                    snapPreview={sceneSnapPreview}
+                    highlightedInstanceIds={sceneHighlightedIds}
+                    highlightTone={sceneHighlightTone}
                     focusRequest={focusRequest}
-                    toolMode={toolMode}
-                    previewMode={previewMode}
-                    snapEnabled={snapEnabled}
+                    toolMode={aiPreview ? "select" : toolMode}
+                    previewMode={previewMode || aiPreviewActive}
+                    inspectable={aiPreviewActive}
+                    snapEnabled={!aiPreviewActive && snapEnabled}
                     snapIncrement={snapIncrement}
-                    connectionMode={connectionMode}
+                    connectionMode={!aiPreviewActive && connectionMode}
                     viewRequest={viewRequest}
-                    selectedId={selectedInstance ? selectedInstance.id : null}
+                    selectedId={sceneSelectedId}
                     onSelect={handleSceneSelect}
                     onSelectConnection={(connectionId) => handleSelectConnection(connectionId)}
                     onConnectionPointClick={handleConnectionPointClick}
@@ -1967,7 +2313,9 @@ export function StudioWorkspace({
               </StudioViewportBoundary>
             ) : null}
 
-            <div className="pointer-events-none absolute left-2 top-2 z-10 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-1 rounded-md border border-line/90 bg-shell/85 p-1 shadow-popover backdrop-blur">
+            <div className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_center,transparent_52%,rgb(0_0_0/0.38))]" aria-hidden />
+
+            <div className="pointer-events-none absolute left-2 top-2 z-10 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-1 rounded-lg border border-line/80 bg-shell/80 p-1 shadow-popover backdrop-blur-md">
               <div className="pointer-events-auto flex flex-wrap items-center gap-0.5" role="group" aria-label="Camera views">
                 {VIEW_PRESETS.map((preset) => {
                   const active = viewRequest.preset === preset.id;
@@ -1980,7 +2328,7 @@ export function StudioWorkspace({
                       className={cn(
                         "inline-flex min-h-8 items-center rounded-[4px] border px-2 font-mono text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                         active
-                          ? "border-accent/50 bg-accent/15 text-ink"
+                          ? "border-accent/50 bg-accent/15 text-ink shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]"
                           : "border-transparent text-ink-muted hover:bg-surface-raised hover:text-ink",
                       )}
                     >
@@ -1997,7 +2345,36 @@ export function StudioWorkspace({
               </div>
             ) : null}
 
-            {!previewMode && adjustmentNotice ? (
+            {aiPreviewActive && activeProposal && aiPreview ? (
+              <div
+                data-testid="studio-ai-preview-banner"
+                className="pointer-events-none absolute right-2 top-2 z-10 max-w-[calc(100%-1rem)] rounded-md border border-[#c39bff]/50 bg-shell/90 px-2 py-1 font-mono text-[10px] text-[#d9c2ff] shadow-popover backdrop-blur"
+              >
+                AI proposal preview · {aiPreview.document.components.length}{" "}
+                {aiPreview.document.components.length === 1 ? "component" : "components"} · apply or reject in AI Assistant
+              </div>
+            ) : null}
+
+            {assistantHighlightIds.length > 0 && !previewMode ? (
+              <div
+                data-testid="studio-ai-highlight-indicator"
+                className="absolute right-2 top-12 z-10 flex max-w-[calc(100%-1rem)] flex-wrap items-center justify-end gap-2 rounded-md border border-sky-400/40 bg-shell/90 px-2.5 py-1.5 text-[11px] text-ink shadow-popover backdrop-blur"
+              >
+                <span>
+                  AI highlighted {assistantHighlightIds.length}{" "}
+                  {assistantHighlightIds.length === 1 ? "component" : "components"}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClearAiHighlight}
+                  className="min-h-8 rounded border border-line bg-surface-raised px-2 font-medium text-ink hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                >
+                  Clear highlight
+                </button>
+              </div>
+            ) : null}
+
+            {!previewMode && !aiPreviewActive && adjustmentNotice ? (
               <div
                 role="status"
                 data-testid="studio-adjustment-notice"
@@ -2018,6 +2395,7 @@ export function StudioWorkspace({
             ) : null}
 
             {!previewMode &&
+            !aiPreviewActive &&
             (effectiveFocusedIssueId ||
               (highlightedInstanceIds.length > 0 && highlightTone !== "connection")) ? (
               <div
@@ -2039,7 +2417,7 @@ export function StudioWorkspace({
               </div>
             ) : null}
 
-            {!previewMode && quickSpatial && analysisUpdating ? (
+            {!previewMode && !aiPreviewActive && quickSpatial && analysisUpdating ? (
               <div
                 data-testid="studio-live-spatial"
                 className="pointer-events-none absolute bottom-14 left-2 z-10 rounded border border-accent/35 bg-shell/90 px-2 py-1 font-mono text-[10px] text-ink-muted backdrop-blur"
@@ -2051,11 +2429,13 @@ export function StudioWorkspace({
               </div>
             ) : null}
 
-            {document.components.length === 0 && webglState === "ok" ? (
+            {document.components.length === 0 && !aiPreviewActive && webglState === "ok" ? (
               <div className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center p-6">
-                <div className="rounded-md border border-dashed border-line-strong bg-shell/75 px-4 py-3 text-center backdrop-blur">
-                  <Box className="mx-auto h-5 w-5 text-accent" aria-hidden />
-                  <p className="mt-2 text-sm font-medium text-ink">
+                <div className="rounded-xl border border-dashed border-line-strong bg-shell/80 px-5 py-4 text-center shadow-popover backdrop-blur-md">
+                  <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-accent/25 bg-accent/10">
+                    <Box className="h-4 w-4 text-accent" aria-hidden />
+                  </span>
+                  <p className="mt-2.5 text-sm font-medium text-ink">
                     Add a component from the library to begin.
                   </p>
                   <p className="mt-1 text-[11px] leading-relaxed text-ink-faint">
@@ -2065,7 +2445,7 @@ export function StudioWorkspace({
               </div>
             ) : null}
 
-            <div className="pointer-events-none absolute bottom-2 left-2 z-10 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded border border-line/90 bg-shell/80 px-2 py-1 font-mono text-[10px] backdrop-blur">
+            <div className="pointer-events-none absolute bottom-2 left-2 z-10 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-line/80 bg-shell/80 px-2 py-1 font-mono text-[10px] backdrop-blur-md">
               <span className="font-medium text-[#e06c75]">X right</span>
               <span className="font-medium text-[#7fbf7f]">Y up</span>
               <span className="font-medium text-[#6b9bd1]">Z toward viewer</span>
@@ -2073,7 +2453,7 @@ export function StudioWorkspace({
             </div>
           </div>
 
-          {!previewMode && analysisOpen ? (
+          {!previewMode && !aiPreviewActive && analysisOpen ? (
             <StudioAnalysisPanel
               analysis={analysis}
               updating={analysisUpdating}
@@ -2098,17 +2478,58 @@ export function StudioWorkspace({
             aria-label="Design and component properties"
             className={cn(
               "min-h-0 flex-col overflow-hidden bg-surface",
-              openPanel === "properties"
-                ? "fixed inset-x-0 bottom-0 z-50 flex h-[72dvh] flex-col rounded-t-lg border-t border-line shadow-popover md:inset-x-auto md:inset-y-0 md:bottom-auto md:right-0 md:h-full md:w-[310px] md:rounded-none md:border-l md:border-t-0"
-                : "hidden lg:flex",
+              rightPanel === "properties"
+                ? openPanel === "properties"
+                  ? "fixed inset-x-0 bottom-0 z-50 flex h-[72dvh] flex-col rounded-t-lg border-t border-line shadow-popover md:inset-x-auto md:inset-y-0 md:bottom-auto md:right-0 md:h-full md:w-[310px] md:rounded-none md:border-l md:border-t-0"
+                  : "hidden lg:flex"
+                : "hidden",
               "lg:static lg:inset-auto lg:z-auto lg:h-auto lg:max-h-none lg:w-auto lg:flex-col lg:rounded-none lg:border-0 lg:border-l lg:border-line",
             )}
           >
             {propertiesPanel}
           </aside>
         ) : null}
+
+        <aside
+          id="studio-ai-panel"
+          data-testid="studio-ai-aside"
+          aria-label="AI Engineering Assistant"
+          className={cn(
+            "min-h-0 flex-col overflow-hidden bg-surface",
+            !previewMode && rightPanel === "assistant" && openPanel === "assistant"
+              ? "fixed inset-x-0 bottom-0 z-50 flex h-[72dvh] flex-col rounded-t-lg border-t border-line shadow-popover md:inset-x-auto md:inset-y-0 md:bottom-auto md:right-0 md:h-full md:w-[380px] md:rounded-none md:border-l md:border-t-0"
+              : "hidden",
+            !previewMode && rightPanel === "assistant"
+              ? "lg:static lg:inset-auto lg:z-auto lg:flex lg:h-auto lg:max-h-none lg:w-auto lg:flex-col lg:rounded-none lg:border-0 lg:border-l lg:border-line"
+              : "",
+          )}
+        >
+          <StudioAiPanel
+            key={`${projectId}:${meta.id}`}
+            projectId={projectId}
+            designId={meta.id}
+            designName={designName}
+            designRevision={meta.revision}
+            componentCount={document.components.length}
+            activeProposal={activeProposal}
+            activeProposalContext={aiActiveProposalContext}
+            preview={aiPreview}
+            previewSummary={aiPreviewSummary}
+            previewAnalysis={aiPreviewAnalysis}
+            instanceCatalog={aiInstanceCatalog}
+            proposalConflict={aiProposalConflict}
+            highlightedInstanceIds={assistantHighlightIds}
+            buildRequestContexts={buildAiRequestContexts}
+            onProposalReceived={handleReceiveAiProposal}
+            onApplyProposal={handleAiApplyProposal}
+            onRejectProposal={handleAiRejectProposal}
+            onInspectInstance={handleAiInspectInstance}
+            onHighlightInstances={handleAiHighlightInstances}
+            onClearHighlight={handleClearAiHighlight}
+            onCollapse={handleToggleAssistant}
+          />
+        </aside>
       </div>
-      )}
 
       {!simulationOpen ? (
         <StudioStatusBar summary={summary} saveStatusLabel={saveStatus === "saved" ? "SAVED." : saveStatus === "saving" ? "SAVING..." : saveStatus === "error" ? "SAVE FAILED" : "UNSAVED CHANGES"} />

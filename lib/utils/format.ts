@@ -1,8 +1,6 @@
 /** Small shared formatting helpers. Pure and safe on server and client. */
 
-export function cn(...classes: Array<string | false | null | undefined>): string {
-  return classes.filter(Boolean).join(" ");
-}
+export { cn } from "@/lib/utils";
 
 const usdFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",

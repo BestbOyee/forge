@@ -188,10 +188,12 @@ export function StudioLibraryPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-shell/35 px-3 py-3">
         <div className="flex items-center gap-2">
-          <Box className="h-4 w-4 text-accent" aria-hidden />
-          <h2 className="font-mono text-[11px] font-medium tracking-[0.08em] text-ink">COMPONENT LIBRARY</h2>
+          <span className="flex h-6 w-6 items-center justify-center rounded-md border border-accent/25 bg-accent/10">
+            <Box className="h-3.5 w-3.5 text-accent" aria-hidden />
+          </span>
+          <h2 className="font-mono text-[10.5px] font-medium tracking-[0.09em] text-ink">COMPONENT LIBRARY</h2>
         </div>
         {onClosePanel ? (
           <button
@@ -215,7 +217,7 @@ export function StudioLibraryPanel({
             onChange={(event) => onQueryChange(event.target.value)}
             aria-label="Search components"
             placeholder="Search name, maker, model, spec…"
-            className="min-h-10 w-full rounded-md border border-line bg-surface-subtle py-2 pl-8 pr-2.5 text-xs text-ink placeholder:text-ink-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="min-h-10 w-full rounded-lg border border-line bg-surface-subtle py-2 pl-8 pr-2.5 text-xs text-ink shadow-[0_1px_0_0_rgb(255_255_255/0.02)_inset] placeholder:text-ink-faint transition-[border-color,box-shadow] hover:border-line-strong focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
           />
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -228,7 +230,7 @@ export function StudioLibraryPanel({
               value={groupId}
               onChange={(event) => onGroupChange(event.target.value)}
               aria-label="Component group"
-              className="min-h-10 w-full rounded-md border border-line bg-surface-subtle px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="min-h-10 w-full rounded-lg border border-line bg-surface-subtle px-2 text-xs text-ink transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
             >
               <option value="all">All groups</option>
               {STUDIO_LIBRARY_GROUPS.map((entry) => (
@@ -247,7 +249,7 @@ export function StudioLibraryPanel({
               value={categoryId}
               onChange={(event) => onCategoryChange(event.target.value)}
               aria-label="Component category"
-              className="min-h-10 w-full rounded-md border border-line bg-surface-subtle px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="min-h-10 w-full rounded-lg border border-line bg-surface-subtle px-2 text-xs text-ink transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
             >
               <option value="all">All categories</option>
               {categories.map((category) => (
@@ -268,7 +270,7 @@ export function StudioLibraryPanel({
               value={sort}
               onChange={(event) => onSortChange(event.target.value as StudioLibrarySort)}
               aria-label="Sort components"
-              className="min-h-9 w-full rounded-md border border-line bg-surface-subtle px-2 text-[11px] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="min-h-9 w-full rounded-lg border border-line bg-surface-subtle px-2 text-[11px] text-ink transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.id} value={option.id}>
@@ -281,15 +283,18 @@ export function StudioLibraryPanel({
             type="button"
             onClick={() => setFiltersOpen((open) => !open)}
             aria-expanded={filtersOpen}
-            className="inline-flex min-h-9 items-center justify-between gap-1 rounded-md border border-line bg-surface-subtle px-2.5 text-[11px] text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="inline-flex min-h-9 items-center justify-between gap-1 rounded-md border border-line bg-surface-subtle px-2.5 text-[11px] text-ink-muted transition-colors hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
           >
             Filters
+            {hasActiveFilters ? (
+              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
+            ) : null}
             <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", filtersOpen && "rotate-180")} aria-hidden />
           </button>
         </div>
 
         {filtersOpen ? (
-          <div className="space-y-2.5 rounded-md border border-line bg-surface-subtle/60 p-2.5" aria-label="Component filters">
+          <div className="space-y-2.5 rounded-lg border border-line bg-surface-subtle/60 p-2.5" aria-label="Component filters">
             <div className="grid grid-cols-2 gap-2">
               <label className="block min-w-0">
                 <span className="block font-mono text-[10px] text-ink-faint">Manufacturer</span>
@@ -429,7 +434,7 @@ export function StudioLibraryPanel({
       {previewComponent && previewGeometry ? (
         <section
           aria-label={`Component preview: ${previewComponent.name}`}
-          className="max-h-[52%] shrink-0 overflow-y-auto border-b border-accent/30 bg-surface-raised/70 p-3 scrollbar-subtle"
+          className="animate-pop-in max-h-[52%] shrink-0 overflow-y-auto border-b border-accent/30 bg-[linear-gradient(180deg,rgb(232_121_50/0.055),transparent_120px)] bg-surface-raised/60 p-3 scrollbar-subtle"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
@@ -598,9 +603,9 @@ export function StudioLibraryPanel({
                   data-component-id={component.id}
                   onDragStart={(event) => onDragStart(event, component.id)}
                   className={cn(
-                    "group flex cursor-grab items-stretch rounded-md border transition-colors active:cursor-grabbing",
+                    "group flex cursor-grab items-stretch rounded-lg border transition-colors active:cursor-grabbing",
                     selected
-                      ? "border-accent/50 bg-accent/[0.08]"
+                      ? "border-accent/50 bg-accent/[0.08] shadow-[0_1px_0_0_rgb(255_255_255/0.03)_inset]"
                       : "border-transparent hover:border-line hover:bg-surface-raised/60",
                   )}
                 >
@@ -611,7 +616,7 @@ export function StudioLibraryPanel({
                     aria-label={`Inspect ${component.name}`}
                     className="flex min-h-14 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                   >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-line bg-surface-subtle text-ink-muted group-hover:text-accent">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface-subtle text-ink-muted transition-colors group-hover:border-accent/30 group-hover:text-accent">
                       <StudioCategoryIcon category={component.category} />
                     </span>
                     <span className="min-w-0 flex-1">

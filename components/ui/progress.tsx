@@ -1,15 +1,23 @@
-import { cn } from "@/lib/utils/format";
+import { cn } from "@/lib/utils";
 
 export function Progress({
   value,
   className,
   label = "Progress",
+  tone = "accent",
 }: {
   value: number;
   className?: string;
   label?: string;
+  tone?: "accent" | "ok" | "info";
 }) {
   const clamped = Math.max(0, Math.min(100, Math.round(Number.isFinite(value) ? value : 0)));
+  const toneClass =
+    tone === "ok"
+      ? "bg-ok"
+      : tone === "info"
+        ? "bg-info"
+        : "bg-gradient-to-r from-accent to-accent-strong";
   return (
     <div
       role="progressbar"
@@ -20,7 +28,7 @@ export function Progress({
       className={cn("h-1 w-full overflow-hidden rounded-full bg-surface-elevated", className)}
     >
       <div
-        className="h-full rounded-full bg-accent transition-[width] duration-500 ease-out"
+        className={cn("h-full rounded-full transition-[width] duration-500 ease-out", toneClass)}
         style={{ width: `${clamped}%` }}
       />
     </div>

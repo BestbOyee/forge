@@ -15,6 +15,7 @@ import {
   type StudioCheckCategory,
   type StudioCheckStatus,
   type StudioComponentInstance,
+  type StudioComponentGroup,
   type StudioConnection,
   type StudioConnectionType,
   type StudioDesign,
@@ -35,8 +36,10 @@ export const STUDIO_SNAP_INCREMENTS = [0.5, 1, 2, 5, 10] as const;
 
 export interface StudioDocument {
   name: string;
+  description?: string;
   components: StudioComponentInstance[];
   connections: StudioConnection[];
+  groups?: StudioComponentGroup[];
 }
 
 export interface StudioDesignSummary {
@@ -239,6 +242,35 @@ function sanitizeIssue(value: unknown, evaluatedAt: string): StudioValidationIss
   };
 }
 
+function sanitizeGroups(value: unknown): StudioComponentGroup[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const result: StudioComponentGroup[] = [];
+  for (const entry of value.slice(0, 60)) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const raw = entry as Record<string, unknown>;
+    const id = typeof raw.id === "string" && raw.id.trim().length > 0 ? raw.id.trim().slice(0, 120) : null;
+    if (!id || seen.has(id)) continue;
+    const name =
+      typeof raw.name === "string" && raw.name.trim().length > 0
+        ? raw.name.trim().slice(0, 120)
+        : "Group";
+    const instanceIds = Array.isArray(raw.instanceIds)
+      ? Array.from(
+          new Set(
+            raw.instanceIds
+              .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+              .map((item) => item.slice(0, 160)),
+          ),
+        ).slice(0, 200)
+      : [];
+    if (instanceIds.length === 0) continue;
+    seen.add(id);
+    result.push({ id, name, instanceIds });
+  }
+  return result;
+}
+
 function sanitizeAnalysisSnapshot(value: unknown): StudioAnalysisSnapshot | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const raw = value as Record<string, unknown>;
@@ -342,16 +374,23 @@ export function normalizeStudioDesign(
     uniqueConnections.push(connection);
   }
   const lastAnalysis = sanitizeAnalysisSnapshot(raw.lastAnalysis);
+  const groups = sanitizeGroups(raw.groups);
+  const description =
+    typeof raw.description === "string" && raw.description.trim().length > 0
+      ? raw.description.trim().slice(0, 1200)
+      : undefined;
   return {
     id: raw.id.slice(0, 160),
     projectId,
     name,
+    ...(description ? { description } : {}),
     version,
     ...(revision != null ? { revision } : {}),
     createdAt,
     updatedAt,
     components: uniqueComponents,
     ...(rawConnections ? { connections: uniqueConnections } : {}),
+    ...(groups.length > 0 ? { groups } : {}),
     ...(lastAnalysis ? { lastAnalysis } : {}),
   };
 }
@@ -378,16 +417,20 @@ export function createEmptyStudioDesign(
 export function studioDocumentOf(design: StudioDesign): StudioDocument {
   return {
     name: design.name,
+    ...(design.description ? { description: design.description } : {}),
     components: design.components,
     connections: design.connections ?? [],
+    ...(design.groups && design.groups.length > 0 ? { groups: design.groups } : {}),
   };
 }
 
 export function serializeStudioDocument(document: StudioDocument): string {
   return JSON.stringify({
     name: document.name,
+    ...(document.description ? { description: document.description } : {}),
     components: document.components,
     ...(document.connections.length > 0 ? { connections: document.connections } : {}),
+    ...(document.groups && document.groups.length > 0 ? { groups: document.groups } : {}),
   });
 }
 
@@ -524,7 +567,7 @@ export function replaceCatalogInDocument(
 export function updateInstanceInDocument(
   document: StudioDocument,
   instanceId: string,
-  patch: { position?: StudioVector3; rotation?: StudioVector3 },
+  patch: { position?: StudioVector3; rotation?: StudioVector3; scale?: number },
 ): StudioDocument | null {
   const index = document.components.findIndex((item) => item.id === instanceId);
   if (index < 0) return null;
@@ -543,18 +586,21 @@ export function updateInstanceInDocument(
         z: patch.rotation.z,
       }
     : current.rotation;
+  const scale = patch.scale !== undefined ? patch.scale : current.scale;
   if (
     !Number.isFinite(position.x) ||
     !Number.isFinite(position.y) ||
     !Number.isFinite(position.z) ||
     !Number.isFinite(rotation.x) ||
     !Number.isFinite(rotation.y) ||
-    !Number.isFinite(rotation.z)
+    !Number.isFinite(rotation.z) ||
+    !Number.isFinite(scale) ||
+    scale <= 0
   ) {
     return null;
   }
   const components = [...document.components];
-  components[index] = { ...current, position, rotation };
+  components[index] = { ...current, position, rotation, scale };
   return { ...document, components, connections: document.connections };
 }
 

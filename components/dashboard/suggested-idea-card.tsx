@@ -10,7 +10,7 @@ import { formatUsd } from "@/lib/utils/format";
 
 export function SuggestedIdeaRow({ idea }: { idea: SuggestedIdea }) {
   return (
-    <li className="grid gap-3 px-4 py-4 transition-colors duration-150 hover:bg-surface-raised/25 sm:px-5 lg:grid-cols-[minmax(0,1fr)_170px_190px_auto] lg:items-center lg:gap-5">
+    <li className="grid gap-3 px-4 py-4 transition-colors duration-150 hover:bg-surface-raised/35 sm:px-5 lg:grid-cols-[minmax(0,1fr)_170px_190px_auto] lg:items-center lg:gap-5">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge tone="outline">{DISCIPLINE_INFO[idea.discipline].label}</Badge>

@@ -102,9 +102,9 @@ function AccountViewContent({
 
   if (!hydrated || !ready) {
     return (
-      <div className="mx-auto max-w-5xl animate-pulse space-y-4" aria-hidden>
-        <div className="h-16 rounded bg-surface-raised" />
-        <div className="h-72 rounded-md border border-line bg-surface" />
+      <div className="mx-auto max-w-5xl space-y-4" aria-hidden>
+        <div className="h-16 animate-pulse rounded-lg bg-surface-raised" />
+        <div className="h-72 animate-pulse rounded-xl border border-line bg-surface" />
       </div>
     );
   }
@@ -180,7 +180,7 @@ function AccountViewContent({
       ) : null}
 
       <div className="grid items-start gap-5 lg:grid-cols-[290px_minmax(0,1fr)]">
-        <aside className="rounded-md border border-line bg-surface p-2 lg:sticky lg:top-[72px]">
+        <aside className="rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow-panel)] lg:sticky lg:top-[72px]">
           {showModePicker ? (
             <div role="group" aria-label="Account options" className="space-y-0.5">
               <SectionLabel className="px-2.5 pb-1.5 pt-2">Access options</SectionLabel>
@@ -196,7 +196,7 @@ function AccountViewContent({
                     className={cn(
                       "relative flex w-full items-start gap-2.5 rounded-md border px-2.5 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                       active
-                        ? "border-line bg-surface-raised text-ink"
+                        ? "border-line bg-surface-raised text-ink shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]"
                         : "border-transparent text-ink-muted hover:bg-surface-raised/50 hover:text-ink",
                     )}
                   >

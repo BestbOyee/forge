@@ -17,7 +17,7 @@ export function ProjectRow({
   const percent = roadmap?.overallProgressPercent ?? 0;
 
   return (
-    <li className="grid gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-raised/25 sm:px-5 lg:grid-cols-[minmax(0,1fr)_160px_120px_auto] lg:items-center lg:gap-5">
+    <li className="grid gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-surface-raised/35 sm:px-5 lg:grid-cols-[minmax(0,1fr)_160px_120px_auto] lg:items-center lg:gap-5">
       <div className="min-w-0">
         <h3 className="truncate text-sm font-semibold leading-snug tracking-[-0.01em] text-ink">
           <Link

@@ -35,6 +35,7 @@ import {
   type CatalogSort,
 } from "@/lib/catalog/search";
 import { buttonClasses } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select, Input } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CatalogVerificationBadge } from "@/components/catalog/catalog-badges";
@@ -76,7 +77,7 @@ function ComponentCard({
     component.sources.length > 0,
   );
   return (
-    <article className="grid gap-3 px-4 py-4 transition-colors duration-150 hover:bg-surface-raised/25 sm:px-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.15fr)_150px_170px] lg:items-center lg:gap-5">
+    <article className="grid gap-3 px-4 py-4 transition-colors duration-150 hover:bg-surface-raised/35 sm:px-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.15fr)_150px_170px] lg:items-center lg:gap-5">
       <div className="min-w-0">
         <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-accent">
           {getCategoryLabel(component.category)}
@@ -137,13 +138,12 @@ function ComponentCard({
         </span>
         <span className="flex flex-wrap items-center gap-3">
           <label className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[10px] text-ink-muted">
-            <input
-              type="checkbox"
+            <Checkbox
               aria-label={`Compare ${component.name}`}
               checked={compareChecked}
               disabled={compareDisabled && !compareChecked}
-              onChange={onToggleCompare}
-              className="h-3.5 w-3.5 accent-[var(--color-accent)]"
+              onCheckedChange={() => onToggleCompare()}
+              className="h-3.5 w-3.5"
             />
             Compare
           </label>
@@ -263,7 +263,7 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
 
   return (
     <div className="space-y-5">
-      <div className="overflow-hidden rounded-md border border-line bg-surface">
+      <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-panel)]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-shell/50 px-3.5 py-2.5">
           <p className="flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint">
             <SlidersHorizontal className="h-3.5 w-3.5 text-ink-faint" aria-hidden />

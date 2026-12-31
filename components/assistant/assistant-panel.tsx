@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Bot, LoaderCircle, Send } from "lucide-react";
+import { Bot, LoaderCircle, Send, Sparkles } from "lucide-react";
 import type { AssistantMessage, AssistantResponse, AssistantWorkflowFocus } from "@/types/ai";
 import type { EngineeringProject } from "@/types/project";
 import { buildAssistantContext } from "@/lib/projects/workflow";
@@ -25,7 +25,7 @@ export interface AssistantPanelProps {
 function AssistantAvatar() {
   return (
     <span
-      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-accent/35 bg-accent/10 text-accent"
+      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-accent/30 bg-accent/10 text-accent shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]"
       aria-hidden
     >
       <Bot className="h-4 w-4" />
@@ -115,58 +115,64 @@ export function AssistantPanel({
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
       <div
-        className="scrollbar-subtle min-h-0 flex-1 space-y-3 overflow-y-auto pb-2 pr-1"
+        className="scrollbar-subtle min-h-0 flex-1 space-y-4 overflow-y-auto pb-2 pr-1"
         aria-live="polite"
         aria-label="Assistant conversation"
       >
         {messages.length === 0 && !loading ? (
-          <div className="rounded-md border border-dashed border-line bg-surface-subtle p-4">
-            <p className="text-sm font-medium text-ink">Ask about this project</p>
-            <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-              The assistant can see your idea, engineering analysis, subsystems, components,
-              constraints, selected alternatives, stages, and the deterministic feasibility report.
-            </p>
-            {suggestions.length > 0 ? (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {suggestions.map((question) => (
-                  <button
-                    key={question}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => void handleSend(question)}
-                    className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-left text-xs leading-snug text-ink-muted transition-colors hover:border-accent/40 hover:text-ink disabled:opacity-50"
-                  >
-                    {question}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+          <div className="relative overflow-hidden rounded-xl border border-dashed border-line bg-surface-subtle/60 p-4">
+            <div className="bg-dots pointer-events-none absolute inset-0 opacity-30 [mask-image:radial-gradient(ellipse_at_top_left,black,transparent_70%)]" aria-hidden />
+            <div className="relative">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-accent/25 bg-accent/10 text-accent">
+                <Sparkles className="h-4 w-4" aria-hidden />
+              </span>
+              <p className="mt-3 text-sm font-semibold text-ink">Ask about this project</p>
+              <p className="mt-1 max-w-lg text-xs leading-relaxed text-ink-muted">
+                The assistant can see your idea, engineering analysis, subsystems, components,
+                constraints, selected alternatives, stages, and the deterministic feasibility report.
+              </p>
+              {suggestions.length > 0 ? (
+                <div className="mt-3.5 flex flex-wrap gap-1.5">
+                  {suggestions.map((question) => (
+                    <button
+                      key={question}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => void handleSend(question)}
+                      className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-left text-xs leading-snug text-ink-muted transition-colors hover:border-accent/40 hover:text-ink disabled:opacity-50"
+                    >
+                      {question}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           </div>
         ) : null}
 
         {messages.map((message) =>
           message.role === "user" ? (
             <div key={message.id} className="flex justify-end">
-              <p className="max-w-[92%] whitespace-pre-wrap break-words rounded-md border border-line bg-surface-raised px-3 py-2 text-sm leading-relaxed text-ink">
+              <p className="max-w-[88%] whitespace-pre-wrap break-words rounded-xl rounded-br-sm border border-accent/30 bg-accent/[0.09] px-3.5 py-2.5 text-sm leading-relaxed text-ink">
                 {message.content}
               </p>
             </div>
           ) : (
             <div key={message.id} className="flex items-start gap-2.5">
               <AssistantAvatar />
-              <div className="min-w-0 flex-1 space-y-2">
-                <div className="rounded-md border border-accent/20 bg-accent/5 px-3 py-2.5">
+              <div className="min-w-0 flex-1 space-y-2.5">
+                <div className="rounded-xl rounded-tl-sm border border-line bg-surface-raised/55 px-3.5 py-3 shadow-[0_1px_0_0_rgb(255_255_255/0.025)_inset]">
                   <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
                     {message.content}
                   </p>
                 </div>
 
                 {message.keyPoints && message.keyPoints.length > 0 ? (
-                  <div>
-                    <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
+                  <div className="px-1">
+                    <p className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink-faint">
                       Key points
                     </p>
-                    <ul className="mt-1 space-y-1">
+                    <ul className="mt-1.5 space-y-1.5">
                       {message.keyPoints.map((point) => (
                         <li key={point} className="flex gap-2 text-xs leading-relaxed text-ink-muted">
                           <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent" aria-hidden />
@@ -195,7 +201,7 @@ export function AssistantPanel({
                         type="button"
                         disabled={loading}
                         onClick={() => void handleSend(question)}
-                        className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-left text-xs leading-snug text-ink-muted transition-colors hover:border-accent/40 hover:text-ink disabled:opacity-50"
+                        className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-left text-xs leading-snug text-ink-muted transition-colors hover:border-accent/40 hover:text-ink disabled:opacity-50"
                       >
                         {question}
                       </button>
@@ -210,8 +216,8 @@ export function AssistantPanel({
         {loading ? (
           <div className="flex items-start gap-2.5" role="status">
             <AssistantAvatar />
-            <div className="rounded-md border border-line bg-surface-raised px-3 py-2 text-sm text-ink-muted">
-              <LoaderCircle className="mr-1.5 inline h-3.5 w-3.5 animate-spin" aria-hidden />
+            <div className="flex items-center gap-2 rounded-xl rounded-tl-sm border border-line bg-surface-raised/55 px-3.5 py-2.5 text-sm text-ink-muted">
+              <LoaderCircle className="h-3.5 w-3.5 animate-spin text-accent" aria-hidden />
               Thinking through your project…
             </div>
           </div>
@@ -229,18 +235,20 @@ export function AssistantPanel({
         <label htmlFor={inputId} className="sr-only">
           Ask the assistant
         </label>
-        <textarea
-          id={inputId}
-          rows={2}
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={handleKeyDown}
-          maxLength={2000}
-          disabled={loading}
-          placeholder="Ask about a component, a stage, or a trade-off…"
-          className={cn(inputClasses, "min-h-[64px] resize-none")}
-          aria-describedby={`${inputId}-hint`}
-        />
+        <div className="rounded-lg border border-line bg-surface-subtle p-1.5 transition-[border-color,box-shadow] focus-within:border-accent/55 focus-within:ring-2 focus-within:ring-accent/15">
+          <textarea
+            id={inputId}
+            rows={2}
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={handleKeyDown}
+            maxLength={2000}
+            disabled={loading}
+            placeholder="Ask about a component, a stage, or a trade-off…"
+            className={cn(inputClasses, "min-h-[60px] resize-none border-0 bg-transparent px-2 py-1.5 shadow-none focus:bg-transparent focus:ring-0")}
+            aria-describedby={`${inputId}-hint`}
+          />
+        </div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <p id={`${inputId}-hint`} className="text-[11px] leading-relaxed text-ink-faint">
             AI answers can be wrong. Verify part specs and safety.

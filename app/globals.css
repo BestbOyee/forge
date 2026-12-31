@@ -5,17 +5,21 @@
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* FORGE industrial palette: graphite foundation, layered charcoal, restrained orange. */
-  --color-canvas: #101113;
-  --color-shell: #0c0d0f;
-  --color-surface: #141619;
-  --color-surface-raised: #191c20;
-  --color-surface-elevated: #20242a;
-  --color-surface-subtle: #0d0f11;
-  --color-line: #2b3036;
-  --color-line-strong: #3d444d;
-  --color-ink: #f0f1f2;
-  --color-ink-muted: #b3bac3;
-  --color-ink-faint: #98a1ab;
+  --color-canvas: #0f1012;
+  --color-shell: #0b0c0e;
+  --color-surface: #15171a;
+  --color-surface-2: #181b1f;
+  --color-surface-raised: #1b1e23;
+  --color-surface-elevated: #23272d;
+  --color-surface-subtle: #111316;
+  --color-line: #292e34;
+  --color-line-strong: #3c434c;
+  --color-ink: #f1f2f3;
+  --color-ink-2: #c8cdd4;
+  --color-ink-muted: #adb4bd;
+  --color-ink-faint: #8e97a2;
+  --color-ink-3: #98a1ab;
+  --color-ink-4: #737c87;
   --color-accent: #e87932;
   --color-accent-strong: #f38d4e;
   --color-accent-ink: #1b0d04;
@@ -39,6 +43,8 @@
   /* Elevation is reserved for floating UI. */
   --shadow-popover: 0 20px 50px -20px rgb(0 0 0 / 0.8), 0 2px 10px rgb(0 0 0 / 0.45);
   --shadow-inset: 0 1px 0 0 rgb(255 255 255 / 0.04) inset;
+  --shadow-panel: 0 1px 0 0 rgb(255 255 255 / 0.03) inset, 0 18px 40px -32px rgb(0 0 0 / 0.9);
+  --shadow-command: 0 32px 80px -24px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(255 255 255 / 0.04);
 }
 
 :root {
@@ -63,6 +69,8 @@ html[data-sidebar-collapsed="true"] {
 
   body {
     background-color: var(--color-canvas);
+    background-image: radial-gradient(ellipse 80% 50% at 50% -10%, rgb(232 121 50 / 0.045), transparent 70%);
+    background-attachment: fixed;
     color: var(--color-ink);
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -83,6 +91,16 @@ html[data-sidebar-collapsed="true"] {
   ::selection {
     background: rgb(232 121 50 / 0.32);
     color: #ffffff;
+  }
+
+  button,
+  [role="button"],
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: none;
   }
 
   ::-webkit-scrollbar {
@@ -124,7 +142,7 @@ html[data-sidebar-collapsed="true"] {
 
   .shell-content {
     padding-left: 0;
-    transition: padding-left 200ms cubic-bezier(0.2, 0.6, 0.2, 1);
+    transition: padding-left 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 
   @media (min-width: 1024px) {
@@ -132,6 +150,16 @@ html[data-sidebar-collapsed="true"] {
     .shell-content {
       padding-left: var(--shell-sidebar);
     }
+  }
+
+  /* Refined panel surface used by cards, panels, and menus. */
+  .forge-panel {
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    background:
+      linear-gradient(to bottom, rgb(255 255 255 / 0.022), transparent 120px),
+      var(--color-surface);
+    box-shadow: var(--shadow-panel);
   }
 }
 
@@ -154,6 +182,138 @@ html[data-sidebar-collapsed="true"] {
   to {
     opacity: 1;
     transform: translateX(0);
+  }
+}
+
+@keyframes forge-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes forge-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes forge-dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.965;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes forge-dialog-out {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 0.975;
+  }
+}
+
+@keyframes forge-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes forge-menu-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.985);
+  }
+}
+
+@keyframes forge-sheet-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes forge-sheet-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes forge-sheet-in-bottom {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes forge-accordion-down {
+  from {
+    height: 0;
+    opacity: 0.4;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes forge-accordion-up {
+  from {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0.4;
+  }
+}
+
+@keyframes forge-shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes forge-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
   }
 }
 
@@ -182,12 +342,69 @@ html[data-sidebar-collapsed="true"] {
   background-size: auto, 32px 32px, 32px 32px;
 }
 
+@utility bg-dots {
+  background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
 @utility animate-pop-in {
   animation: forge-pop-in 140ms cubic-bezier(0.2, 0.6, 0.2, 1);
 }
 
 @utility animate-slide-in {
   animation: forge-slide-in 180ms cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+
+@utility animate-overlay-in {
+  animation: forge-overlay-in 160ms ease-out;
+}
+
+@utility animate-overlay-out {
+  animation: forge-overlay-out 130ms ease-in forwards;
+}
+
+@utility animate-dialog-in {
+  animation: forge-dialog-in 190ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@utility animate-dialog-out {
+  animation: forge-dialog-out 140ms ease-in forwards;
+}
+
+@utility animate-menu-in {
+  animation: forge-menu-in 130ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@utility animate-menu-out {
+  animation: forge-menu-out 110ms ease-in forwards;
+}
+
+@utility animate-sheet-in-left {
+  animation: forge-sheet-in-left 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@utility animate-sheet-in-right {
+  animation: forge-sheet-in-right 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@utility animate-sheet-in-bottom {
+  animation: forge-sheet-in-bottom 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@utility animate-accordion-down {
+  animation: forge-accordion-down 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@utility animate-accordion-up {
+  animation: forge-accordion-up 150ms ease-in;
+}
+
+@utility animate-shimmer {
+  animation: forge-shimmer 2.2s linear infinite;
+}
+
+@utility animate-pulse-dot {
+  animation: forge-pulse-dot 1.8s ease-in-out infinite;
 }
 
 /* Thin scrollbars inside chat and code panels. */

@@ -7,7 +7,18 @@ import type { EngineeringProject } from "@/types/project";
 import { PageHeader } from "@/components/layout/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ProjectRow } from "@/components/projects/project-card";
 import { AccountModeNotice } from "@/components/auth/account-mode-notice";
 import { useAuth, useAuthRevision } from "@/components/auth/auth-context";
@@ -18,9 +29,9 @@ import {
 
 function ProjectsSkeleton() {
   return (
-    <div className="grid animate-pulse gap-4 md:grid-cols-2 lg:grid-cols-3" aria-hidden>
-      {[0, 1, 2].map((index) => (
-        <div key={index} className="h-64 rounded-md border border-line bg-surface" />
+    <div className="space-y-2 rounded-xl border border-line bg-surface p-4" aria-hidden>
+      {[0, 1, 2, 3].map((index) => (
+        <Skeleton key={index} className="h-16 w-full" />
       ))}
     </div>
   );
@@ -129,7 +140,7 @@ function ProjectsViewContent() {
       ) : null}
 
       {projects !== null && projects.length > 0 ? (
-        <div className="overflow-hidden rounded-md border border-line bg-surface">
+        <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-panel)]">
           <div className="hidden grid-cols-[minmax(0,1fr)_160px_120px_auto] gap-5 border-b border-line bg-shell/50 px-5 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint lg:grid">
             <span>Project</span>
             <span>Progress</span>
@@ -142,36 +153,45 @@ function ProjectsViewContent() {
               key={project.id}
               project={project}
               actions={
-                confirmingId === project.id ? (
-                  <div className="flex items-center gap-1.5">
+                <AlertDialog
+                  open={confirmingId === project.id}
+                  onOpenChange={(open) => {
+                    if (!open && deletingId !== project.id) setConfirmingId(null);
+                  }}
+                >
+                  <AlertDialogTrigger asChild>
                     <Button
                       size="sm"
                       variant="ghost"
-                      disabled={deletingId === project.id}
-                      onClick={() => setConfirmingId(null)}
+                      aria-label={`Delete ${project.title}`}
+                      onClick={() => setConfirmingId(project.id)}
                     >
-                      Cancel
+                      <Trash className="h-3.5 w-3.5" aria-hidden />
+                      Delete
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      loading={deletingId === project.id}
-                      onClick={() => void handleDelete(project.id)}
-                    >
-                      Delete project
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Delete ${project.title}`}
-                    onClick={() => setConfirmingId(project.id)}
-                  >
-                    <Trash className="h-3.5 w-3.5" aria-hidden />
-                    Delete
-                  </Button>
-                )
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete this project?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        <span className="font-medium text-ink">{project.title}</span> will be
+                        removed from this workspace. This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel disabled={deletingId === project.id}>
+                        Cancel
+                      </AlertDialogCancel>
+                      <Button
+                        variant="danger"
+                        loading={deletingId === project.id}
+                        onClick={() => void handleDelete(project.id)}
+                      >
+                        Delete project
+                      </Button>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               }
             />
           ))}

@@ -84,12 +84,12 @@ function Stat({
   tone?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-md border border-line bg-surface/85 px-3 py-2.5">
-      <p className="font-mono text-[11px] text-ink-faint">{label}</p>
-      <p className={cn("mt-1 truncate font-mono text-base font-medium leading-tight", tone)}>
+    <div className="min-w-0 rounded-lg border border-line/80 bg-surface-subtle/60 px-3 py-3 shadow-[0_1px_0_0_rgb(255_255_255/0.02)_inset]">
+      <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-ink-faint">{label}</p>
+      <p className={cn("mt-1.5 truncate font-mono text-[15px] font-semibold leading-tight", tone)}>
         {value}
       </p>
-      {hint ? <p className="mt-0.5 truncate text-[11px] text-ink-faint">{hint}</p> : null}
+      {hint ? <p className="mt-1 truncate text-[11px] text-ink-faint">{hint}</p> : null}
     </div>
   );
 }
@@ -377,7 +377,7 @@ export function ProjectBlueprintView({
 
   function renderSpecGroup(group: DesignSpecGroup) {
     return (
-      <div key={group.id} className="rounded-md border border-line bg-surface-subtle/60 p-3">
+      <div key={group.id} className="rounded-lg border border-line/80 bg-surface-subtle/50 p-3.5">
         <SectionLabel>{group.title}</SectionLabel>
         <dl className="mt-2 divide-y divide-line/70">
           {group.rows.map((row) => (
@@ -403,8 +403,9 @@ export function ProjectBlueprintView({
 
   return (
     <div className="space-y-4">
-      <Card className="overflow-hidden">
-        <div className="bg-forge-panel border-b border-line p-5 sm:p-6">
+      <Card className="overflow-hidden rounded-xl">
+        <div className="relative border-b border-line bg-[linear-gradient(180deg,rgb(232_121_50/0.045),transparent_160px)] bg-shell/30 p-5 sm:p-6">
+          <span aria-hidden className="absolute inset-y-0 left-0 w-[2px] bg-accent" />
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl">
               <div className="flex flex-wrap items-center gap-2">
@@ -414,7 +415,7 @@ export function ProjectBlueprintView({
                   SPECIFICATION{blueprint ? ` · REV ${buildBlueprint?.revision ?? 1}` : ""}
                 </span>
               </div>
-              <h2 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-[28px]">
+              <h2 className="mt-2.5 text-2xl font-semibold tracking-[-0.03em] text-ink sm:text-[28px]">
                 Project blueprint
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
@@ -426,14 +427,14 @@ export function ProjectBlueprintView({
             </div>
           </div>
 
-          <div className="mt-4 rounded-md border border-line bg-surface/80 px-3 py-2.5">
-            <p className="mb-1.5 font-mono text-[11px] text-ink-faint">
+          <div className="mt-4 rounded-lg border border-line/80 bg-surface-subtle/60 px-3 py-2.5">
+            <p className="mb-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink-faint">
               Evidence and confidence labels
             </p>
             <EvidenceLegend />
           </div>
 
-          <nav aria-label="Blueprint sections" className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+          <nav aria-label="Blueprint sections" className="mt-4 flex flex-wrap gap-1">
             {[
               ["blueprint-overview", "Overview"],
               ["blueprint-materials", "Components & BOM"],
@@ -450,7 +451,7 @@ export function ProjectBlueprintView({
               <a
                 key={id}
                 href={`#${id}`}
-                className="font-mono text-[11px] text-ink-faint transition-colors hover:text-accent"
+                className="rounded-md border border-transparent px-2 py-1 font-mono text-[10.5px] text-ink-faint transition-colors hover:border-line hover:bg-surface-raised/60 hover:text-ink"
               >
                 {String(index + 1).padStart(2, "0")} {label}
               </a>
@@ -458,7 +459,7 @@ export function ProjectBlueprintView({
           </nav>
 
           <div className="mt-5 grid gap-3 lg:grid-cols-3">
-            <div className="rounded-md border border-line bg-surface/85 p-4 lg:col-span-2">
+            <div className="rounded-lg border border-line/80 bg-surface/85 p-4 lg:col-span-2">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <SectionLabel>Objective</SectionLabel>

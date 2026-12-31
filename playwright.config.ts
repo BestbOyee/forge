@@ -1,11 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const externalBaseUrl = process.env.E2E_BASE_URL;
+const isCi = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: "./e2e",
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
+  // CI starts with a cold Next.js dev cache, so first visits to a route can
+  // take longer than a warm local run. Keep generous but bounded waits.
+  timeout: isCi ? 120_000 : 90_000,
+  expect: { timeout: isCi ? 30_000 : 20_000 },
   fullyParallel: false,
   workers: 1,
   retries: 0,
@@ -14,6 +17,8 @@ export default defineConfig({
     baseURL: externalBaseUrl ?? "http://localhost:3011",
     channel: "chrome",
     headless: true,
+    actionTimeout: isCi ? 30_000 : 20_000,
+    navigationTimeout: isCi ? 90_000 : 60_000,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

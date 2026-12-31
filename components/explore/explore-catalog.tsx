@@ -16,7 +16,7 @@ export function ExploreCatalog() {
   return (
     <div className="space-y-5">
       <div
-        className="flex flex-wrap gap-1 rounded-md border border-line bg-surface p-1.5"
+        className="flex flex-wrap gap-1 rounded-lg border border-line bg-surface p-1.5 shadow-[0_1px_0_0_rgb(255_255_255/0.025)_inset]"
         role="group"
         aria-label="Filter starter ideas by discipline"
       >
@@ -39,7 +39,7 @@ export function ExploreCatalog() {
         project form so you can adjust it before FORGE interprets your idea.
       </p>
 
-      <div className="overflow-hidden rounded-md border border-line bg-surface">
+      <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-panel)]">
         <div className="hidden grid-cols-[minmax(0,1fr)_170px_190px_auto] gap-5 border-b border-line bg-shell/50 px-5 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-faint lg:grid">
           <span>Project idea</span>
           <span>Starter budget</span>
@@ -71,9 +71,9 @@ function FilterButton({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+        "rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
         active
-          ? "border-line bg-surface-raised text-ink"
+          ? "border-line bg-surface-raised text-ink shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]"
           : "border-transparent text-ink-muted hover:bg-surface-raised/50 hover:text-ink",
       )}
     >

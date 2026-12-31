@@ -5,6 +5,21 @@ import type {
   StudioSimulationAiExplanation,
 } from "@/types/studio-simulation";
 import type {
+  StudioAiActiveProposalContext,
+  StudioAiAssistantReply,
+  StudioAiDesignContext,
+  StudioAiHistoryItem,
+  StudioAiProjectContext,
+  StudioAiProposalDraft,
+  StudioAiToolName,
+} from "@/types/studio-ai";
+import { STUDIO_AI_TOOL_NAMES } from "@/types/studio-ai";
+import { buildStudioAssistantPrompt } from "@/lib/ai/prompts/studio-assistant";
+import { studioAssistantResponseSchema } from "@/lib/ai/schemas/studio-assistant-schema";
+import { createStudioAssistantToolset } from "@/lib/ai/studio-assistant-tools";
+import { documentFromStudioAiContext } from "@/lib/studio/ai-context";
+import { normalizeStudioProposal, StudioProposalError } from "@/lib/studio/proposal";
+import type {
   AssistantMessage,
   AssistantProjectContext,
   AssistantResponse,
@@ -1240,4 +1255,199 @@ export async function askBuildAssistant(
     maxOutputTokens: 4096,
   });
   return normalizeBuildAssistantResponse(raw, input.context);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Studio Phase 6: AI engineering assistant with generative 3D proposals      */
+/* -------------------------------------------------------------------------- */
+
+export interface StudioAssistantOperationInput {
+  message: string;
+  history: ReadonlyArray<StudioAiHistoryItem>;
+  designContext: StudioAiDesignContext;
+  projectContext: StudioAiProjectContext;
+  activeProposal?: StudioAiActiveProposalContext | null;
+  availableTools?: ReadonlyArray<StudioAiToolName>;
+  now?: string;
+}
+
+const STUDIO_AI_OVERCLAIM_PATTERNS: RegExp[] = [
+  /\bcertified\s+(safe|secure|reliable)\b/i,
+  /\bguaranteed\s+(safe|secure|reliable|to work)\b/i,
+  /\bproven\s+safe\b/i,
+  /\b100%\s+safe\b/i,
+  /\bphysically\s+safe\b/i,
+  /\bconstruction[- ]ready\b/i,
+  /\bdesign\s+is\s+(completely\s+|fully\s+)?safe\b/i,
+  /\bno\s+physical\s+test\s+(is\s+)?needed\b/i,
+  /\bI\s+(have|'ve)\s+(updated|modified|applied|changed|saved)\s+(the|your)\s+(design|assembly)\b/i,
+];
+
+function studioAssistantOverclaim(raw: {
+  reply: string;
+  claims: Array<{ statement: string }>;
+}): string | null {
+  const texts = [raw.reply, ...raw.claims.map((claim) => claim.statement)];
+  for (const text of texts) {
+    for (const pattern of STUDIO_AI_OVERCLAIM_PATTERNS) {
+      const match = pattern.exec(text);
+      if (!match || match.index == null) continue;
+      const prefix = text
+        .slice(Math.max(0, match.index - 30), match.index)
+        .toLowerCase()
+        .replace(/[^a-z']/g, " ")
+        .trim();
+      if (/\b(not|never|no|isn't|is not|cannot|can't|don't|do not|without|nor)\b[^.!?]*$/.test(prefix)) {
+        continue;
+      }
+      return `Overclaimed statement: “${match[0]}”.`;
+    }
+  }
+  return null;
+}
+
+function studioAssistantInvalid(message: string, detail: string): AiError {
+  const error = new AiError("AI_INVALID_RESPONSE", message, { cause: new Error(detail) });
+  logAiError(error, "studio-assistant");
+  return error;
+}
+
+export async function askStudioAssistant(
+  input: StudioAssistantOperationInput,
+): Promise<StudioAiAssistantReply> {
+  const now = input.now ?? new Date().toISOString();
+  const document = documentFromStudioAiContext(input.designContext);
+  const requestedTools: StudioAiToolName[] = (
+    input.availableTools && input.availableTools.length > 0
+      ? input.availableTools.filter((name) =>
+          (STUDIO_AI_TOOL_NAMES as readonly string[]).includes(name),
+        )
+      : [...STUDIO_AI_TOOL_NAMES]
+  ).filter(
+    (name, index, all) => all.indexOf(name) === index,
+  ) as StudioAiToolName[];
+  const toolset = createStudioAssistantToolset({
+    context: input.designContext,
+    projectContext: input.projectContext,
+    document,
+    availableTools: requestedTools,
+    now,
+  });
+  const prompt = buildStudioAssistantPrompt({
+    message: input.message,
+    history: input.history,
+    designContext: input.designContext,
+    projectContext: input.projectContext,
+    activeProposal: input.activeProposal ?? null,
+    availableTools: requestedTools,
+  });
+
+  let lastError: AiError | null = null;
+  let lastCorrection = "";
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let raw;
+    try {
+      raw = await generateStructured({
+        operation: "studio-assistant",
+        systemInstruction: prompt.systemInstruction,
+        userPrompt:
+          attempt === 0
+            ? prompt.userPrompt
+            : `${prompt.userPrompt}\n\nImportant correction for this retry: ${lastCorrection} Return a complete valid JSON response. Use only real catalog ids, real instance ids, valid positions in centimeters, and supported connection types. Never claim a design is certified, guaranteed, or physically safe.`,
+        schema: studioAssistantResponseSchema,
+        temperature: attempt === 0 ? 0.4 : 0.25,
+        maxOutputTokens: 8192,
+        tools: toolset.definitions,
+        executeTool: toolset.execute,
+        maxToolRounds: 4,
+      });
+    } catch (error) {
+      if (error instanceof AiError && error.code === "AI_INVALID_RESPONSE") {
+        lastError = error;
+        lastCorrection = "The previous response could not be parsed or validated.";
+        continue;
+      }
+      throw error;
+    }
+
+    const overclaim = studioAssistantOverclaim(raw);
+    if (overclaim) {
+      lastError = studioAssistantInvalid(
+        "The AI returned an answer that overclaimed safety or claimed to change the design directly. Please try again.",
+        overclaim,
+      );
+      lastCorrection = overclaim;
+      continue;
+    }
+
+    let proposal: StudioAiAssistantReply["proposal"] = null;
+    if (raw.proposal.mode !== "none") {
+      try {
+        proposal = normalizeStudioProposal(
+          {
+            ...raw.proposal,
+            mode: raw.proposal.mode,
+          } as StudioAiProposalDraft,
+          { context: input.designContext, now },
+        );
+      } catch (error) {
+        if (error instanceof StudioProposalError) {
+          lastError = studioAssistantInvalid(
+            "The AI returned a design proposal that is not valid for the catalog or the current design. Please try again.",
+            error.issues.join("; "),
+          );
+          lastCorrection = `Fix these proposal validation errors: ${error.issues.slice(0, 8).join("; ")}`;
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    const knownInstanceIds = new Set(
+      input.designContext.components.map((component) => component.instanceId),
+    );
+    if (proposal) {
+      if (proposal.mode === "replace") {
+        for (const component of proposal.components) knownInstanceIds.add(component.id);
+      } else {
+        for (const operation of proposal.operations) {
+          if (operation.type === "add-component") knownInstanceIds.add(operation.component.id);
+        }
+      }
+    }
+    const referencedInstanceIds = Array.from(
+      new Set(
+        raw.referencedInstanceIds
+          .map((id) => id.trim())
+          .filter((id) => id.length > 0 && knownInstanceIds.has(id)),
+      ),
+    ).slice(0, 20);
+
+    return {
+      content: raw.reply.trim(),
+      claims: raw.claims
+        .map((claim) => ({
+          statement: claim.statement.trim(),
+          level: claim.level,
+          basis: claim.basis.trim(),
+        }))
+        .filter((claim) => claim.statement.length > 0)
+        .slice(0, 8),
+      referencedInstanceIds,
+      clarifyingQuestions: raw.clarifyingQuestions
+        .map((question) => question.trim())
+        .filter((question) => question.length > 0)
+        .slice(0, 4),
+      proposal,
+    };
+  }
+
+  throw (
+    lastError ??
+    studioAssistantInvalid(
+      "The AI returned an invalid response. Please try again.",
+      "No valid response after retry.",
+    )
+  );
 }

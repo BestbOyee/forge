@@ -6,6 +6,8 @@ import { SiteHeader, SiteHeaderFallback } from "@/components/layout/site-header"
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { DemoBanner } from "@/components/auth/demo-banner";
 import { MigrationGate } from "@/components/auth/migration-gate";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Toaster } from "@/components/ui/sonner";
 
 const geistSans = Geist({
   subsets: ["latin"],
@@ -51,7 +53,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html
+      lang="en"
+      data-scroll-behavior="smooth"
+      className={`${geistSans.variable} ${geistMono.variable}`}
+    >
       <body className="flex min-h-screen flex-col bg-canvas font-sans text-ink antialiased">
         <a
           href="#main-content"
@@ -60,34 +66,37 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         <AuthProvider>
-          <Suspense fallback={<SiteHeaderFallback />}>
-            <SiteHeader />
-          </Suspense>
-          <div className="shell-content flex min-h-screen flex-1 flex-col">
-            <DemoBanner />
-            <main
-              id="main-content"
-              tabIndex={-1}
-              className="mx-auto w-full max-w-[1360px] flex-1 px-4 pb-20 pt-6 focus:outline-none sm:px-6 lg:px-8 lg:pt-7"
-            >
-              {children}
-            </main>
-            <footer className="border-t border-line">
-              <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-2 px-4 py-7 text-[11px] leading-relaxed text-ink-faint sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:px-8">
-                <div>
-                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-ink-muted">
-                    FORGE
+          <TooltipProvider>
+            <Suspense fallback={<SiteHeaderFallback />}>
+              <SiteHeader />
+            </Suspense>
+            <div className="shell-content flex min-h-screen flex-1 flex-col">
+              <DemoBanner />
+              <main
+                id="main-content"
+                tabIndex={-1}
+                className="mx-auto w-full max-w-[1360px] flex-1 px-4 pb-20 pt-6 focus:outline-none sm:px-6 lg:px-8 lg:pt-7"
+              >
+                {children}
+              </main>
+              <footer className="border-t border-line/80 bg-shell/40">
+                <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-2 px-4 py-7 text-[11px] leading-relaxed text-ink-faint sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:px-8">
+                  <div>
+                    <p className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-ink-muted">
+                      FORGE
+                    </p>
+                    <p className="mt-1">From imagination to engineering.</p>
+                  </div>
+                  <p className="max-w-xl sm:text-right">
+                    Educational planning tool. AI output is preliminary and must be verified. Guest
+                    projects stay in this browser only. Registered projects are saved to your account.
                   </p>
-                  <p className="mt-1">From imagination to engineering.</p>
                 </div>
-                <p className="max-w-xl sm:text-right">
-                  Educational planning tool. AI output is preliminary and must be verified. Guest
-                  projects stay in this browser only. Registered projects are saved to your account.
-                </p>
-              </div>
-            </footer>
-          </div>
-          <MigrationGate />
+              </footer>
+            </div>
+            <MigrationGate />
+            <Toaster />
+          </TooltipProvider>
         </AuthProvider>
       </body>
     </html>

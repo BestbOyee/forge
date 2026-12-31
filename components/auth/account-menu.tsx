@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Cloud, LogIn, LogOut, Play, UserPlus, UserRound } from "lucide-react";
 import { Button, buttonClasses } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils/format";
 import { useAuth } from "./auth-context";
 import { useHydrated } from "./use-hydrated";
@@ -22,35 +23,9 @@ export function AccountMenu() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
-
-  useEffect(() => {
-    if (!open) return;
-    const firstFocusable = popupRef.current?.querySelector<HTMLElement>(
-      'a[href], button:not([disabled])',
-    );
-    firstFocusable?.focus();
-    function handlePointerDown(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    }
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
 
   async function handleSignOut() {
     setBusy(true);
@@ -72,71 +47,80 @@ export function AccountMenu() {
   const statusLabel = !resolved ? "Account" : isDemo ? "DEMO" : isGuest ? "Guest" : "Account";
 
   return (
-    <div ref={containerRef} className="relative order-2 ml-auto sm:order-3 sm:ml-0">
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? "account-menu-popup" : undefined}
-        aria-label={
-          !resolved
-            ? "Account menu"
-            : isDemo
-              ? "Demo account menu. Current session: DEMO"
-              : isGuest
-                ? "Account menu. Current mode: Guest"
-                : `Account menu for ${email || "registered user"}`
-        }
-        onClick={() => {
-          setError(null);
-          setOpen((value) => !value);
-        }}
-        className={cn(
-          "flex h-8 items-center gap-2 rounded-md border px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/55",
-          isDemo
-            ? "border-warn/30 bg-warn-soft/60 text-ink hover:border-warn/50"
-            : isGuest
-              ? "border-line bg-surface-raised/70 text-ink-muted hover:border-line-strong hover:bg-surface-raised hover:text-ink"
-              : "border-accent/30 bg-accent/10 text-ink hover:border-accent/50",
-        )}
-      >
-        {isDemo ? (
-          <Play className="h-4 w-4 text-warn" aria-hidden />
-        ) : isGuest ? (
-          <UserRound className="h-4 w-4 text-ink-muted" aria-hidden />
-        ) : (
-          <Cloud className="h-4 w-4 text-accent" aria-hidden />
-        )}
-        <span className="hidden max-w-[12rem] truncate sm:inline">{statusLabel}</span>
-        <span className="sm:hidden">{!resolved ? "Account" : isDemo ? "DEMO" : isGuest ? "Guest" : "Account"}</span>
-        {notice ? (
-          <span
-            className="h-1.5 w-1.5 rounded-full bg-warn"
-            aria-hidden
-            title="Account notice"
-          />
-        ) : null}
-        <ChevronDown
-          className={cn("h-3.5 w-3.5 text-ink-faint transition-transform", open ? "rotate-180" : "")}
-          aria-hidden
-        />
-      </button>
-
-      {open ? (
-        <div
-          ref={popupRef}
-          id="account-menu-popup"
-          role="dialog"
-          className="absolute right-0 z-50 mt-2 animate-pop-in w-[min(20rem,calc(100vw-2rem))] rounded-md border border-line bg-surface-raised p-3.5 shadow-popover"
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setError(null);
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          ref={triggerRef}
+          type="button"
           aria-label={
-            isDemo
-              ? "Demo account menu"
-              : isGuest
-                ? "Guest account menu"
-                : "Registered account menu"
+            !resolved
+              ? "Account menu"
+              : isDemo
+                ? "Demo account menu. Current session: DEMO"
+                : isGuest
+                  ? "Account menu. Current mode: Guest"
+                  : `Account menu for ${email || "registered user"}`
           }
+          className={cn(
+            "flex h-8 items-center gap-2 rounded-md border px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/55",
+            isDemo
+              ? "border-warn/30 bg-warn-soft/60 text-ink hover:border-warn/50"
+              : isGuest
+                ? "border-line bg-surface-raised/70 text-ink-muted hover:border-line-strong hover:bg-surface-raised hover:text-ink"
+                : "border-accent/30 bg-accent/10 text-ink hover:border-accent/50",
+          )}
         >
+          {isDemo ? (
+            <Play className="h-4 w-4 text-warn" aria-hidden />
+          ) : isGuest ? (
+            <UserRound className="h-4 w-4 text-ink-muted" aria-hidden />
+          ) : (
+            <Cloud className="h-4 w-4 text-accent" aria-hidden />
+          )}
+          <span className="hidden max-w-[12rem] truncate sm:inline">{statusLabel}</span>
+          <span className="sm:hidden">{!resolved ? "Account" : isDemo ? "DEMO" : isGuest ? "Guest" : "Account"}</span>
+          {notice ? (
+            <span
+              className="h-1.5 w-1.5 rounded-full bg-warn"
+              aria-hidden
+              title="Account notice"
+            />
+          ) : null}
+          <ChevronDown
+            className={cn("h-3.5 w-3.5 text-ink-faint transition-transform", open ? "rotate-180" : "")}
+            aria-hidden
+          />
+        </button>
+      </PopoverTrigger>
+
+      <PopoverContent
+        id="account-menu-popup"
+        align="end"
+        sideOffset={8}
+        role="dialog"
+        aria-label={
+          isDemo
+            ? "Demo account menu"
+            : isGuest
+              ? "Guest account menu"
+              : "Registered account menu"
+        }
+        className="w-[min(20rem,calc(100vw-2rem))] p-4"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          const firstFocusable = popupRef.current?.querySelector<HTMLElement>(
+            "a[href], button:not([disabled])",
+          );
+          firstFocusable?.focus();
+        }}
+      >
+        <div ref={popupRef}>
           {isDemo ? (
             <>
               <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-warn">
@@ -260,7 +244,7 @@ export function AccountMenu() {
             </>
           )}
         </div>
-      ) : null}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }

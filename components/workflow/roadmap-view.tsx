@@ -93,8 +93,11 @@ function PhaseNavItem({
   return (
     <li
       className={cn(
-        "min-w-0 rounded-md border transition-colors",
-        expanded ? "border-line bg-surface" : "border-transparent hover:border-line hover:bg-surface/70",
+        "relative min-w-0 rounded-lg border transition-colors",
+        expanded
+          ? "border-line bg-surface-raised/70 shadow-[0_1px_0_0_rgb(255_255_255/0.03)_inset]"
+          : "border-transparent hover:border-line/80 hover:bg-surface-raised/35",
+        stage.status === "current" && !expanded && "border-accent/25 bg-accent/[0.045]",
       )}
     >
       <button
@@ -103,13 +106,13 @@ function PhaseNavItem({
         aria-controls={detailId}
         aria-label={`${expanded ? "Collapse" : "Expand"} ${stage.title} stage, ${STATUS_ARIA_LABELS[stage.status]}`}
         onClick={onToggle}
-        className="group w-full rounded-md px-2.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+        className="group w-full rounded-lg px-2.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
       >
         <div className="flex items-center gap-2">
           <span
             aria-hidden
             className={cn(
-              "flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border font-mono text-[10px] font-medium",
+              "flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-medium transition-colors",
               STATUS_NODE_STYLES[stage.status],
             )}
           >
@@ -131,12 +134,20 @@ function PhaseNavItem({
             aria-hidden
           />
         </div>
-        <p className="ml-8 mt-1 font-mono text-[10px] text-ink-faint">
-          {doneRequired}/{requiredSteps.length} tasks
-        </p>
+        <div className="ml-8 mt-2 flex items-center gap-2">
+          <Progress
+            value={requiredSteps.length === 0 ? 0 : (doneRequired / requiredSteps.length) * 100}
+            label={`${stage.title} task progress`}
+            tone={stage.status === "completed" ? "ok" : "accent"}
+            className="h-1 flex-1"
+          />
+          <span className="shrink-0 font-mono text-[10px] text-ink-faint">
+            {doneRequired}/{requiredSteps.length} tasks
+          </span>
+        </div>
       </button>
       {nextStep ? (
-        <div className="mx-2.5 mb-2 flex items-center justify-between gap-2 border-t border-line/70 pt-1.5 pl-6">
+        <div className="mx-2.5 mb-2.5 flex items-center justify-between gap-2 border-t border-line/70 pl-7 pt-2">
           <span className="min-w-0 truncate text-[11px] text-ink-muted">
             Next: {nextStep.label}
           </span>
@@ -144,7 +155,7 @@ function PhaseNavItem({
             type="button"
             onClick={() => onOpenTask(stage.id, nextStep)}
             aria-label={`Continue ${stage.title}: ${nextStep.label}`}
-            className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-[4px] border border-accent/35 bg-accent/10 px-2 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+            className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-accent/35 bg-accent/10 px-2 py-1 text-[11px] font-medium text-accent transition-colors hover:border-accent/55 hover:bg-accent/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
           >
             Continue
             <ArrowRight className="h-3 w-3" aria-hidden />
@@ -186,10 +197,24 @@ function PhaseWorkspacePanel({
     .slice(0, 2);
 
   return (
-    <article id={detailId} className="min-w-0 rounded-md border border-line bg-surface">
-      <header className="border-b border-line bg-forge-panel p-4 sm:p-5">
+    <article
+      id={detailId}
+      className="animate-pop-in min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-panel)]"
+    >
+      <header className="relative border-b border-line bg-forge-panel p-4 sm:p-5">
+        <span
+          aria-hidden
+          className={cn(
+            "absolute inset-y-0 left-0 w-[2px]",
+            stage.status === "completed"
+              ? "bg-ok/70"
+              : stage.status === "blocked"
+                ? "bg-danger/70"
+                : "bg-accent",
+          )}
+        />
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[11px] font-medium text-accent">
+          <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-accent">
             Phase {String(stage.number).padStart(2, "0")}
           </span>
           <Badge tone={STATUS_TONES[stage.status]}>
@@ -197,31 +222,39 @@ function PhaseWorkspacePanel({
             {STATUS_LABELS[stage.status]}
           </Badge>
         </div>
-        <h2 className="mt-2 text-lg font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-xl">
+        <h2 className="mt-2.5 text-lg font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[22px]">
           {stage.title}
         </h2>
         <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-ink-muted">
           <span className="font-medium text-ink">Objective:</span> {stage.objective}
         </p>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-          <p className="font-mono text-[11px] text-ink-muted">
-            Progress: {doneRequired} of {requiredSteps.length} tasks completed
-          </p>
-          {nextStep ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              className="min-w-0 max-w-full"
-              onClick={() => onOpenTask(stage.id, nextStep)}
-            >
-              <span className="min-w-0 truncate">Continue: {nextStep.label}</span>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            </Button>
-          ) : null}
+        <div className="mt-4 rounded-lg border border-line/80 bg-shell/45 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-mono text-[11px] text-ink-muted">
+              Progress: {doneRequired} of {requiredSteps.length} tasks completed
+            </p>
+            {nextStep ? (
+              <Button
+                size="sm"
+                variant="primary"
+                className="min-w-0 max-w-full"
+                onClick={() => onOpenTask(stage.id, nextStep)}
+              >
+                <span className="min-w-0 truncate">Continue: {nextStep.label}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              </Button>
+            ) : null}
+          </div>
+          <Progress
+            value={requiredSteps.length === 0 ? 0 : (doneRequired / requiredSteps.length) * 100}
+            label={`${stage.title} progress`}
+            tone={stage.status === "completed" ? "ok" : "accent"}
+            className="mt-2.5 h-1.5"
+          />
         </div>
       </header>
 
-      <div className="space-y-4 p-4 sm:p-5">
+      <div className="space-y-5 p-4 sm:p-5">
         {stage.blockerTitles.length > 0 ? (
           <div className="rounded-md border border-danger/25 bg-danger-soft/35 px-3 py-2.5">
             <div className="flex items-start gap-2 text-xs leading-relaxed text-ink-muted">
@@ -264,7 +297,7 @@ function PhaseWorkspacePanel({
             </span>
           </div>
           <ol
-            className="divide-y divide-line overflow-hidden rounded-md border border-line bg-surface"
+            className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface-subtle/30"
             aria-label={`${stage.title} task list`}
           >
             {stage.steps.map((step, index) => {
@@ -284,8 +317,8 @@ function PhaseWorkspacePanel({
                     aria-current={isNext ? "step" : undefined}
                     onClick={() => onOpenTask(stage.id, step)}
                     className={cn(
-                      "relative flex min-h-14 w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-surface-raised/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/45 sm:px-3.5",
-                      isNext ? "bg-accent/[0.045]" : "",
+                      "relative flex min-h-14 w-full items-start gap-3 px-3 py-3.5 text-left transition-colors hover:bg-surface-raised/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/45 sm:px-4",
+                      isNext ? "bg-accent/[0.055]" : "",
                       derived.completed ? "text-ink-muted" : "text-ink",
                     )}
                   >
@@ -295,7 +328,7 @@ function PhaseWorkspacePanel({
                     <span
                       aria-hidden
                       className={cn(
-                        "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border font-mono text-[10px] font-medium",
+                        "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-medium",
                         derived.completed
                           ? "border-ok/35 bg-ok-soft text-ok"
                           : derived.state === "blocked"
@@ -477,22 +510,22 @@ export function RoadmapView({
     <div className="space-y-4">
       <section
         aria-label="Roadmap summary"
-        className="rounded-md border border-line bg-surface p-4 sm:p-5"
+        className="relative overflow-hidden rounded-xl border border-line bg-surface bg-forge-panel p-4 shadow-[var(--shadow-panel)] sm:p-5"
       >
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
-            <p className="truncate font-mono text-[11px] text-ink-faint">{projectTitle}</p>
-            <h2 className="mt-1 text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
+            <p className="truncate font-mono text-[10.5px] uppercase tracking-[0.1em] text-ink-faint">{projectTitle}</p>
+            <h2 className="mt-1.5 text-xl font-semibold tracking-[-0.03em] text-ink sm:text-2xl">
               Engineering roadmap
             </h2>
-            <p className="mt-1 text-xs text-ink-muted">
+            <p className="mt-1.5 text-xs text-ink-muted">
               {roadmap.currentStage
                 ? `Current phase: ${String(roadmap.currentStage.number).padStart(2, "0")} ${roadmap.currentStage.title}`
                 : "Roadmap complete"}{" "}
               · {roadmap.completedStages} of {roadmap.totalStages} phases complete
             </p>
           </div>
-          <div className="w-full shrink-0 lg:w-64">
+          <div className="w-full shrink-0 rounded-lg border border-line/80 bg-shell/45 p-3 lg:w-64">
             <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
               <span className="text-ink-faint">Overall progress</span>
               <span className="font-medium text-ink">{roadmap.overallProgressPercent}%</span>
@@ -504,7 +537,7 @@ export function RoadmapView({
             />
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+        <div className="relative mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3.5">
           <p className="min-w-0 text-xs leading-relaxed text-ink-muted">
             <span className="font-medium text-ink">Next: </span>
             {topAction
@@ -514,7 +547,7 @@ export function RoadmapView({
                 : "No next action is ready. Resolve the blockers in the current phase."}
           </p>
           {topAction && topAction.tool !== "report" && topActionStep ? (
-            <Button size="sm" variant="secondary" onClick={() => onOpenAction(topAction)}>
+            <Button size="sm" variant="primary" onClick={() => onOpenAction(topAction)}>
               {topAction.actionLabel}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </Button>
@@ -522,9 +555,9 @@ export function RoadmapView({
         </div>
       </section>
 
-      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[232px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]">
-        <aside className="min-w-0 rounded-md border border-line bg-surface p-2 lg:sticky lg:top-[72px]">
-          <div className="flex items-center justify-between gap-2 px-2.5 pb-2 pt-1.5">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[264px_minmax(0,1fr)]">
+        <aside className="min-w-0 rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow-panel)] lg:sticky lg:top-[72px]">
+          <div className="flex items-center justify-between gap-2 px-2.5 pb-2 pt-2">
             <SectionLabel>Phases</SectionLabel>
             <span className="font-mono text-[10px] text-ink-faint">
               {String(roadmap.totalStages).padStart(2, "0")} total
@@ -561,8 +594,10 @@ export function RoadmapView({
               onOpenAction={onOpenAction}
             />
           ) : (
-            <div className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line bg-surface-subtle/40 px-6 py-10 text-center">
-              <ChevronDown className="h-4 w-4 text-ink-faint" aria-hidden />
+            <div className="flex min-h-56 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-surface-subtle/40 px-6 py-12 text-center">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface-raised text-ink-faint">
+                <ChevronDown className="h-4 w-4" aria-hidden />
+              </span>
               <p className="text-sm font-medium text-ink">Select a phase</p>
               <p className="max-w-sm text-[13px] leading-relaxed text-ink-muted">
                 Choose a phase to see its objective and tasks.

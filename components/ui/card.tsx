@@ -1,12 +1,22 @@
 import type { HTMLAttributes } from "react";
-import { cn } from "@/lib/utils/format";
+import { cn } from "@/lib/utils";
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLElement>) {
-  return <section className={cn("rounded-md border border-line bg-surface", className)} {...props} />;
+  return (
+    <section
+      className={cn(
+        "rounded-lg border border-line bg-surface shadow-[var(--shadow-panel)]",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5", className)} {...props} />;
+  return (
+    <div className={cn("flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5", className)} {...props} />
+  );
 }
 
 export function CardTitle({
@@ -37,7 +47,10 @@ export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElemen
 export function SectionLabel({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
   return (
     <p
-      className={cn("font-mono text-[11px] font-medium tracking-[0.01em] text-ink-faint", className)}
+      className={cn(
+        "font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-ink-faint",
+        className,
+      )}
       {...props}
     />
   );

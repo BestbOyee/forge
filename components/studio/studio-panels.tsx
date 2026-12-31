@@ -5,7 +5,6 @@ import {
   Battery,
   Box,
   Cable,
-  ChevronDown,
   CircleDollarSign,
   Cog,
   Copy,
@@ -58,6 +57,12 @@ import {
 import { CATALOG_VERIFICATION_LABELS } from "@/lib/catalog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { cn } from "@/lib/utils/format";
 
 export const STUDIO_COMPONENT_MIME = "application/x-forge-component";
@@ -428,13 +433,19 @@ function PropertySection({
   defaultOpen?: boolean;
 }) {
   return (
-    <details open={defaultOpen} className="group border-b border-line px-3 py-3 last:border-b-0">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-ink-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 [&::-webkit-details-marker]:hidden">
-        {title}
-        <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden />
-      </summary>
-      <div className="mt-2.5">{children}</div>
-    </details>
+    <Accordion
+      type="single"
+      collapsible
+      defaultValue={defaultOpen ? "section" : undefined}
+      className="border-b border-line px-3 last:border-b-0"
+    >
+      <AccordionItem value="section" className="border-b-0">
+        <AccordionTrigger className="py-3 font-mono text-[10px] font-medium uppercase tracking-[0.09em] text-ink-faint hover:text-ink-muted hover:no-underline [&>svg]:h-3.5 [&>svg]:w-3.5">
+          {title}
+        </AccordionTrigger>
+        <AccordionContent className="pb-3 pt-0">{children}</AccordionContent>
+      </AccordionItem>
+    </Accordion>
   );
 }
 
@@ -448,9 +459,9 @@ function PropertyRow({
   mono?: boolean;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 py-1">
-      <dt className="text-[11px] text-ink-faint">{label}</dt>
-      <dd className={cn("text-right text-[11px] leading-relaxed text-ink", mono && "font-mono")}>{value}</dd>
+    <div className="flex items-start justify-between gap-3 py-1.5">
+      <dt className="shrink-0 text-[11px] text-ink-faint">{label}</dt>
+      <dd className={cn("min-w-0 text-right text-[11px] leading-relaxed text-ink", mono && "font-mono")}>{value}</dd>
     </div>
   );
 }
@@ -663,10 +674,12 @@ export function PropertiesPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-shell/35 px-3 py-3">
         <div className="flex items-center gap-2">
-          <Wrench className="h-4 w-4 text-accent" aria-hidden />
-          <h2 className="font-mono text-[11px] font-medium tracking-[0.08em] text-ink">
+          <span className="flex h-6 w-6 items-center justify-center rounded-md border border-accent/25 bg-accent/10">
+            <Wrench className="h-3.5 w-3.5 text-accent" aria-hidden />
+          </span>
+          <h2 className="font-mono text-[10.5px] font-medium tracking-[0.09em] text-ink">
             {selectedConnection
               ? "SELECTED CONNECTION"
               : selectedInstance
@@ -707,7 +720,7 @@ export function PropertiesPanel({
             value={document.name}
             maxLength={120}
             onChange={(event) => onDesignNameChange(event.target.value)}
-            className="mt-1.5 min-h-10 w-full rounded-md border border-line bg-surface-subtle px-2.5 py-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="mt-1.5 min-h-10 w-full rounded-lg border border-line bg-surface-subtle px-2.5 py-2 text-xs text-ink transition-[border-color,box-shadow] hover:border-line-strong focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/15"
           />
           <dl className="mt-4 divide-y divide-line/70">
             <PropertyRow label="Placed components" value={summary.componentCount} mono />

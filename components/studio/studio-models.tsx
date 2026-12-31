@@ -17,7 +17,7 @@ export type StudioMaterialKey =
   | "sensor"
   | "pin";
 
-export type StudioHighlightTone = "fail" | "warning" | "unknown" | "connection" | "snap";
+export type StudioHighlightTone = "fail" | "warning" | "unknown" | "connection" | "snap" | "proposal";
 
 export interface StudioResources {
   box: THREE.BoxGeometry;
@@ -99,6 +99,7 @@ export function createStudioResources(): StudioResources {
     unknown: "#7bb7ff",
     connection: "#5fd3f3",
     snap: "#5fd3f3",
+    proposal: "#c39bff",
   };
   const highlights = Object.fromEntries(
     (Object.keys(highlightSpecs) as StudioHighlightTone[]).map((tone) => [

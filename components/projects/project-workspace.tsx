@@ -2547,9 +2547,9 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
       </p>
       {/* Project header: identity, state, and progress in one block */}
       {activeTab !== "studio" ? (
-      <div className="overflow-hidden rounded-md border border-line bg-surface bg-forge-panel">
+      <div className="overflow-hidden rounded-xl border border-line bg-surface bg-forge-panel shadow-[var(--shadow-panel)]">
         <div className="grid lg:grid-cols-[minmax(0,1fr)_280px]">
-          <div className="min-w-0 p-4 sm:p-5">
+          <div className="min-w-0 p-4 sm:p-6">
             <nav aria-label="Breadcrumb">
               <ol className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] text-ink-muted">
                 <li>
@@ -2670,7 +2670,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               <ProjectStatusBadge status={project.status} />
               <DisciplineBadge discipline={project.discipline} />
             </div>
-            <h1 className="mt-2.5 text-2xl font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-[28px]">
+            <h1 className="mt-2.5 text-2xl font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[28px]">
               {project.title}
             </h1>
             <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-ink-muted sm:text-sm">
@@ -2736,7 +2736,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
       <div
         role="tablist"
         aria-label="Project sections"
-        className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-md border border-line bg-surface-subtle p-1"
+        className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-line bg-surface-subtle p-1 shadow-[0_1px_0_0_rgb(255_255_255/0.025)_inset]"
       >
         {PRIMARY_TABS.map((tab, index) => {
           const isActive = selectedPrimaryTab === tab.id;
@@ -2753,9 +2753,9 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               onClick={() => openPrimaryTab(tab.id)}
               onKeyDown={(event) => handleTabKeyDown(event, index)}
               className={cn(
-                "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                 isActive
-                  ? "border-line bg-surface-raised text-ink"
+                  ? "border-line bg-surface-raised text-ink shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]"
                   : "border-transparent text-ink-muted hover:bg-surface-raised/50 hover:text-ink",
               )}
             >
@@ -2908,7 +2908,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
           id={`workspace-panel-${activeTab}`}
           aria-labelledby={`workspace-tab-${activeTab}`}
           tabIndex={0}
-          className="space-y-5 focus-visible:outline-none"
+          className="animate-pop-in space-y-5 focus-visible:outline-none"
         >
           {activeTab === "blueprint" ? (
             <ProjectBlueprintView
@@ -2976,6 +2976,20 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               onSaveSimulationRun={handleSaveSimulationRun}
               simulationRequest={studioSimulationRequest}
               onSimulationRequestHandled={() => setStudioSimulationRequest(null)}
+              aiProjectInput={{
+                id: project.id,
+                title: project.title,
+                description: project.description,
+                originalIdea: project.originalIdea,
+                objective: project.objective,
+                discipline: project.discipline,
+                experienceLevel: project.experienceLevel,
+                budget: project.budget,
+                desiredOutcome: project.desiredOutcome,
+                availableTools: project.availableTools,
+                availableMaterials: project.availableMaterials,
+                availableTime: { totalHours: project.availableTime?.totalHours ?? null },
+              }}
             />
           ) : null}
         </div>

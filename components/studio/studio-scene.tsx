@@ -150,7 +150,7 @@ const PlacedComponent = memo(function PlacedComponent({
         <ComponentModel descriptor={geometry} />
       </ModelBoundary>
       {selected && (inspectable || !previewMode) ? <SelectionEdges box={geometry.boxCm} /> : null}
-      {highlightTone && !previewMode ? (
+      {highlightTone && (!previewMode || inspectable) ? (
         <HighlightEdges box={geometry.boxCm} tone={highlightTone} />
       ) : null}
     </group>
@@ -528,12 +528,14 @@ function SceneContents({
 
   return (
     <StudioResourcesContext.Provider value={resources}>
-      <color attach="background" args={["#0b0d10"]} />
-      <ambientLight intensity={0.55} />
-      <hemisphereLight args={["#cdd7e3", "#24282e", 0.65]} />
-      <directionalLight position={[16, 24, 12]} intensity={1.35} />
+      <color attach="background" args={["#0a0c0f"]} />
+      <fog attach="fog" args={["#0a0c0f", 70, 190]} />
+      <ambientLight intensity={0.5} />
+      <hemisphereLight args={["#d5dee8", "#22262c", 0.7]} />
+      <directionalLight position={[16, 24, 12]} intensity={1.45} />
+      <directionalLight position={[-14, 10, -12]} intensity={0.32} color="#8fb4d6" />
 
-      <gridHelper args={[120, 120, "#4b5561", "#252b32"]} raycast={() => undefined} />
+      <gridHelper args={[120, 120, "#4d5763", "#222830"]} raycast={() => undefined} />
       <axesHelper args={[7]} raycast={() => undefined} />
 
       <OrbitControls

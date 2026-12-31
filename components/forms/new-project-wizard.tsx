@@ -690,9 +690,9 @@ export function NewProjectWizard() {
   const totalSteps = wizardSteps.length;
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[216px_minmax(0,1fr)]">
-      <aside className="rounded-md border border-line bg-surface p-2.5 lg:sticky lg:top-[72px]">
-        <div className="flex items-center justify-between px-1.5 pb-1.5 pt-1">
+    <div className="grid items-start gap-5 lg:grid-cols-[224px_minmax(0,1fr)]">
+      <aside className="rounded-xl border border-line bg-surface p-2.5 shadow-[var(--shadow-panel)] lg:sticky lg:top-[72px]">
+        <div className="flex items-center justify-between px-1.5 pb-2 pt-1.5">
           <SectionLabel>Project setup</SectionLabel>
           <span className="font-mono text-[10px] text-ink-faint">
             {stepNumber}/{totalSteps}
@@ -711,7 +711,7 @@ export function NewProjectWizard() {
                   className={cn(
                     "relative flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 lg:px-2.5 lg:py-2",
                     state === "current"
-                      ? "border-line bg-surface-raised text-ink"
+                      ? "border-line bg-surface-raised text-ink shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]"
                       : state === "done"
                         ? "border-transparent text-ink-muted hover:bg-surface-raised/60 hover:text-ink"
                         : "border-transparent text-ink-faint",
@@ -765,7 +765,7 @@ export function NewProjectWizard() {
         </Alert>
       ) : null}
 
-      <Card>
+      <Card className="animate-pop-in rounded-xl">
         <div className="p-5 sm:p-6">
           {/* ------------------------------ Step 1: Idea ------------------------------ */}
           {step === "idea" ? (

@@ -11,7 +11,14 @@ import { Alert } from "@/components/ui/alert";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardHeader, CardDescription, SectionLabel } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Select } from "@/components/ui/form";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   AiProvenanceBadge,
   ComplexityBadge,
@@ -26,9 +33,9 @@ import { formatDate } from "@/lib/utils/format";
 
 function PanelSkeleton() {
   return (
-    <div className="animate-pulse space-y-4" aria-hidden>
-      <div className="h-20 rounded-md border border-line bg-surface" />
-      <div className="h-[440px] rounded-md border border-line bg-surface" />
+    <div className="space-y-4" aria-hidden>
+      <Skeleton className="h-20 rounded-xl" />
+      <Skeleton className="h-[440px] rounded-xl" />
     </div>
   );
 }
@@ -164,7 +171,7 @@ function AssistantViewContent() {
           ) : null}
 
           <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-            <aside className="overflow-hidden rounded-md border border-line bg-surface lg:sticky lg:top-[72px]">
+            <aside className="overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-panel)] lg:sticky lg:top-[72px]">
               <div className="border-b border-line bg-shell/40 p-3.5">
                 <label
                   htmlFor="assistant-project-select"
@@ -172,16 +179,17 @@ function AssistantViewContent() {
                 >
                   Project context
                 </label>
-                <Select
-                  id="assistant-project-select"
-                  value={selected.id}
-                  onChange={(event) => selectProject(event.target.value)}
-                >
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.title}
-                    </option>
-                  ))}
+                <Select value={selected.id} onValueChange={selectProject}>
+                  <SelectTrigger id="assistant-project-select" aria-label="Project context">
+                    <SelectValue placeholder="Select a project…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {projects.map((project) => (
+                      <SelectItem key={project.id} value={project.id}>
+                        {project.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
                 </Select>
               </div>
               <div className="space-y-3 p-3.5">
@@ -214,7 +222,7 @@ function AssistantViewContent() {
               </div>
             </aside>
 
-            <Card className="min-w-0">
+            <Card className="min-w-0 overflow-hidden rounded-xl">
               <CardHeader className="border-b border-line bg-shell/40 pb-3.5 sm:pb-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">

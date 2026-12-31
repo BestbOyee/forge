@@ -5,10 +5,10 @@ import type {
   TextareaHTMLAttributes,
 } from "react";
 import { ChevronDown } from "lucide-react";
-import { cn } from "@/lib/utils/format";
+import { cn } from "@/lib/utils";
 
 export const inputClasses =
-  "w-full rounded-md border border-line bg-surface-subtle px-3 py-2 text-[13px] leading-5 text-ink placeholder:text-ink-faint transition-[border-color,box-shadow,background-color] duration-150 hover:border-line-strong focus:border-accent/60 focus:bg-canvas focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-55 aria-[invalid=true]:border-danger/60";
+  "w-full rounded-md border border-line bg-surface-subtle px-3 py-2 text-[13px] leading-5 text-ink shadow-[0_1px_0_0_rgb(255_255_255/0.02)_inset] placeholder:text-ink-faint transition-[border-color,box-shadow,background-color] duration-150 hover:border-line-strong focus:border-accent/60 focus:bg-canvas focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-55 aria-[invalid=true]:border-danger/60";
 
 export interface FieldProps {
   label: ReactNode;

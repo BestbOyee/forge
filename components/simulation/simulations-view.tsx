@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { EngineeringProject } from "@/types/project";
 import { Alert } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SimulationLab } from "@/components/simulation/simulation-lab";
 import { useAuthRevision } from "@/components/auth/auth-context";
 import {
@@ -12,9 +13,9 @@ import {
 
 function SimulationsSkeleton() {
   return (
-    <div className="animate-pulse space-y-4" aria-hidden>
-      <div className="h-20 rounded-md border border-line bg-surface" />
-      <div className="h-64 rounded-md border border-line bg-surface" />
+    <div className="space-y-4" aria-hidden>
+      <Skeleton className="h-20 rounded-xl" />
+      <Skeleton className="h-64 rounded-xl" />
     </div>
   );
 }
@@ -75,12 +76,13 @@ function SimulationsViewContent() {
 
   return (
     <div>
-      <div className="mb-4 border-b border-line pb-3">
-        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-accent">
+      <div className="mb-5 border-b border-line pb-5">
+        <p className="flex items-center gap-2 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-accent">
+          <span aria-hidden className="h-1 w-1 rounded-full bg-accent" />
           Simulation Lab
         </p>
-        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h1 className="text-xl font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-2xl">
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+          <h1 className="text-[25px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[30px]">
             Interactive Engineering Simulation Lab
           </h1>
           <p className="text-xs text-ink-muted">

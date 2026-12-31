@@ -216,10 +216,19 @@ export interface StudioAnalysisSnapshot {
   issues: StudioValidationIssue[];
 }
 
+/** Optional logical group of placed instances (for example a drive subsystem). */
+export interface StudioComponentGroup {
+  id: string;
+  name: string;
+  instanceIds: string[];
+}
+
 export interface StudioDesign {
   id: string;
   projectId: string;
   name: string;
+  /** Optional engineering description written by the student or an applied AI proposal. */
+  description?: string;
   version: number;
   /** Meaningful design revision. Drag-only changes keep the current revision. */
   revision?: number;
@@ -228,6 +237,8 @@ export interface StudioDesign {
   components: StudioComponentInstance[];
   /** Present on Phase 2 designs; older Phase 1 designs load with no connections. */
   connections?: StudioConnection[];
+  /** Optional logical component groups. Older designs load with no groups. */
+  groups?: StudioComponentGroup[];
   /** Last analysis snapshot at save time. It is never treated as authoritative. */
   lastAnalysis?: StudioAnalysisSnapshot;
 }
