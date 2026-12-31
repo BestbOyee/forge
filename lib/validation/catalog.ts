@@ -1,6 +1,11 @@
 import { z } from "zod";
 import {
+  CATALOG_DATA_CONFIDENCE,
   CATALOG_DISCIPLINES,
+  CATALOG_GEOMETRY_CONFIDENCE,
+  CATALOG_GEOMETRY_FAMILIES,
+  CATALOG_GROUPS,
+  CATALOG_INTERFACE_KINDS,
   CATALOG_SOURCE_TYPES,
   CATALOG_VERIFICATION_STATUSES,
   COMMUNICATION_PROTOCOLS,
@@ -78,6 +83,7 @@ export const electricalSpecsSchema = z
     spiBuses: z.number().int().min(0).max(20).optional(),
     uartBuses: z.number().int().min(0).max(20).optional(),
     maxCurrentPerIoPin: catalogSpecNumberSchema.optional(),
+    connector: z.string().trim().max(120).optional(),
     regulatedOutputs: z.array(regulatedOutputSchema).max(6).optional(),
   })
   .strict();
@@ -91,6 +97,8 @@ export const powerSpecsSchema = z
     peakDischargeCurrent: catalogSpecNumberSchema.optional(),
     chargeVoltageMax: catalogSpecNumberSchema.optional(),
     chargeCurrentMax: catalogSpecNumberSchema.optional(),
+    energyWh: catalogSpecNumberSchema.optional(),
+    cells: z.number().int().min(1).max(1000).optional(),
     chemistry: z.string().trim().max(120).optional(),
     connector: z.string().trim().max(120).optional(),
   })
@@ -100,9 +108,16 @@ export const mechanicalSpecsSchema = z
   .object({
     lengthMm: catalogSpecNumberSchema.optional(),
     widthMm: catalogSpecNumberSchema.optional(),
+    thicknessMm: catalogSpecNumberSchema.optional(),
     heightMm: catalogSpecNumberSchema.optional(),
     diameterMm: catalogSpecNumberSchema.optional(),
     massG: catalogSpecNumberSchema.optional(),
+    material: z.string().trim().max(160).optional(),
+    densityKgM3: catalogSpecNumberSchema.optional(),
+    tensileStrengthMpa: catalogSpecNumberSchema.optional(),
+    mountingHoleSpacingMm: catalogSpecNumberSchema.optional(),
+    mountingHoleDiameterMm: catalogSpecNumberSchema.optional(),
+    threadSize: z.string().trim().max(40).optional(),
     shaftDiameterMm: catalogSpecNumberSchema.optional(),
     shaftType: z.enum(["D-shaft", "round"]).optional(),
     shaftLengthMm: catalogSpecNumberSchema.optional(),
@@ -112,6 +127,8 @@ export const mechanicalSpecsSchema = z
     supportedShaftTypes: z.array(z.enum(["D-shaft", "round"])).max(4).optional(),
     supportedBoreMm: z.array(z.number().finite().positive()).max(6).optional(),
     gearRatio: catalogSpecNumberSchema.optional(),
+    gearTeeth: z.number().int().min(1).max(10000).optional(),
+    gearModuleMm: catalogSpecNumberSchema.optional(),
     stallTorqueKgCm: catalogSpecNumberSchema.optional(),
     ratedTorqueKgCm: catalogSpecNumberSchema.optional(),
     noLoadSpeedRpm: catalogSpecNumberSchema.optional(),
@@ -119,6 +136,12 @@ export const mechanicalSpecsSchema = z
     dynamicLoadRatingN: catalogSpecNumberSchema.optional(),
     staticLoadRatingN: catalogSpecNumberSchema.optional(),
     limitingSpeedRpm: catalogSpecNumberSchema.optional(),
+    forceRatingN: catalogSpecNumberSchema.optional(),
+    strokeLengthMm: catalogSpecNumberSchema.optional(),
+    rotationRangeDeg: catalogSpecNumberSchema.optional(),
+    loadCapacityKg: catalogSpecNumberSchema.optional(),
+    propellerPitchIn: catalogSpecNumberSchema.optional(),
+    flowRateLpm: catalogSpecNumberSchema.optional(),
     mountingNote: z.string().trim().max(400).optional(),
   })
   .strict();
@@ -165,6 +188,65 @@ export const catalogSpecsSchema = z
   })
   .strict();
 
+const catalogGeometrySchema = z
+  .object({
+    family: z.enum(CATALOG_GEOMETRY_FAMILIES),
+    modelAsset: z.string().trim().max(300).nullable().optional(),
+    defaultOrientation: z
+      .object({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite() })
+      .strict()
+      .optional(),
+    defaultScale: z.number().finite().positive().max(1000).optional(),
+    connectionPoints: z.array(z.string().trim().min(1).max(80)).max(24).optional(),
+    geometryConfidence: z.enum(CATALOG_GEOMETRY_CONFIDENCE),
+  })
+  .strict();
+
+const catalogInterfaceSchema = z
+  .object({
+    id: z.string().trim().min(1).max(80),
+    kind: z.enum(CATALOG_INTERFACE_KINDS),
+    type: z.string().trim().min(1).max(120),
+    direction: z.enum(["in", "out", "bidirectional"]).optional(),
+    protocol: z.string().trim().max(60).optional(),
+    connector: z.string().trim().max(120).optional(),
+    notes: z.string().trim().max(300).optional(),
+    sourceIds: z.array(z.string().trim().min(1).max(60)).max(8).optional(),
+  })
+  .strict();
+
+const catalogFieldProvenanceSchema = z
+  .object({
+    status: z.enum(CATALOG_DATA_CONFIDENCE),
+    sourceIds: z.array(z.string().trim().min(1).max(60)).max(8).optional(),
+    note: z.string().trim().max(300).optional(),
+  })
+  .strict();
+
+const catalogProvenanceSchema = z
+  .object({
+    specificationSource: nonEmpty(300),
+    datasheetReference: z.string().trim().max(600).nullable(),
+    manufacturerReference: z.string().trim().max(600).nullable(),
+    verificationStatus: z.enum(CATALOG_VERIFICATION_STATUSES),
+    lastVerifiedDate: z.string().trim().max(30).nullable(),
+    dataConfidence: z.enum(CATALOG_DATA_CONFIDENCE),
+    fields: z.record(z.string().trim().min(1).max(200), catalogFieldProvenanceSchema).optional(),
+  })
+  .strict();
+
+const catalogProcurementSchema = z
+  .object({
+    manufacturerProductUrl: z.string().trim().max(600).nullable(),
+    datasheetUrl: z.string().trim().max(600).nullable(),
+    distributorProductUrl: z.string().trim().max(600).nullable(),
+    manufacturerReportedPrice: z.number().finite().nonnegative().nullable(),
+    priceCurrency: z.string().trim().max(10).nullable(),
+    priceLastCheckedDate: z.string().trim().max(30).nullable(),
+    priceIsEstimate: z.boolean(),
+  })
+  .strict();
+
 export const catalogComponentSchema = z
   .object({
     id: z.string().trim().regex(/^[a-z0-9][a-z0-9-]*$/, "Use a lowercase slug id.").max(80),
@@ -172,6 +254,8 @@ export const catalogComponentSchema = z
     manufacturer: z.string().trim().max(120).nullable(),
     model: z.string().trim().max(120).nullable(),
     category: nonEmpty(60),
+    subcategory: z.string().trim().min(1).max(100).nullable().optional(),
+    group: z.enum(CATALOG_GROUPS).nullable().optional(),
     disciplines: z.array(z.enum(CATALOG_DISCIPLINES)).min(1).max(6),
     description: nonEmpty(1200),
     primaryFunction: nonEmpty(300),
@@ -197,6 +281,11 @@ export const catalogComponentSchema = z
     lastVerifiedDate: z.string().trim().nullable(),
     aliases: z.array(z.string().trim().min(1).max(120)).max(12),
     tags: z.array(z.string().trim().min(1).max(40)).max(12),
+    addedAt: z.string().trim().max(30).nullable().optional(),
+    provenance: catalogProvenanceSchema.nullable().optional(),
+    procurement: catalogProcurementSchema.nullable().optional(),
+    geometry: catalogGeometrySchema.nullable().optional(),
+    interfaces: z.array(catalogInterfaceSchema).max(24).nullable().optional(),
   })
   .strict();
 
@@ -239,11 +328,24 @@ const CURRENT_SPEC_KEYS = new Set([
 
 const EXPECTED_UNITS: Record<string, readonly SpecUnit[]> = {
   capacityMah: ["mAh"],
+  energyWh: ["Wh"],
   lengthMm: ["mm"],
   widthMm: ["mm"],
   heightMm: ["mm"],
+  thicknessMm: ["mm"],
   diameterMm: ["mm"],
   massG: ["g"],
+  densityKgM3: ["kg/m³"],
+  tensileStrengthMpa: ["MPa"],
+  mountingHoleSpacingMm: ["mm"],
+  mountingHoleDiameterMm: ["mm"],
+  gearModuleMm: ["mm"],
+  forceRatingN: ["N"],
+  strokeLengthMm: ["mm"],
+  rotationRangeDeg: ["°"],
+  loadCapacityKg: ["kg"],
+  propellerPitchIn: ["in"],
+  flowRateLpm: ["L/min"],
   shaftDiameterMm: ["mm"],
   shaftLengthMm: ["mm"],
   boreDiameterMm: ["mm"],
@@ -274,8 +376,21 @@ const NON_NEGATIVE_KEYS = new Set([
   "lengthMm",
   "widthMm",
   "heightMm",
+  "thicknessMm",
   "diameterMm",
   "massG",
+  "densityKgM3",
+  "tensileStrengthMpa",
+  "mountingHoleSpacingMm",
+  "mountingHoleDiameterMm",
+  "gearModuleMm",
+  "forceRatingN",
+  "strokeLengthMm",
+  "rotationRangeDeg",
+  "loadCapacityKg",
+  "propellerPitchIn",
+  "flowRateLpm",
+  "energyWh",
   "shaftDiameterMm",
   "shaftLengthMm",
   "boreDiameterMm",
@@ -419,6 +534,72 @@ function validateSourcesAndVerification(
     (source) => OFFICIAL_SOURCE_TYPES.has(source.type) && source.url != null && isValidHttpUrl(source.url),
   );
 
+  if (component.addedAt != null && !isValidDateString(component.addedAt)) {
+    issues.push({
+      path: "addedAt",
+      message: "addedAt must be a YYYY-MM-DD date.",
+      componentId: component.id,
+    });
+  }
+  for (const key of [
+    "procurement.manufacturerProductUrl",
+    "procurement.datasheetUrl",
+    "procurement.distributorProductUrl",
+  ] as const) {
+    const url = key === "procurement.manufacturerProductUrl"
+      ? component.procurement?.manufacturerProductUrl
+      : key === "procurement.datasheetUrl"
+        ? component.procurement?.datasheetUrl
+        : component.procurement?.distributorProductUrl;
+    if (url != null && !isValidHttpUrl(url)) {
+      issues.push({ path: key, message: "Procurement URL must be a valid http(s) URL.", componentId: component.id });
+    }
+  }
+  const procurementDate = component.procurement?.priceLastCheckedDate;
+  if (procurementDate != null && !isValidDateString(procurementDate)) {
+    issues.push({
+      path: "procurement.priceLastCheckedDate",
+      message: "Price last checked date must be a YYYY-MM-DD date.",
+      componentId: component.id,
+    });
+  }
+  if (component.procurement?.manufacturerReportedPrice != null && !component.procurement.priceCurrency) {
+    issues.push({
+      path: "procurement.priceCurrency",
+      message: "A recorded price needs a currency.",
+      componentId: component.id,
+    });
+  }
+  for (const [index, entry] of (component.interfaces ?? []).entries()) {
+    for (const sourceId of entry.sourceIds ?? []) {
+      if (!seenSourceIds.has(sourceId)) {
+        issues.push({
+          path: `interfaces[${index}].sourceIds`,
+          message: `Unknown source id "${sourceId}".`,
+          componentId: component.id,
+        });
+      }
+    }
+  }
+  for (const [field, entry] of Object.entries(component.provenance?.fields ?? {})) {
+    for (const sourceId of entry.sourceIds ?? []) {
+      if (!seenSourceIds.has(sourceId)) {
+        issues.push({
+          path: `provenance.fields.${field}.sourceIds`,
+          message: `Unknown source id "${sourceId}".`,
+          componentId: component.id,
+        });
+      }
+    }
+    if (entry.status === "verified" && component.sources.length === 0) {
+      issues.push({
+        path: `provenance.fields.${field}.status`,
+        message: "A verified field needs at least one source on the component.",
+        componentId: component.id,
+      });
+    }
+  }
+
   if (component.verificationStatus === "verified" && !hasOfficialSource) {
     issues.push({
       path: "sources",
@@ -526,6 +707,7 @@ export function validateCatalog(records: unknown): CatalogValidationResult {
   }
   const issues: CatalogValidationIssue[] = [];
   const seenIds = new Map<string, number>();
+  const seenProducts = new Map<string, number>();
   records.forEach((record, index) => {
     const result = validateCatalogComponent(record);
     for (const issue of result.issues) {
@@ -541,6 +723,20 @@ export function validateCatalog(records: unknown): CatalogValidationResult {
         });
       } else {
         seenIds.set(id, index);
+      }
+    }
+    const candidate = record as Partial<CatalogComponent> | null;
+    if (candidate && candidate.manufacturer && candidate.model) {
+      const productKey =
+        `${candidate.manufacturer.trim().toLowerCase()}|${candidate.model.trim().toLowerCase()}`;
+      if (seenProducts.has(productKey)) {
+        issues.push({
+          path: `[${index}].model`,
+          message: `Duplicate manufacturer/model combination "${candidate.manufacturer} ${candidate.model}" (first seen at index ${seenProducts.get(productKey)}).`,
+          componentId: candidate.id,
+        });
+      } else {
+        seenProducts.set(productKey, index);
       }
     }
   });

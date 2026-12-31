@@ -101,6 +101,7 @@ export interface TaskWorkspaceViewProps {
   step: WorkflowStageStep;
   taskIndex: number;
   buildTasks: ReadonlyArray<BuildTask>;
+  componentNames?: Readonly<Record<string, string>>;
   focusTool?: WorkflowToolId | null;
   focusBuildSection?: BuildSectionId | null;
   focusTaskId?: string | null;
@@ -121,7 +122,11 @@ export interface TaskWorkspaceViewProps {
     completed: boolean,
   ) => Promise<boolean>;
   onOpenSettings: () => void;
-  onOpenStudio?: (stageId: WorkflowStage["id"], stepId: string) => void;
+  onOpenStudio?: (
+    stageId: WorkflowStage["id"],
+    stepId: string,
+    componentInstanceIds?: string[],
+  ) => void;
   renderTool: (tool: WorkflowToolId, options: StageToolRenderOptions) => ReactNode;
 }
 
@@ -133,6 +138,7 @@ export function TaskWorkspaceView({
   step,
   taskIndex,
   buildTasks,
+  componentNames,
   focusTool = null,
   focusBuildSection = null,
   focusTaskId = null,
@@ -169,7 +175,17 @@ export function TaskWorkspaceView({
   const toolLabel = toolInfo.label;
   const buildSection = focusBuildSection ?? step.buildSection;
   const embeddedTaskId = focusTaskId ?? step.taskId;
-  const offersStudio = taskOffersStudio(step, buildTask);
+  const taskComponentIds = buildTask?.componentInstanceIds ?? [];
+  const taskComponents = taskComponentIds.map((id) => ({
+    id,
+    name: componentNames?.[id] ?? "Component not in current design",
+    inCurrentDesign: componentNames ? componentNames[id] != null : true,
+  }));
+  const locatableTaskComponentIds = taskComponents
+    .filter((component) => component.inCurrentDesign)
+    .map((component) => component.id);
+  const offersStudio =
+    taskOffersStudio(step, buildTask) || taskComponents.length > 0;
   const nextTarget = findNextActionableTask(roadmap, buildTasks);
   const allComplete = roadmap.currentStageId === null;
   const phaseComplete = stage.requiredTasksComplete;
@@ -352,6 +368,14 @@ export function TaskWorkspaceView({
         </header>
 
         <div className="space-y-5 p-4 pb-8 sm:p-5 sm:pb-10">
+          {buildTask?.designReviewRequired ? (
+            <Alert tone="warn" title="Design review required">
+              {buildTask.designReviewReason ||
+                buildTask.validityReason ||
+                "The assembly changed after this work was completed. Review the task and the affected components."}
+            </Alert>
+          ) : null}
+
           {buildTask && buildTask.safetyConsiderations.length > 0 ? (
             <Alert tone="warn" title="Safety before you start">
               <ul className="space-y-1">
@@ -363,6 +387,47 @@ export function TaskWorkspaceView({
                 ))}
               </ul>
             </Alert>
+          ) : null}
+
+          {taskComponents.length > 0 ? (
+            <section aria-labelledby={`task-${step.id}-components`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <SectionLabel id={`task-${step.id}-components`}>
+                  Components in this task
+                </SectionLabel>
+                {onOpenStudio && locatableTaskComponentIds.length > 0 ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="min-h-9"
+                    onClick={() =>
+                      onOpenStudio(stage.id, step.id, locatableTaskComponentIds)
+                    }
+                  >
+                    <Box className="h-3.5 w-3.5" aria-hidden />
+                    Open assembly in Studio
+                  </Button>
+                ) : null}
+              </div>
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {taskComponents.map((component) => (
+                  <li
+                    key={component.id}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px]",
+                      component.inCurrentDesign
+                        ? "border-line bg-surface-subtle text-ink"
+                        : "border-warn/30 bg-warn-soft/25 text-warn",
+                    )}
+                  >
+                    {component.name}
+                    {!component.inCurrentDesign ? (
+                      <span className="font-mono text-[10px]">review</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null}
 
           <section aria-labelledby={`task-${step.id}-what-to-do`}>
@@ -402,7 +467,15 @@ export function TaskWorkspaceView({
                   size="sm"
                   variant={step.tool === "studio" ? "primary" : "secondary"}
                   className="min-h-10 sm:min-h-8"
-                  onClick={() => onOpenStudio(stage.id, step.id)}
+                  onClick={() =>
+                    onOpenStudio(
+                      stage.id,
+                      step.id,
+                      locatableTaskComponentIds.length > 0
+                        ? locatableTaskComponentIds
+                        : undefined,
+                    )
+                  }
                 >
                   <Box className="h-3.5 w-3.5" aria-hidden />
                   Open 3D Studio

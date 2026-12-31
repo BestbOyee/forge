@@ -322,6 +322,9 @@ function PhaseWorkspacePanel({
                           {step.label}
                         </span>
                         {isNext ? <Badge tone="accent">Next task</Badge> : null}
+                        {derived.buildTask?.designReviewRequired ? (
+                          <Badge tone="warn">Review needed</Badge>
+                        ) : null}
                       </span>
                       <span className="mt-0.5 block text-xs leading-relaxed text-ink-muted">
                         {step.description}
@@ -369,6 +372,7 @@ export function RoadmapView({
   expandedStageId,
   activeTask,
   buildTasks,
+  componentNames,
   focusTool = null,
   focusBuildSection = null,
   focusTaskId = null,
@@ -394,6 +398,7 @@ export function RoadmapView({
   expandedStageId: WorkflowStageId | null;
   activeTask: { stageId: WorkflowStageId; stepId: string } | null;
   buildTasks: ReadonlyArray<BuildTask>;
+  componentNames?: Readonly<Record<string, string>>;
   focusTool?: WorkflowToolId | null;
   focusBuildSection?: BuildSectionId | null;
   focusTaskId?: string | null;
@@ -415,7 +420,7 @@ export function RoadmapView({
     completed: boolean,
   ) => Promise<boolean>;
   onOpenSettings: () => void;
-  onOpenStudio?: (stageId: WorkflowStageId, stepId: string) => void;
+  onOpenStudio?: (stageId: WorkflowStageId, stepId: string, componentInstanceIds?: string[]) => void;
   renderTool: (tool: WorkflowToolId, options: StageToolRenderOptions) => ReactNode;
 }) {
   const expandedIndex = roadmap.stages.findIndex((stage) => stage.id === expandedStageId);
@@ -445,6 +450,7 @@ export function RoadmapView({
           step={activeStep}
           taskIndex={taskIndex}
           buildTasks={buildTasks}
+          componentNames={componentNames}
           focusTool={focusTool}
           focusBuildSection={focusBuildSection}
           focusTaskId={focusTaskId}

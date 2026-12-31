@@ -17,6 +17,13 @@ export function legacyCategoryForCatalog(catalog: CatalogComponent): ComponentCa
     case "transistor":
     case "connector":
     case "environmental-controller":
+    case "single-board-computer":
+    case "display":
+    case "diode":
+    case "led":
+    case "level-shifter":
+    case "adc-dac":
+    case "breadboard":
       return "electronics";
     case "sensor":
     case "inertial-sensor":
@@ -33,6 +40,8 @@ export function legacyCategoryForCatalog(catalog: CatalogComponent): ComponentCa
     case "stepper-motor":
     case "actuator":
     case "gripper":
+    case "propeller":
+    case "educational-propulsion":
       return "actuators";
     case "battery":
     case "battery-management":
@@ -48,8 +57,20 @@ export function legacyCategoryForCatalog(catalog: CatalogComponent): ComponentCa
     case "mechanical-linkage":
     case "chassis":
     case "wheel":
+    case "coupling":
+    case "pulley-belt":
+    case "spring":
+    case "linear-motion":
+    case "bracket":
+    case "pump":
+    case "filtration":
+    case "support-hardware":
       return "mechanical";
     case "structural-material":
+    case "panel":
+    case "airframe":
+    case "recovery":
+    case "solar-panel":
       return "structural";
     default:
       return "other";

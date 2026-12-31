@@ -122,7 +122,10 @@ describe("Component Explorer", () => {
     const user = userEvent.setup();
     render(<ComponentExplorer />);
 
-    expect(screen.getByText(/Showing/)).toHaveTextContent(`Showing ${CATALOG_COMPONENTS.length} of ${CATALOG_COMPONENTS.length}`);
+    const showing = screen.getByText(/matching components/);
+    expect(showing).toHaveTextContent(
+      `Showing 1–24 of ${CATALOG_COMPONENTS.length} matching components (${CATALOG_COMPONENTS.length} total)`,
+    );
     expect(screen.queryByText(/add to cart/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /buy/i })).not.toBeInTheDocument();
 
@@ -144,8 +147,10 @@ describe("Component Explorer", () => {
     await user.selectOptions(screen.getByLabelText("Supported interface or protocol"), "all");
 
     await user.selectOptions(screen.getByLabelText("Engineering discipline"), "environmental");
-    expect(screen.getByRole("link", { name: /SHT31-DIS-B/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Clear 1 filter/ })).toBeInTheDocument();
+    await user.type(search, "SHT31");
+    expect(screen.getByRole("link", { name: /SHT31-DIS-B/ })).toBeInTheDocument();
+    await user.clear(search);
 
     await user.selectOptions(screen.getByLabelText("Engineering discipline"), "all");
     await user.selectOptions(screen.getByLabelText("Sort components"), "verification");
@@ -221,7 +226,7 @@ describe("Component comparison", () => {
     render(<ComponentComparison />);
 
     const arduino = screen.getByRole("checkbox", { name: /Arduino Uno Rev3/ });
-    const pico = screen.getByRole("checkbox", { name: /Raspberry Pi Pico/ });
+    const pico = screen.getByRole("checkbox", { name: /^Raspberry Pi Pico(?! W)/ });
     await user.click(arduino);
     await user.click(pico);
 

@@ -173,9 +173,15 @@ function taskAction(
   if (kind === "revise") {
     return action({
       id,
-      title: `Revise: ${task.title}`,
-      description: task.revisionReason || task.purpose || "New evidence shows this completed task needs revision.",
-      whyItMatters: task.purpose || "New test or test evidence must be reflected in the design before claiming completion.",
+      title: task.designReviewRequired ? `Review: ${task.title}` : `Revise: ${task.title}`,
+      description:
+        task.designReviewReason ||
+        task.revisionReason ||
+        task.purpose ||
+        "New evidence shows this completed task needs revision.",
+      whyItMatters:
+        task.purpose ||
+        "Affected completed work must be reviewed after a design change before relying on it.",
       stageId: "build",
       tool: "build-workspace",
       buildSection: "instructions",
@@ -316,7 +322,11 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
   const buildProgress = getBlueprintProgress(tasks, buildBlueprint?.stages ?? []);
   const validCompletedTasks = tasks.filter((task) => isTaskCompletionValid(task)).length;
   const blockedTasks = tasks.filter((task) => task.status === "blocked");
-  const revisionTasks = tasks.filter((task) => task.status === "needs-revision");
+  const revisionTasks = tasks.filter(
+    (task) =>
+      task.status === "needs-revision" ||
+      (task.status === "completed" && task.designReviewRequired === true),
+  );
   const inProgressTasks = tasks.filter((task) => task.status === "in-progress");
   const readyTasks = tasks.filter((task) => task.status === "ready");
   const buildPlanExists = Boolean(buildBlueprint && tasks.length > 0);
@@ -828,7 +838,11 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
   } else {
     if (revisionTasks.length > 0) {
       buildBlockers.push(
-        ...revisionTasks.slice(0, 2).map((task) => `Task needs revision: ${task.title}`),
+        ...revisionTasks.slice(0, 2).map((task) =>
+          task.designReviewRequired
+            ? `Task needs design review: ${task.title}`
+            : `Task needs revision: ${task.title}`,
+        ),
       );
       actions.push(...revisionTasks.slice(0, 2).map((task) => taskAction(task, "revise")));
     }
@@ -885,9 +899,11 @@ export function buildProjectRoadmap(project: EngineeringProject): ProjectRoadmap
           done: task.status === "completed" && isTaskCompletionValid(task),
           detail:
             task.status === "completed"
-              ? isTaskCompletionValid(task)
-                ? "Completed."
-                : "Completed work needs verification after a change."
+              ? task.designReviewRequired
+                ? `Design review needed: ${task.designReviewReason || "the assembly changed after this task was completed."}`
+                : isTaskCompletionValid(task)
+                  ? "Completed."
+                  : "Completed work needs verification after a change."
               : task.status === "blocked"
                 ? task.blockedReason || "Blocked by a prerequisite."
                 : task.status === "needs-revision"

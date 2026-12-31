@@ -1,6 +1,7 @@
 import type {
   CatalogCategory,
   CatalogDiscipline,
+  CatalogGroup,
   ComponentRole,
 } from "@/types/catalog";
 
@@ -74,6 +75,55 @@ export const CATALOG_CATEGORIES: CatalogCategory[] = [
     label: "Communication modules",
     disciplines: ["electronics"],
     description: "Wireless or wired links such as Wi-Fi, Bluetooth, and serial transceivers.",
+  },
+  {
+    id: "single-board-computer",
+    label: "Single-board computers",
+    group: "electronics",
+    disciplines: ["electronics", "robotics"],
+    description: "Full computers on a small board for vision, data logging, and connected projects.",
+  },
+  {
+    id: "display",
+    label: "Displays",
+    group: "electronics",
+    disciplines: ["electronics"],
+    description: "Small screens and indicator modules that show readings and status.",
+  },
+  {
+    id: "diode",
+    label: "Diodes",
+    group: "electronics",
+    disciplines: ["electronics"],
+    description: "Semiconductor devices that conduct in one direction for rectification and protection.",
+  },
+  {
+    id: "led",
+    label: "LEDs",
+    group: "electronics",
+    disciplines: ["electronics"],
+    description: "Light-emitting diodes used for status indication and illumination.",
+  },
+  {
+    id: "level-shifter",
+    label: "Logic level shifters",
+    group: "electronics",
+    disciplines: ["electronics"],
+    description: "Interface boards that translate digital signals between voltage levels.",
+  },
+  {
+    id: "adc-dac",
+    label: "ADC and DAC modules",
+    group: "electronics",
+    disciplines: ["electronics"],
+    description: "Analog-to-digital and digital-to-analog converters for mixed-signal projects.",
+  },
+  {
+    id: "breadboard",
+    label: "Breadboards and prototyping",
+    group: "electronics",
+    disciplines: ["electronics"],
+    description: "Solderless breadboards and prototyping boards for temporary and permanent circuits.",
   },
 
   /* Robotics */
@@ -204,8 +254,51 @@ export const CATALOG_CATEGORIES: CatalogCategory[] = [
   {
     id: "mechanical-linkage",
     label: "Mechanical linkages",
+    group: "mechanical",
     disciplines: ["mechanical"],
     description: "Arms, pivots, and joints that transmit motion.",
+  },
+  {
+    id: "pulley-belt",
+    label: "Pulleys and belts",
+    group: "mechanical",
+    disciplines: ["mechanical", "robotics"],
+    description: "Timing pulleys, belts, and related parts for transferring rotation over distance.",
+  },
+  {
+    id: "spring",
+    label: "Springs",
+    group: "mechanical",
+    disciplines: ["mechanical"],
+    description: "Compression, extension, and torsion springs for storing and returning energy.",
+  },
+  {
+    id: "linear-motion",
+    label: "Linear motion",
+    group: "mechanical",
+    disciplines: ["mechanical", "robotics"],
+    description: "Linear rails, lead screws, and linear bearings that guide straight movement.",
+  },
+  {
+    id: "coupling",
+    label: "Shaft couplings",
+    group: "mechanical",
+    disciplines: ["mechanical", "robotics"],
+    description: "Couplers that join a motor shaft to a driven shaft or lead screw.",
+  },
+  {
+    id: "bracket",
+    label: "Brackets and mounts",
+    group: "mechanical",
+    disciplines: ["mechanical", "robotics"],
+    description: "Brackets, hinges, mounting plates, and structural connectors.",
+  },
+  {
+    id: "panel",
+    label: "Panels",
+    group: "structural-materials",
+    disciplines: ["mechanical", "aerospace"],
+    description: "Sheet panels and plates used for guards, decks, and enclosures.",
   },
 
   /* Aerospace Engineering */
@@ -238,6 +331,27 @@ export const CATALOG_CATEGORIES: CatalogCategory[] = [
     label: "Educational propulsion",
     disciplines: ["aerospace"],
     description: "Safe educational propulsion demonstrations such as water rockets or rubber-band power.",
+  },
+  {
+    id: "propeller",
+    label: "Propellers",
+    group: "aerospace",
+    disciplines: ["aerospace", "mechanical"],
+    description: "Small-scale propellers for educational aircraft and thrust experiments.",
+  },
+  {
+    id: "airframe",
+    label: "Airframe components",
+    group: "aerospace",
+    disciplines: ["aerospace"],
+    description: "Model aircraft and rocket structural parts for supervised educational projects.",
+  },
+  {
+    id: "recovery",
+    label: "Recovery components",
+    group: "aerospace",
+    disciplines: ["aerospace"],
+    description: "Parachutes, shock cords, and recovery hardware for educational model rockets.",
   },
 
   /* Environmental Engineering */
@@ -274,8 +388,37 @@ export const CATALOG_CATEGORIES: CatalogCategory[] = [
   {
     id: "environmental-controller",
     label: "Environmental monitoring controllers",
+    group: "environmental",
     disciplines: ["environmental"],
     description: "Controllers packaged for field monitoring and data logging.",
+  },
+  {
+    id: "pump",
+    label: "Pumps",
+    group: "environmental",
+    disciplines: ["environmental", "mechanical"],
+    description: "Small DC pumps for moving water and other fluids in monitoring systems.",
+  },
+  {
+    id: "filtration",
+    label: "Filtration media",
+    group: "environmental",
+    disciplines: ["environmental"],
+    description: "Sediment, carbon, and membrane filters for water treatment experiments.",
+  },
+  {
+    id: "solar-panel",
+    label: "Solar panels",
+    group: "environmental",
+    disciplines: ["environmental", "power-systems"],
+    description: "Small photovoltaic panels for solar-powered monitoring projects.",
+  },
+  {
+    id: "support-hardware",
+    label: "Supporting hardware",
+    group: "tools-connectors",
+    disciplines: ["mechanical", "electronics"],
+    description: "Enclosures, heatsinks, fans, switches, wire management, tools, and test equipment.",
   },
 ];
 
@@ -296,6 +439,89 @@ export function categoriesForDiscipline(discipline: CatalogDiscipline | "all"): 
   return CATALOG_CATEGORIES.filter((category) => category.disciplines.includes(discipline));
 }
 
+const GROUP_BY_CATEGORY: Record<string, CatalogGroup> = {
+  microcontroller: "electronics",
+  "development-board": "electronics",
+  "single-board-computer": "electronics",
+  sensor: "sensors-instrumentation",
+  "motor-driver": "electronics",
+  "voltage-regulator": "electronics",
+  resistor: "electronics",
+  capacitor: "electronics",
+  transistor: "electronics",
+  diode: "electronics",
+  led: "electronics",
+  display: "electronics",
+  "level-shifter": "electronics",
+  "adc-dac": "electronics",
+  breadboard: "electronics",
+  connector: "tools-connectors",
+  "communication-module": "electronics",
+  "dc-motor": "motors-actuators",
+  "servo-motor": "motors-actuators",
+  "stepper-motor": "motors-actuators",
+  actuator: "motors-actuators",
+  wheel: "robotics-motion",
+  "motor-controller": "motors-actuators",
+  encoder: "sensors-instrumentation",
+  chassis: "robotics-motion",
+  gripper: "robotics-motion",
+  battery: "power-systems",
+  "battery-management": "power-systems",
+  "power-supply": "power-systems",
+  "charging-module": "power-systems",
+  "power-distribution": "power-systems",
+  "solar-panel": "environmental",
+  "structural-material": "structural-materials",
+  panel: "structural-materials",
+  bearing: "mechanical",
+  gear: "mechanical",
+  shaft: "mechanical",
+  fastener: "mechanical",
+  frame: "mechanical",
+  "mechanical-linkage": "mechanical",
+  "pulley-belt": "mechanical",
+  spring: "mechanical",
+  "linear-motion": "mechanical",
+  coupling: "mechanical",
+  bracket: "mechanical",
+  "flight-controller": "aerospace",
+  "inertial-sensor": "sensors-instrumentation",
+  "pressure-sensor": "sensors-instrumentation",
+  "temperature-sensor": "sensors-instrumentation",
+  "humidity-sensor": "sensors-instrumentation",
+  "air-quality-sensor": "sensors-instrumentation",
+  "water-quality-sensor": "sensors-instrumentation",
+  "flow-sensor": "sensors-instrumentation",
+  "environmental-controller": "environmental",
+  "data-acquisition": "electronics",
+  "educational-propulsion": "aerospace",
+  propeller: "aerospace",
+  airframe: "aerospace",
+  recovery: "aerospace",
+  pump: "environmental",
+  filtration: "environmental",
+  "support-hardware": "tools-connectors",
+};
+
+export function getCategoryGroup(categoryId: string): CatalogGroup {
+  const category = CATALOG_CATEGORY_MAP.get(categoryId);
+  return category?.group ?? GROUP_BY_CATEGORY[categoryId] ?? "tools-connectors";
+}
+
+export function categoriesForGroup(group: CatalogGroup | "all"): CatalogCategory[] {
+  if (group === "all") return CATALOG_CATEGORIES;
+  return CATALOG_CATEGORIES.filter((category) => getCategoryGroup(category.id) === group);
+}
+
+export function getComponentGroup(component: { category: string; group?: CatalogGroup | null }): CatalogGroup {
+  return component.group ?? getCategoryGroup(component.category);
+}
+
+export function getComponentSubcategory(component: { category: string; subcategory?: string | null }): string {
+  return component.subcategory?.trim() || getCategoryLabel(component.category);
+}
+
 const ROLE_BY_CATEGORY: Record<string, ComponentRole> = {
   microcontroller: "controller",
   "development-board": "controller",
@@ -307,6 +533,7 @@ const ROLE_BY_CATEGORY: Record<string, ComponentRole> = {
   "charging-module": "charger",
   "motor-driver": "motor-driver",
   "motor-controller": "motor-driver",
+  "single-board-computer": "controller",
   "dc-motor": "motor",
   "stepper-motor": "motor",
   "servo-motor": "servo",
@@ -333,6 +560,25 @@ const ROLE_BY_CATEGORY: Record<string, ComponentRole> = {
   capacitor: "passive",
   transistor: "passive",
   connector: "passive",
+  diode: "passive",
+  led: "passive",
+  "level-shifter": "passive",
+  breadboard: "passive",
+  display: "other",
+  "adc-dac": "other",
+  "pulley-belt": "mechanical",
+  spring: "mechanical",
+  "linear-motion": "mechanical",
+  coupling: "mechanical",
+  bracket: "mechanical",
+  panel: "mechanical",
+  propeller: "mechanical",
+  airframe: "mechanical",
+  recovery: "mechanical",
+  pump: "mechanical",
+  filtration: "mechanical",
+  "solar-panel": "power-source",
+  "support-hardware": "other",
 };
 
 export function getComponentRole(category: string): ComponentRole {

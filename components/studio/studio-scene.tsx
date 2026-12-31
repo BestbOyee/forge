@@ -69,6 +69,8 @@ export interface StudioSceneProps {
   toolMode: StudioToolMode;
   connectionMode: boolean;
   previewMode: boolean;
+  /** Allow selecting parts in a read-only preview without showing edit controls. */
+  inspectable?: boolean;
   snapEnabled: boolean;
   snapIncrement: number;
   viewRequest: StudioViewRequest;
@@ -90,6 +92,7 @@ interface PlacedComponentProps {
   instance: StudioComponentInstance;
   selected: boolean;
   previewMode: boolean;
+  inspectable: boolean;
   highlightTone: StudioHighlightTone | null;
   groupRef?: RefObject<THREE.Group | null>;
   onSelect: (instanceId: string) => void;
@@ -113,6 +116,7 @@ const PlacedComponent = memo(function PlacedComponent({
   instance,
   selected,
   previewMode,
+  inspectable,
   highlightTone,
   groupRef,
   onSelect,
@@ -137,7 +141,7 @@ const PlacedComponent = memo(function PlacedComponent({
       rotation={rotation}
       scale={instance.scale}
       onClick={(event) => {
-        if (previewMode) return;
+        if (previewMode && !inspectable) return;
         event.stopPropagation();
         onSelect(instance.id);
       }}
@@ -145,7 +149,7 @@ const PlacedComponent = memo(function PlacedComponent({
       <ModelBoundary box={geometry.boxCm}>
         <ComponentModel descriptor={geometry} />
       </ModelBoundary>
-      {selected && !previewMode ? <SelectionEdges box={geometry.boxCm} /> : null}
+      {selected && (inspectable || !previewMode) ? <SelectionEdges box={geometry.boxCm} /> : null}
       {highlightTone && !previewMode ? (
         <HighlightEdges box={geometry.boxCm} tone={highlightTone} />
       ) : null}
@@ -472,6 +476,7 @@ function SceneContents({
   toolMode,
   connectionMode,
   previewMode,
+  inspectable = false,
   snapEnabled,
   snapIncrement,
   viewRequest,
@@ -550,7 +555,7 @@ function SceneContents({
           // pointer release as a deselection click.
           if (event.delta > 2) return;
           event.stopPropagation();
-          if (!previewMode) onSelect(null);
+          if (!previewMode || inspectable) onSelect(null);
         }}
       >
         <planeGeometry args={[160, 160]} />
@@ -563,8 +568,11 @@ function SceneContents({
           instance={instance}
           selected={instance.id === selectedId}
           previewMode={previewMode}
+          inspectable={inspectable}
           highlightTone={
-            highlighted.has(instance.id) && !previewMode ? (highlightTone ?? "warning") : null
+            highlighted.has(instance.id) && (!previewMode || inspectable)
+              ? (highlightTone ?? "warning")
+              : null
           }
           groupRef={instance.id === selectedId ? selectedGroupRef : undefined}
           onSelect={onSelect}
@@ -629,7 +637,7 @@ export function StudioScene(props: StudioSceneProps) {
       gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
       camera={{ fov: 42, near: 0.1, far: 500, position: [18, 14, 20] }}
       onPointerMissed={() => {
-        if (!props.previewMode) props.onSelect(null);
+        if (!props.previewMode || props.inspectable) props.onSelect(null);
       }}
       aria-label="3D assembly viewport"
     >

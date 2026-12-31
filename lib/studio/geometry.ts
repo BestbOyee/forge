@@ -1,5 +1,6 @@
-import type { CatalogComponent, SpecNumber } from "@/types/catalog";
+import type { CatalogComponent, CatalogGeometryConfidence, CatalogGeometryFamily, SpecNumber } from "@/types/catalog";
 import { specBounds } from "@/lib/catalog";
+import { geometryFamilyForComponent } from "@/lib/catalog/geometry";
 
 export type StudioGeometryKind =
   | "motor"
@@ -27,11 +28,18 @@ export interface StudioGeometryDescriptor {
   /** All models in Phase 1 are simplified primitives, never verified CAD. */
   geometrySource: "placeholder";
   modelReference: string;
+  /** Reusable geometry family from the catalog geometry framework. */
+  family: CatalogGeometryFamily;
+  geometryConfidence: CatalogGeometryConfidence;
+  modelAsset: string | null;
+  defaultOrientation: { x: number; y: number; z: number };
+  defaultScale: number;
 }
 
 const BOARD_CATEGORIES = new Set([
   "development-board",
   "microcontroller",
+  "single-board-computer",
   "flight-controller",
   "data-acquisition",
   "environmental-controller",
@@ -39,6 +47,11 @@ const BOARD_CATEGORIES = new Set([
   "motor-driver",
   "voltage-regulator",
   "communication-module",
+  "display",
+  "adc-dac",
+  "level-shifter",
+  "breadboard",
+  "educational-propulsion",
 ]);
 
 const SENSOR_CATEGORIES = new Set([
@@ -58,13 +71,13 @@ function positiveNominal(spec: SpecNumber | undefined | null): number | null {
   return value != null && Number.isFinite(value) && value > 0 ? value : null;
 }
 
-function formatMm(value: number | null): string {
+function formatMm(value: number | null | undefined): string {
   if (value == null) return "unknown";
   const rounded = Math.round(value * 100) / 100;
   return String(rounded);
 }
 
-function cmFromMm(value: number | null, fallbackCm: number): number {
+function cmFromMm(value: number | null | undefined, fallbackCm: number): number {
   return value == null ? fallbackCm : value / 10;
 }
 
@@ -72,14 +85,14 @@ export function geometryKindForCategory(category: string | null | undefined): St
   if (!category) return "generic";
   if (["dc-motor", "servo-motor", "stepper-motor", "actuator"].includes(category)) return "motor";
   if (category === "wheel") return "wheel";
-  if (["gear", "bearing", "mechanical-linkage", "gripper"].includes(category)) return "mechanical";
+  if (["gear", "bearing", "mechanical-linkage", "gripper", "coupling", "spring", "pulley-belt", "pump", "filtration", "linear-motion"].includes(category)) return "mechanical";
   if (category === "battery" || category === "power-supply") return "battery";
   if (["battery-management", "charging-module", "power-distribution"].includes(category)) return "board";
-  if (["structural-material", "frame", "chassis"].includes(category)) return "beam";
+  if (["structural-material", "frame", "chassis", "panel", "airframe", "recovery", "solar-panel"].includes(category)) return "beam";
   if (category === "fastener") return "fastener";
   if (category === "shaft") return "shaft";
   if (category === "connector") return "connector";
-  if (["resistor", "capacitor", "transistor"].includes(category)) return "electronic";
+  if (["resistor", "capacitor", "transistor", "diode", "led"].includes(category)) return "electronic";
   if (BOARD_CATEGORIES.has(category)) return "board";
   if (SENSOR_CATEGORIES.has(category)) return "sensor";
   return "generic";
@@ -133,6 +146,7 @@ export function describeStudioGeometry(
   const length = positiveNominal(mechanical?.lengthMm);
   const width = positiveNominal(mechanical?.widthMm);
   const height = positiveNominal(mechanical?.heightMm);
+  const thickness = positiveNominal(mechanical?.thicknessMm);
   const diameter = positiveNominal(mechanical?.diameterMm);
   const outerDiameter = positiveNominal(mechanical?.outerDiameterMm);
   const boreDiameter = positiveNominal(mechanical?.boreDiameterMm);
@@ -251,8 +265,8 @@ export function describeStudioGeometry(
   } else {
     // Rectangular families: boards, batteries, sensors, beams, connectors, passives, generic.
     const xMm = length;
-    const yMm = height;
-    const zMm = width;
+    const yMm = height ?? (kind === "beam" ? thickness : undefined);
+    const zMm = width ?? (kind === "beam" ? thickness : undefined);
     const useKnownBody = xMm != null || yMm != null || zMm != null;
     if (useKnownBody) {
       box = {
@@ -275,6 +289,10 @@ export function describeStudioGeometry(
         ? "catalog"
         : "partial";
 
+  const meta = component?.geometry;
+  const family = meta?.family ?? geometryFamilyForComponent(component);
+  const geometryConfidence: CatalogGeometryConfidence =
+    meta?.geometryConfidence ?? (dimensionsSource === "placeholder" ? "placeholder" : "estimated");
   return {
     kind,
     boxCm: {
@@ -285,7 +303,12 @@ export function describeStudioGeometry(
     dimensionsLabel,
     dimensionsSource,
     geometrySource: "placeholder",
-    modelReference: `primitive:${kind}`,
+    modelReference: meta?.modelAsset ?? `primitive:${kind}`,
+    family,
+    geometryConfidence,
+    modelAsset: meta?.modelAsset ?? null,
+    defaultOrientation: meta?.defaultOrientation ?? { x: 0, y: 0, z: 0 },
+    defaultScale: meta?.defaultScale ?? 1,
   };
 }
 

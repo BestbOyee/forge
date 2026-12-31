@@ -1,124 +1,130 @@
-import type { CatalogComponent } from "@/types/catalog";
+import type { CatalogComponent, CatalogGroup } from "@/types/catalog";
 import {
   CATALOG_BY_ID,
   CATALOG_COMPONENTS,
   buildSpecRows,
+  categoriesForGroup,
+  filterCatalog,
   formatSpecNumber,
   getCategoryLabel,
+  getComponentGroup,
   getComponentRole,
-  matchesCatalogQuery,
+  sortCatalog,
   specBounds,
+  type CatalogFilter,
+  type CatalogSort,
 } from "@/lib/catalog";
 import type { SpecNumber } from "@/types/catalog";
 
 export interface StudioLibraryCategory {
   id: string;
   label: string;
-  /** Existing FORGE catalog category ids included in this selector group. */
+  /** Catalog category ids included in this selector group. */
   categoryIds: string[];
+  /** Catalog group represented by this library filter. */
+  catalogGroup: CatalogGroup;
 }
 
+const LIBRARY_GROUP_ORDER: CatalogGroup[] = [
+  "electronics",
+  "motors-actuators",
+  "sensors-instrumentation",
+  "power-systems",
+  "mechanical",
+  "structural-materials",
+  "robotics-motion",
+  "aerospace",
+  "environmental",
+  "tools-connectors",
+];
+
+const GROUP_LIBRARY_ID: Record<CatalogGroup, string> = {
+  electronics: "electronics",
+  "motors-actuators": "motors",
+  "sensors-instrumentation": "sensors",
+  "power-systems": "power",
+  mechanical: "mechanical",
+  "structural-materials": "structural",
+  "robotics-motion": "robotics",
+  aerospace: "aerospace",
+  environmental: "environmental",
+  "tools-connectors": "connectors",
+};
+
+const LIBRARY_LABEL: Record<string, string> = {
+  structural: "Structural components",
+  electronics: "Electronics",
+  motors: "Motors & actuators",
+  sensors: "Sensors",
+  power: "Power systems",
+  mechanical: "Mechanical parts",
+  connectors: "Fasteners & connectors",
+  robotics: "Robotics & motion",
+  aerospace: "Aerospace",
+  environmental: "Environmental",
+};
+
 /**
- * Broad library filters mapped onto existing FORGE catalog categories.
+ * Broad library filters mapped onto CATALOG_GROUPS and their catalog categories.
  * The catalog stays the single source of component identity and specs.
  */
-export const STUDIO_LIBRARY_CATEGORIES: StudioLibraryCategory[] = [
-  {
-    id: "structural",
-    label: "Structural components",
-    categoryIds: ["structural-material", "frame", "chassis"],
+export const STUDIO_LIBRARY_CATEGORIES: StudioLibraryCategory[] = LIBRARY_GROUP_ORDER.map(
+  (catalogGroup) => {
+    const id = GROUP_LIBRARY_ID[catalogGroup];
+    return {
+      id,
+      label: LIBRARY_LABEL[id] ?? catalogGroup,
+      categoryIds: categoriesForGroup(catalogGroup).map((category) => category.id),
+      catalogGroup,
+    };
   },
-  {
-    id: "electronics",
-    label: "Electronics",
-    categoryIds: [
-      "microcontroller",
-      "development-board",
-      "flight-controller",
-      "data-acquisition",
-      "environmental-controller",
-      "motor-controller",
-      "motor-driver",
-      "voltage-regulator",
-      "resistor",
-      "capacitor",
-      "transistor",
-      "communication-module",
-    ],
-  },
-  {
-    id: "motors",
-    label: "Motors & actuators",
-    categoryIds: [
-      "dc-motor",
-      "servo-motor",
-      "stepper-motor",
-      "actuator",
-      "gripper",
-      "educational-propulsion",
-    ],
-  },
-  {
-    id: "sensors",
-    label: "Sensors",
-    categoryIds: [
-      "sensor",
-      "encoder",
-      "inertial-sensor",
-      "pressure-sensor",
-      "temperature-sensor",
-      "humidity-sensor",
-      "air-quality-sensor",
-      "water-quality-sensor",
-      "flow-sensor",
-    ],
-  },
-  {
-    id: "power",
-    label: "Power systems",
-    categoryIds: [
-      "battery",
-      "battery-management",
-      "power-supply",
-      "charging-module",
-      "power-distribution",
-    ],
-  },
-  {
-    id: "mechanical",
-    label: "Mechanical parts",
-    categoryIds: ["wheel", "bearing", "gear", "shaft", "mechanical-linkage"],
-  },
-  {
-    id: "connectors",
-    label: "Fasteners & connectors",
-    categoryIds: ["fastener", "connector"],
-  },
-];
+);
+
+export const STUDIO_LIBRARY_GROUPS = STUDIO_LIBRARY_CATEGORIES.map((entry) => ({
+  id: entry.id,
+  label: entry.label,
+  catalogGroup: entry.catalogGroup,
+}));
+
+export type StudioLibrarySort = CatalogSort;
+
+/** Catalog filters supported by the Studio library panel. */
+export type StudioLibraryFilterState = Omit<CatalogFilter, "query" | "category" | "group">;
 
 export function filterStudioComponents(options: {
   query?: string;
   categoryId?: string;
+  groupId?: string;
+  filters?: StudioLibraryFilterState;
+  sort?: StudioLibrarySort;
   components?: ReadonlyArray<CatalogComponent>;
 }): CatalogComponent[] {
   const catalog = options.components ?? CATALOG_COMPONENTS;
   const query = options.query?.trim() ?? "";
-  const group =
-    options.categoryId && options.categoryId !== "all"
-      ? STUDIO_LIBRARY_CATEGORIES.find((item) => item.id === options.categoryId) ?? null
+  const libraryGroup = options.categoryId && options.categoryId !== "all"
+    ? STUDIO_LIBRARY_CATEGORIES.find((item) => item.id === options.categoryId) ?? null
+    : null;
+  const groupEntry =
+    options.groupId && options.groupId !== "all"
+      ? STUDIO_LIBRARY_CATEGORIES.find((item) => item.id === options.groupId) ?? null
       : null;
-  const allowedCategories = group ? new Set(group.categoryIds) : null;
-  return catalog
-    .filter((component) => {
-      if (allowedCategories && !allowedCategories.has(component.category)) return false;
-      if (query && !matchesCatalogQuery(component, query)) return false;
-      return true;
-    })
-    .sort(
-      (a, b) =>
-        getCategoryLabel(a.category).localeCompare(getCategoryLabel(b.category)) ||
-        a.name.localeCompare(b.name),
-    );
+  const groupId = groupEntry
+    ? groupEntry.catalogGroup
+    : options.groupId && options.groupId !== "all" &&
+        (["electronics", "motors-actuators", "sensors-instrumentation", "power-systems", "mechanical", "structural-materials", "robotics-motion", "aerospace", "environmental", "tools-connectors"] as readonly string[]).includes(options.groupId)
+      ? (options.groupId as CatalogGroup)
+      : null;
+  const exactCategory =
+    options.categoryId && options.categoryId !== "all" && !libraryGroup ? options.categoryId : undefined;
+
+  const filtered = filterCatalog(catalog, {
+    ...(options.filters ?? {}),
+    query,
+    group: groupId ?? (libraryGroup ? libraryGroup.catalogGroup : "all"),
+    category: exactCategory ?? "all",
+  });
+
+  return sortCatalog(filtered, options.sort ?? (query ? "relevance" : "name"), { query });
 }
 
 export function catalogCategoryLabel(category: string): string {
@@ -202,4 +208,8 @@ export function getStudioCatalogComponent(id: string): CatalogComponent | null {
 
 export function isKnownSpec(spec: SpecNumber | undefined): boolean {
   return specBounds(spec).nominal != null;
+}
+
+export function studioComponentGroup(component: CatalogComponent): CatalogGroup {
+  return getComponentGroup(component);
 }

@@ -15,6 +15,7 @@ import type {
   VerificationStatus,
 } from "./engineering";
 import type { CompatibilitySummary, CompatibilityStatus } from "./compatibility";
+import type { StudioSimulationType } from "./studio-simulation";
 
 /* -------------------------------------------------------------------------- */
 /* Build tasks                                                                */
@@ -146,6 +147,21 @@ export interface BuildTask {
   blockedReason?: string | null;
   /** Phase 6: why a completed task needs revision (e.g. new test evidence). */
   revisionReason?: string | null;
+  /**
+   * Studio Phase 3: placed assembly instances this task depends on. These are
+   * Studio component instance ids from the authoritative 3D design.
+   */
+  componentInstanceIds?: string[];
+  /** True when a design change means this task must be reviewed before it is trusted. */
+  designReviewRequired?: boolean;
+  /** Plain-language reason the task needs review after a design change. */
+  designReviewReason?: string | null;
+  /** Studio Phase 4: this task was generated from a deterministic simulation finding. */
+  simulationReviewType?: StudioSimulationType | null;
+  simulationRunId?: string | null;
+  simulationReviewRevision?: number | null;
+  simulationDesignFingerprint?: string | null;
+  simulationFinding?: string | null;
   updatedAt?: string | null;
 }
 

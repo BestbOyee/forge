@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "catalog:report": "vitest run tests/catalog-report.test.ts --reporter=verbose",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },

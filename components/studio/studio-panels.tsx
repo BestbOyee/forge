@@ -13,6 +13,7 @@ import {
   GripVertical,
   Plus,
   Radio,
+  RefreshCw,
   Scale,
   Search,
   Trash2,
@@ -45,6 +46,7 @@ import {
   componentMassLabel,
   componentPriceLabel,
   componentSpecLines,
+  filterStudioComponents,
   formatStudioCost,
   formatStudioMass,
 } from "@/lib/studio/library";
@@ -482,6 +484,7 @@ export interface PropertiesPanelProps {
   onDesignNameChange: (name: string) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onReplaceComponent?: (instanceId: string, catalogComponentId: string) => void;
   onTransformStart: () => void;
   onTransformChange: (
     instanceId: string,
@@ -489,6 +492,133 @@ export interface PropertiesPanelProps {
   ) => void;
   onTransformEnd: () => void;
   onClosePanel?: () => void;
+}
+
+function ReplaceComponentControl({
+  instanceId,
+  currentCatalogId,
+  currentName,
+  onReplaceComponent,
+}: {
+  instanceId: string;
+  currentCatalogId: string;
+  currentName: string;
+  onReplaceComponent: (instanceId: string, catalogComponentId: string) => void;
+}) {
+  const [replaceOpen, setReplaceOpen] = useState(false);
+  const [replaceQuery, setReplaceQuery] = useState("");
+  const [pendingReplacement, setPendingReplacement] = useState<CatalogComponent | null>(null);
+  const replaceResults = replaceOpen
+    ? filterStudioComponents({ query: replaceQuery })
+        .filter((component) => component.id !== currentCatalogId)
+        .slice(0, 6)
+    : [];
+
+  return (
+    <div className="mb-2">
+      {!replaceOpen ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          className="min-h-10 w-full"
+          onClick={() => setReplaceOpen(true)}
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+          Replace component…
+        </Button>
+      ) : (
+        <div className="space-y-2 rounded-md border border-line bg-surface-subtle p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-medium text-ink">Replace with a catalog part</p>
+            <button
+              type="button"
+              onClick={() => {
+                setReplaceOpen(false);
+                setPendingReplacement(null);
+                setReplaceQuery("");
+              }}
+              className="text-[11px] text-ink-muted hover:text-ink"
+            >
+              Cancel
+            </button>
+          </div>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint"
+              aria-hidden
+            />
+            <input
+              type="search"
+              value={replaceQuery}
+              onChange={(event) => {
+                setReplaceQuery(event.target.value);
+                setPendingReplacement(null);
+              }}
+              placeholder="Search catalog parts…"
+              aria-label="Search replacement catalog parts"
+              className="min-h-9 w-full rounded-md border border-line bg-surface py-1.5 pl-8 pr-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            />
+          </div>
+          {replaceResults.length === 0 ? (
+            <p className="text-[11px] leading-relaxed text-ink-faint">
+              No other catalog part matches that search.
+            </p>
+          ) : (
+            <ul className="space-y-1">
+              {replaceResults.map((part) => (
+                <li key={part.id}>
+                  <button
+                    type="button"
+                    onClick={() => setPendingReplacement(part)}
+                    className={cn(
+                      "flex w-full flex-col rounded border px-2 py-1.5 text-left text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                      pendingReplacement?.id === part.id
+                        ? "border-accent/60 bg-accent/10"
+                        : "border-line bg-surface hover:border-line-strong",
+                    )}
+                  >
+                    <span className="font-medium text-ink">{part.name}</span>
+                    <span className="text-ink-faint">
+                      {catalogCategoryLabel(part.category)} · {part.id}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {pendingReplacement ? (
+            <div className="space-y-2 rounded border border-accent/35 bg-accent/[0.06] p-2">
+              <p className="text-[11px] leading-relaxed text-ink">
+                Replace <span className="font-medium">{currentName}</span> with{" "}
+                <span className="font-medium">{pendingReplacement.name}</span>? Position and
+                rotation stay the same. BOM, budget, checks, and build tasks will update.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    onReplaceComponent(instanceId, pendingReplacement.id);
+                    setReplaceOpen(false);
+                    setReplaceQuery("");
+                    setPendingReplacement(null);
+                  }}
+                >
+                  Confirm replacement
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setPendingReplacement(null)}
+                >
+                  Keep current
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function PropertiesPanel({
@@ -500,6 +630,7 @@ export function PropertiesPanel({
   onDesignNameChange,
   onDuplicate,
   onDelete,
+  onReplaceComponent,
   onTransformStart,
   onTransformChange,
   onTransformEnd,
@@ -796,6 +927,15 @@ export function PropertiesPanel({
           </PropertySection>
 
           <PropertySection title="Actions">
+            {onReplaceComponent ? (
+              <ReplaceComponentControl
+                key={selectedInstance.id}
+                instanceId={selectedInstance.id}
+                currentCatalogId={selectedInstance.catalogComponentId}
+                currentName={selectedCatalog?.name ?? selectedInstance.catalogComponentId}
+                onReplaceComponent={onReplaceComponent}
+              />
+            ) : null}
             <div className="grid grid-cols-2 gap-2">
               <Button
                 size="sm"

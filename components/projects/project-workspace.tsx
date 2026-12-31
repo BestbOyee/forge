@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -44,6 +44,10 @@ import type {
 } from "@/types/engineering";
 import type { EngineeringProject, ProjectConstraints } from "@/types/project";
 import type { StudioDesign, StudioSaveResult } from "@/types/studio";
+import type {
+  StudioSimulationRun,
+  StudioSimulationType,
+} from "@/types/studio-simulation";
 import { WORKFLOW_TOOL_IDS } from "@/types/workflow";
 import type {
   WorkflowAction,
@@ -114,6 +118,9 @@ import { applyGeneratedProjectPackage } from "@/lib/projects/package";
 import { recommendSimulationId } from "@/lib/simulation/recommendation";
 import { postJson } from "@/lib/utils/client-api";
 import { nowIso } from "@/lib/utils/id";
+import { synchronizeStudioDesign } from "@/lib/studio/sync";
+import { normalizeStudioSimulationRuns } from "@/lib/studio/simulation/history";
+import { syncSimulationReviewTask } from "@/lib/studio/simulation/roadmap";
 import { cn, formatDate } from "@/lib/utils/format";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -346,9 +353,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 
 function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   const { mode } = useAuth();
-  const initialFocusRef = useRef<LocationFocus | null>(null);
-  if (initialFocusRef.current === null) initialFocusRef.current = readLocationFocus();
-  const initialFocus = initialFocusRef.current;
+  const [initialFocus] = useState<LocationFocus>(() => readLocationFocus());
   const initialTab: TabId =
     initialFocus.resource ??
     (initialFocus.tab === "blueprint"
@@ -431,7 +436,99 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   const [pendingLeave, setPendingLeave] = useState<{ label: string; run: () => void } | null>(
     null,
   );
+  const [studioFocusRequest, setStudioFocusRequest] = useState<{
+    instanceIds: string[];
+    issueId: string | null;
+    nonce: number;
+  } | null>(null);
+  const studioFocusNonceRef = useRef(0);
+  const studioSimulationNonceRef = useRef(0);
+  const [studioSimulationRequest, setStudioSimulationRequest] = useState<{
+    type?: StudioSimulationType;
+    runId?: string;
+    nonce: number;
+  } | null>(null);
+  const studioFlushRef = useRef<(() => Promise<boolean>) | null>(null);
+  const registerStudioFlush = useCallback((flush: (() => Promise<boolean>) | null) => {
+    studioFlushRef.current = flush;
+  }, []);
   const storageAlertRef = useRef<HTMLDivElement>(null);
+
+  function resolveReturnTask(
+    focus: LocationFocus,
+    currentRoadmap: ReturnType<typeof buildProjectRoadmap>,
+  ) {
+    if (!focus.returnStageId || !focus.returnTaskId) return null;
+    const stage = currentRoadmap.stages.find((item) => item.id === focus.returnStageId);
+    const step = stage?.steps.find(
+      (item) => item.id === focus.returnTaskId || item.taskId === focus.returnTaskId,
+    );
+    return stage && step ? { stageId: stage.id, stepId: step.id, label: step.label } : null;
+  }
+
+  function applyLocationFocus(
+    focus: LocationFocus,
+    currentRoadmap: ReturnType<typeof buildProjectRoadmap>,
+  ) {
+    if (focus.resource) {
+      setActiveTab(focus.resource);
+      setReturnTask(resolveReturnTask(focus, currentRoadmap));
+      setActiveTask(null);
+      setStageToolFocus(null);
+      setStageBuildSection(null);
+      setStageTaskId(null);
+      return;
+    }
+    if (focus.tab === "blueprint") {
+      setActiveTab("blueprint");
+      setActiveTask(null);
+      setReturnTask(null);
+      return;
+    }
+    if (focus.tab === "studio") {
+      setActiveTab("studio");
+      setActiveTask(null);
+      setStageToolFocus(null);
+      setStageBuildSection(null);
+      setStageTaskId(null);
+      setReturnTask(resolveReturnTask(focus, currentRoadmap));
+      return;
+    }
+    if (focus.tab === "resources") {
+      setActiveTab("resources");
+      setActiveTask(null);
+      setReturnTask(null);
+      return;
+    }
+    setActiveTab("roadmap");
+    setReturnTask(null);
+    setSelectedStageId(focus.stageId);
+    expandedStageOverrideRef.current = focus.stageId ?? "default";
+    setExpandedStageOverride(focus.stageId ?? "default");
+    let resolved: { stageId: WorkflowStageId; stepId: string } | null = null;
+    if (focus.stageId && (focus.taskId || focus.tool)) {
+      const stage = currentRoadmap.stages.find((item) => item.id === focus.stageId);
+      const step = stage
+        ? findStepInStage(stage, {
+            taskId: focus.taskId,
+            tool: focus.tool,
+            buildSection: focus.buildSection,
+          })
+        : null;
+      if (stage && step) resolved = { stageId: stage.id, stepId: step.id };
+    }
+    setActiveTask(resolved);
+    const resolvedStage = resolved
+      ? currentRoadmap.stages.find((item) => item.id === resolved!.stageId)
+      : null;
+    const resolvedStep = resolvedStage && resolved
+      ? resolvedStage.steps.find((item) => item.id === resolved!.stepId) ?? null
+      : null;
+    setStageToolFocus(resolvedStep ? (focus.tool ?? resolvedStep.tool) : null);
+    setStageBuildSection(resolved ? focus.buildSection : null);
+    setStageTaskId(null);
+    setStageNonce((value) => value + 1);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -582,28 +679,120 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
         error: "The project is not loaded yet. Reload and try again.",
       };
     }
-    const existing =
-      base.studioDesign && base.studioDesign.id === design.id ? base.studioDesign : null;
     const now = nowIso();
-    const savedDesign: StudioDesign = {
-      ...design,
-      projectId: base.id,
-      version: existing
-        ? Math.max(existing.version, design.version) + 1
-        : Math.max(1, Math.floor(design.version) || 1),
-      createdAt: existing?.createdAt ?? design.createdAt,
-      updatedAt: now,
-    };
-    const next: EngineeringProject = {
-      ...base,
-      studioDesign: savedDesign,
-      updatedAt: now,
-    };
-    const result = await persistDetailed(next);
+    let synced: ReturnType<typeof synchronizeStudioDesign>;
+    try {
+      synced = synchronizeStudioDesign(base, design, { now });
+    } catch (caught) {
+      return {
+        saved: false,
+        error:
+          caught instanceof Error && caught.message
+            ? caught.message
+            : "FORGE could not synchronize that Studio design.",
+      };
+    }
+    const result = await persistDetailed(synced.project);
     if (!result.saved) {
       return { saved: false, error: result.error ?? undefined };
     }
-    return { saved: true, design: projectRef.current?.studioDesign ?? savedDesign };
+    return {
+      saved: true,
+      design: projectRef.current?.studioDesign ?? synced.design,
+      change: synced.change,
+    };
+  }
+
+  async function handleSaveSimulationRun(
+    run: StudioSimulationRun,
+  ): Promise<{ saved: boolean; error?: string }> {
+    const base = projectRef.current ?? project;
+    if (!base) {
+      return { saved: false, error: "The project is not loaded yet. Reload and try again." };
+    }
+    const now = nowIso();
+    const existingRuns = normalizeStudioSimulationRuns(base.studioSimulationRuns);
+    const runs = existingRuns.some((item) => item.id === run.id)
+      ? existingRuns
+      : [...existingRuns, run];
+    let next: EngineeringProject = {
+      ...base,
+      studioSimulationRuns: runs,
+      updatedAt: now,
+    };
+    next = syncSimulationReviewTask(next, run, now);
+    const result = await persistDetailed(next);
+    if (!result.saved) {
+      return {
+        saved: false,
+        error: result.error ?? "FORGE could not save that simulation result.",
+      };
+    }
+    return { saved: true };
+  }
+
+  function handleOpenStudioSimulation(
+    type?: StudioSimulationType,
+    runId?: string,
+  ) {
+    studioSimulationNonceRef.current += 1;
+    setStudioSimulationRequest({
+      type,
+      runId,
+      nonce: studioSimulationNonceRef.current,
+    });
+    applyPrimaryTab("studio");
+  }
+
+  async function handleSaveDesignRevision(
+    label: string,
+  ): Promise<{ saved: boolean; error?: string }> {
+    const base = projectRef.current ?? project;
+    if (!base?.studioDesign) {
+      return {
+        saved: false,
+        error: "Save a 3D Studio assembly before saving a design revision.",
+      };
+    }
+    const now = nowIso();
+    try {
+      const synced = synchronizeStudioDesign(base, base.studioDesign, {
+        now,
+        explicitRevision: true,
+        revisionLabel: label.trim() || undefined,
+      });
+      const result = await persistDetailed(synced.project);
+      return result.saved
+        ? { saved: true }
+        : { saved: false, error: result.error ?? "FORGE could not save that design revision." };
+    } catch (caught) {
+      return {
+        saved: false,
+        error:
+          caught instanceof Error && caught.message
+            ? caught.message
+            : "FORGE could not save that design revision.",
+      };
+    }
+  }
+
+  async function leaveStudio(run: () => void) {
+    if (activeTab !== "studio") {
+      run();
+      return;
+    }
+    const flush = studioFlushRef.current;
+    if (!flush) {
+      run();
+      return;
+    }
+    try {
+      const saved = await flush();
+      if (!saved) return;
+    } catch {
+      return;
+    }
+    run();
   }
 
   async function handleSaveSettings(
@@ -1323,82 +1512,6 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     else window.history.pushState(null, "", nextUrl);
   }
 
-  function resolveReturnTask(
-    focus: LocationFocus,
-    currentRoadmap: ReturnType<typeof buildProjectRoadmap>,
-  ) {
-    if (!focus.returnStageId || !focus.returnTaskId) return null;
-    const stage = currentRoadmap.stages.find((item) => item.id === focus.returnStageId);
-    const step = stage?.steps.find(
-      (item) => item.id === focus.returnTaskId || item.taskId === focus.returnTaskId,
-    );
-    return stage && step ? { stageId: stage.id, stepId: step.id, label: step.label } : null;
-  }
-
-  function applyLocationFocus(
-    focus: LocationFocus,
-    currentRoadmap: ReturnType<typeof buildProjectRoadmap>,
-  ) {
-    if (focus.resource) {
-      setActiveTab(focus.resource);
-      setReturnTask(resolveReturnTask(focus, currentRoadmap));
-      setActiveTask(null);
-      setStageToolFocus(null);
-      setStageBuildSection(null);
-      setStageTaskId(null);
-      return;
-    }
-    if (focus.tab === "blueprint") {
-      setActiveTab("blueprint");
-      setActiveTask(null);
-      setReturnTask(null);
-      return;
-    }
-    if (focus.tab === "studio") {
-      setActiveTab("studio");
-      setActiveTask(null);
-      setStageToolFocus(null);
-      setStageBuildSection(null);
-      setStageTaskId(null);
-      setReturnTask(resolveReturnTask(focus, currentRoadmap));
-      return;
-    }
-    if (focus.tab === "resources") {
-      setActiveTab("resources");
-      setActiveTask(null);
-      setReturnTask(null);
-      return;
-    }
-    setActiveTab("roadmap");
-    setReturnTask(null);
-    setSelectedStageId(focus.stageId);
-    expandedStageOverrideRef.current = focus.stageId ?? "default";
-    setExpandedStageOverride(focus.stageId ?? "default");
-    let resolved: { stageId: WorkflowStageId; stepId: string } | null = null;
-    if (focus.stageId && (focus.taskId || focus.tool)) {
-      const stage = currentRoadmap.stages.find((item) => item.id === focus.stageId);
-      const step = stage
-        ? findStepInStage(stage, {
-            taskId: focus.taskId,
-            tool: focus.tool,
-            buildSection: focus.buildSection,
-          })
-        : null;
-      if (stage && step) resolved = { stageId: stage.id, stepId: step.id };
-    }
-    setActiveTask(resolved);
-    const resolvedStage = resolved
-      ? currentRoadmap.stages.find((item) => item.id === resolved!.stageId)
-      : null;
-    const resolvedStep = resolvedStage && resolved
-      ? resolvedStage.steps.find((item) => item.id === resolved!.stepId) ?? null
-      : null;
-    setStageToolFocus(resolvedStep ? (focus.tool ?? resolvedStep.tool) : null);
-    setStageBuildSection(resolved ? focus.buildSection : null);
-    setStageTaskId(null);
-    setStageNonce((value) => value + 1);
-  }
-
   function openTaskFocus(
     stageId: WorkflowStageId,
     stepId: string,
@@ -1457,6 +1570,14 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   }
 
   function applyPrimaryTab(tab: PrimaryTabId) {
+    if (activeTab === "studio" && tab !== "studio") {
+      void leaveStudio(() => applyPrimaryTabNow(tab));
+      return;
+    }
+    applyPrimaryTabNow(tab);
+  }
+
+  function applyPrimaryTabNow(tab: PrimaryTabId) {
     setActiveTab(tab);
     if (tab === "roadmap") {
       setActiveTask(null);
@@ -1503,6 +1624,14 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   }
 
   function applyLegacyTool(tool: ResourceTabId) {
+    if (activeTab === "studio") {
+      void leaveStudio(() => applyLegacyToolNow(tool));
+      return;
+    }
+    applyLegacyToolNow(tool);
+  }
+
+  function applyLegacyToolNow(tool: ResourceTabId) {
     let nextReturn = returnTask;
     const base = projectRef.current;
     if (activeTask && base) {
@@ -1536,11 +1665,27 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
       setReturnTask(null);
       openTaskFocus(target.stageId, target.stepId, { tool: null, buildSection: null });
     };
+    if (activeTab === "studio") {
+      void leaveStudio(run);
+      return;
+    }
     if (activeTab === "settings" && settingsDirty) {
       setPendingLeave({ label: `the task "${target.label}"`, run });
       return;
     }
     run();
+  }
+
+  function handleOpenStudio(focus?: { instanceIds?: string[]; issueId?: string | null }) {
+    studioFocusNonceRef.current += 1;
+    setStudioFocusRequest({
+      instanceIds: focus?.instanceIds ?? [],
+      issueId: focus?.issueId ?? null,
+      nonce: studioFocusNonceRef.current,
+    });
+    setReturnTask(null);
+    setActiveTab("studio");
+    syncUrl({ tab: "studio" });
   }
 
   function handleTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
@@ -1642,7 +1787,11 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
     openTaskFocus(stageId, step.id);
   }
 
-  function handleOpenStudioFromTask(stageId: WorkflowStageId, stepId: string) {
+  function handleOpenStudioFromTask(
+    stageId: WorkflowStageId,
+    stepId: string,
+    componentInstanceIds?: string[],
+  ) {
     const base = projectRef.current ?? project;
     if (!base) return;
     const currentRoadmap = buildProjectRoadmap(base);
@@ -1653,6 +1802,12 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
       stepId: step?.id ?? stepId,
       label: step?.label ?? "Roadmap task",
     };
+    studioFocusNonceRef.current += 1;
+    setStudioFocusRequest({
+      instanceIds: componentInstanceIds ?? [],
+      issueId: null,
+      nonce: studioFocusNonceRef.current,
+    });
     setActiveTask(null);
     setSelectedStageId(stageId);
     expandedStageOverrideRef.current = stageId;
@@ -1889,6 +2044,9 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
   /* Phase 7: unified roadmap and phase-embedded tools                      */
   /* ---------------------------------------------------------------------- */
   const roadmap = buildProjectRoadmap(project);
+  const componentNamesById = Object.fromEntries(
+    (blueprint.components ?? []).map((component) => [component.id, component.name]),
+  );
   const expandedStageId =
     expandedStageOverride === "default"
       ? (roadmap.currentStageId ?? roadmap.stages[0]?.id ?? null)
@@ -1922,6 +2080,8 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
         history={project.componentHistory ?? []}
         busyKey={componentBusyKey}
         getDependents={(componentId) => getComponentDependents(project, componentId)}
+        readOnlyInventory={Boolean(project.studioDesign)}
+        onOpenStudio={() => handleOpenStudio({})}
         onAddCatalog={(catalogId, subsystemId) =>
           void handleComponentOperation(
             "add",
@@ -2750,7 +2910,14 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
           tabIndex={0}
           className="space-y-5 focus-visible:outline-none"
         >
-          {activeTab === "blueprint" ? <ProjectBlueprintView project={project} /> : null}
+          {activeTab === "blueprint" ? (
+            <ProjectBlueprintView
+              project={project}
+              onOpenStudio={handleOpenStudio}
+              onOpenSimulation={handleOpenStudioSimulation}
+              onSaveDesignRevision={handleSaveDesignRevision}
+            />
+          ) : null}
 
           {activeTab === "roadmap" ? (
             <RoadmapView
@@ -2760,6 +2927,7 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               expandedStageId={expandedStageId}
               activeTask={resolvedActiveTask}
               buildTasks={buildBlueprint?.tasks ?? []}
+              componentNames={componentNamesById}
               focusTool={stageToolFocus}
               focusBuildSection={stageBuildSection}
               focusTaskId={stageTaskId}
@@ -2797,9 +2965,17 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
               projectTitle={project.title}
               initialDesign={project.studioDesign ?? null}
               returnTask={returnTask}
+              focusRequest={studioFocusRequest}
+              onFocusRequestHandled={() => setStudioFocusRequest(null)}
+              registerFlush={registerStudioFlush}
               onReturnToTask={handleReturnToTask}
+              onViewBlueprint={() => applyPrimaryTab("blueprint")}
               onBackToProject={() => applyPrimaryTab("roadmap")}
               onSaveDesign={handleSaveStudioDesign}
+              simulationRuns={project.studioSimulationRuns ?? []}
+              onSaveSimulationRun={handleSaveSimulationRun}
+              simulationRequest={studioSimulationRequest}
+              onSimulationRequestHandled={() => setStudioSimulationRequest(null)}
             />
           ) : null}
         </div>
@@ -3098,6 +3274,8 @@ function ProjectWorkspaceContent({ projectId }: { projectId: string }) {
                     history={project.componentHistory ?? []}
                     busyKey={componentBusyKey}
                     getDependents={(componentId) => getComponentDependents(project, componentId)}
+                    readOnlyInventory={Boolean(project.studioDesign)}
+                    onOpenStudio={() => handleOpenStudio({})}
                     onAddCatalog={(catalogId, subsystemId) =>
                       void handleComponentOperation(
                         "add",

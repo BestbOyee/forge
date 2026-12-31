@@ -309,6 +309,9 @@ export function normalizeStudioDesign(
   const updatedAt = isIsoDate(raw.updatedAt) ? raw.updatedAt : createdAt;
   const versionValue = finiteNumber(raw.version);
   const version = versionValue != null && versionValue >= 1 ? Math.floor(versionValue) : 1;
+  const revisionValue = finiteNumber(raw.revision);
+  const revision =
+    revisionValue != null && revisionValue >= 1 ? Math.floor(revisionValue) : null;
   const name =
     typeof raw.name === "string" && raw.name.trim().length > 0
       ? raw.name.trim().slice(0, 120)
@@ -344,6 +347,7 @@ export function normalizeStudioDesign(
     projectId,
     name,
     version,
+    ...(revision != null ? { revision } : {}),
     createdAt,
     updatedAt,
     components: uniqueComponents,
@@ -363,6 +367,7 @@ export function createEmptyStudioDesign(
     projectId,
     name: `${projectTitle.trim() || "Project"} — 3D assembly`.slice(0, 120),
     version: 1,
+    revision: 1,
     createdAt: now,
     updatedAt: now,
     components: [],
@@ -492,6 +497,28 @@ export function deleteComponentFromDocument(
         connection.sourceInstanceId !== instanceId && connection.targetInstanceId !== instanceId,
     ),
   };
+}
+
+/** Replace the catalog item used by one placed instance, keeping its placement. */
+export function replaceCatalogInDocument(
+  document: StudioDocument,
+  instanceId: string,
+  catalogComponentId: string,
+): StudioDocument | null {
+  const index = document.components.findIndex((item) => item.id === instanceId);
+  if (index < 0) return null;
+  const catalog = getStudioCatalogComponent(catalogComponentId);
+  if (!catalog) return null;
+  const current = document.components[index];
+  if (current.catalogComponentId === catalogComponentId) return null;
+  const geometry = describeStudioGeometry(catalog);
+  const components = [...document.components];
+  components[index] = {
+    ...current,
+    catalogComponentId,
+    modelReference: geometry.modelReference,
+  };
+  return { ...document, components, connections: document.connections };
 }
 
 export function updateInstanceInDocument(

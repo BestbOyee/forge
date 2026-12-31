@@ -27,9 +27,9 @@ describe("component catalog data", () => {
     expect(stats.byVerification.verified).toBeGreaterThanOrEqual(15);
     expect(stats.byVerification["partially-verified"]).toBeGreaterThanOrEqual(4);
     expect(stats.byVerification.unverified).toBeGreaterThanOrEqual(5);
-    expect(stats.byVerification.estimated).toBe(0);
+    expect(stats.byVerification.estimated).toBeGreaterThanOrEqual(500);
     expect(stats.withSources).toBeGreaterThanOrEqual(20);
-    expect(CATALOG_VERSION).toContain("2026-12-28");
+    expect(CATALOG_VERSION).toContain("2026-12-31");
 
     for (const component of CATALOG_COMPONENTS) {
       if (component.verificationStatus === "verified") {
@@ -191,9 +191,10 @@ describe("catalog explorer helpers", () => {
     expect(
       filterCatalog(CATALOG_COMPONENTS, { discipline: "environmental" }),
     ).toEqual(expect.arrayContaining([expect.objectContaining({ id: "sht31-dis-b" })]));
-    expect(
-      filterCatalog(CATALOG_COMPONENTS, { category: "wheel" }).map((c) => c.id),
-    ).toEqual(["pololu-3690-multi-hub-wheel"]);
+    const wheels = filterCatalog(CATALOG_COMPONENTS, { category: "wheel" });
+    expect(wheels.map((c) => c.id)).toContain("pololu-3690-multi-hub-wheel");
+    expect(wheels.length).toBeGreaterThanOrEqual(10);
+    expect(wheels.every((component) => component.category === "wheel")).toBe(true);
     expect(
       filterCatalog(CATALOG_COMPONENTS, { verification: "unverified" }).every(
         (component) => component.verificationStatus === "unverified",

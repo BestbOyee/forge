@@ -295,6 +295,9 @@ export interface ComponentManagerProps {
   onRestoreHistory: (historyId: string) => void;
   onRerun: () => void;
   rerunning: boolean;
+  /** When a Studio design exists, Studio is the only place to add/remove/replace parts. */
+  readOnlyInventory?: boolean;
+  onOpenStudio?: () => void;
 }
 
 export function ComponentManager({
@@ -312,6 +315,8 @@ export function ComponentManager({
   onRestoreHistory,
   onRerun,
   rerunning,
+  readOnlyInventory = false,
+  onOpenStudio,
 }: ComponentManagerProps) {
   const [removeWarning, setRemoveWarning] = useState<{
     componentId: string;
@@ -354,15 +359,30 @@ export function ComponentManager({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs leading-relaxed text-ink-muted">
-          Select catalog parts, link AI-proposed parts to structured data, assign subsystems, and
-          re-run the deterministic compatibility engine. Every change saves with the project and
-          keeps prior configurations in history.
+          {readOnlyInventory
+            ? "This component inventory is derived from the 3D Studio assembly. Add, remove, or replace physical parts in Studio; blueprint, budget, and build tasks update from the saved design."
+            : "Select catalog parts, link AI-proposed parts to structured data, assign subsystems, and re-run the deterministic compatibility engine. Every change saves with the project and keeps prior configurations in history."}
         </p>
-        <Button size="sm" variant="secondary" loading={rerunning} onClick={onRerun}>
-          {rerunning ? null : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
-          {rerunning ? "Re-running checks…" : "Re-run compatibility checks"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {readOnlyInventory && onOpenStudio ? (
+            <Button size="sm" variant="primary" onClick={onOpenStudio}>
+              Open 3D Studio
+            </Button>
+          ) : null}
+          <Button size="sm" variant="secondary" loading={rerunning} onClick={onRerun}>
+            {rerunning ? null : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+            {rerunning ? "Re-running checks…" : "Re-run compatibility checks"}
+          </Button>
+        </div>
       </div>
+
+      {readOnlyInventory ? (
+        <Alert tone="info" title="Assembly components come from 3D Studio">
+          Part quantities and identities are calculated from placed instances. Replace or remove a
+          part in 3D Studio, and the component list, Bill of Materials, budget, and construction
+          tasks stay synchronized.
+        </Alert>
+      ) : null}
 
       {removeWarning ? (
         <Alert tone="warn" role="alert" title={`Remove "${removeWarning.componentName}"? Other parts depend on it`}>
@@ -417,11 +437,15 @@ export function ComponentManager({
         </div>
       </div>
 
-      <AddComponentPanel subsystems={subsystems} busy={busy} onAddCatalog={onAddCatalog} />
+      {!readOnlyInventory ? (
+        <AddComponentPanel subsystems={subsystems} busy={busy} onAddCatalog={onAddCatalog} />
+      ) : null}
 
       {components.length === 0 ? (
         <p className="rounded-md border border-dashed border-line px-4 py-6 text-sm text-ink-muted">
-          No components are selected yet. Add a catalog part above or update the blueprint.
+          {readOnlyInventory
+            ? "No components are placed in the 3D Studio assembly yet. Add parts in Studio to build the component list and BOM."
+            : "No components are selected yet. Add a catalog part above or update the blueprint."}
         </p>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-md border border-line bg-surface">
@@ -536,16 +560,18 @@ export function ComponentManager({
                           ))}
                         </Select>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => requestRemove(component)}
-                        aria-label={`Remove ${component.name}`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                        Remove
-                      </Button>
+                      {!readOnlyInventory ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => requestRemove(component)}
+                          aria-label={`Remove ${component.name}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                          Remove
+                        </Button>
+                      ) : null}
                     </div>
                   </div>
 
@@ -696,11 +722,13 @@ export function ComponentManager({
                   ) : null}
 
                   <div className="space-y-2 border-t border-line pt-2.5">
-                    <ComponentCatalogLinker
-                      component={component}
-                      busy={busy}
-                      onLinkCatalog={onLinkCatalog}
-                    />
+                    {!readOnlyInventory ? (
+                      <ComponentCatalogLinker
+                        component={component}
+                        busy={busy}
+                        onLinkCatalog={onLinkCatalog}
+                      />
+                    ) : null}
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={compareHref}
@@ -788,15 +816,17 @@ export function ComponentManager({
                       : ""}
                   </p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  loading={busyKey === `restore-${record.id}`}
-                  onClick={() => onRestoreHistory(record.id)}
-                >
-                  Restore this configuration
-                </Button>
+                {!readOnlyInventory ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy}
+                    loading={busyKey === `restore-${record.id}`}
+                    onClick={() => onRestoreHistory(record.id)}
+                  >
+                    Restore this configuration
+                  </Button>
+                ) : null}
               </li>
             ))}
           </ul>

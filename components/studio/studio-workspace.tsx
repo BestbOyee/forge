@@ -12,6 +12,7 @@ import dynamic from "next/dynamic";
 import {
   Activity,
   ArrowLeft,
+  ArrowRight,
   Box,
   CircleAlert,
   CircleDot,
@@ -34,6 +35,7 @@ import {
 import type {
   StudioConnectionStatus,
   StudioDesign,
+  StudioDesignChangeRecord,
   StudioSaveResult,
   StudioSaveStatus,
   StudioToolMode,
@@ -41,6 +43,11 @@ import type {
   StudioVector3,
   StudioViewPreset,
 } from "@/types/studio";
+import type {
+  StudioProposedDesignChange,
+  StudioSimulationEvaluationInput,
+  StudioSimulationRun,
+} from "@/types/studio-simulation";
 import type { WorkflowStageId } from "@/types/workflow";
 import {
   addComponentToDocument,
@@ -49,6 +56,7 @@ import {
   duplicateComponentInDocument,
   normalizeStudioDesign,
   renameDocument,
+  replaceCatalogInDocument,
   serializeStudioDocument,
   studioDocumentOf,
   summarizeStudioDesign,
@@ -78,12 +86,13 @@ import {
 import {
   filterStudioComponents,
   getStudioCatalogComponent,
+  type StudioLibraryFilterState,
+  type StudioLibrarySort,
 } from "@/lib/studio/library";
 import { nowIso } from "@/lib/utils/id";
 import { cn } from "@/lib/utils/format";
 import { Button } from "@/components/ui/button";
 import {
-  ComponentLibraryPanel,
   PropertiesPanel,
   STUDIO_COMPONENT_MIME,
   StudioSaveStatusLabel,
@@ -91,6 +100,7 @@ import {
   StudioStatusBar,
   StudioSummaryMetrics,
 } from "./studio-panels";
+import { StudioLibraryPanel } from "./studio-library-panel";
 import {
   StudioAnalysisPanel,
   StudioConnectionProposalBar,
@@ -99,6 +109,10 @@ import {
 } from "./studio-engineering";
 import type { StudioHighlightTone } from "./studio-models";
 import { StudioViewportBoundary } from "./studio-viewport-boundary";
+import {
+  StudioSimulationEnvironment,
+  type StudioSimulationRequest,
+} from "./studio-simulation-environment";
 
 const StudioScene = dynamic(
   () => import("./studio-scene").then((module) => module.StudioScene),
@@ -120,9 +134,27 @@ export interface StudioWorkspaceProps {
   /** Raw saved design for this project, or null when none exists yet. */
   initialDesign: StudioDesign | null;
   returnTask: StudioReturnTask | null;
+  /** Optional focus request from Blueprint or a Roadmap task. */
+  focusRequest?: {
+    instanceIds: string[];
+    issueId: string | null;
+    nonce: number;
+  } | null;
+  onFocusRequestHandled?: () => void;
+  /** Parent registers this flush so tab changes wait for the latest save. */
+  registerFlush?: (flush: (() => Promise<boolean>) | null) => void;
   onReturnToTask: () => void;
+  onViewBlueprint?: () => void;
   onBackToProject: () => void;
   onSaveDesign: (design: StudioDesign) => Promise<StudioSaveResult>;
+  /** Saved deterministic simulation history for this project (oldest first). */
+  simulationRuns?: StudioSimulationRun[];
+  onSaveSimulationRun?: (
+    run: StudioSimulationRun,
+  ) => Promise<{ saved: boolean; error?: string }>;
+  /** External request from Blueprint to open saved simulation results. */
+  simulationRequest?: StudioSimulationRequest | null;
+  onSimulationRequestHandled?: () => void;
 }
 
 type PanelId = "library" | "properties";
@@ -202,9 +234,17 @@ export function StudioWorkspace({
   projectTitle,
   initialDesign,
   returnTask,
+  focusRequest: externalFocusRequest,
+  onFocusRequestHandled,
+  registerFlush,
   onReturnToTask,
+  onViewBlueprint,
   onBackToProject,
   onSaveDesign,
+  simulationRuns,
+  onSaveSimulationRun,
+  simulationRequest,
+  onSimulationRequestHandled,
 }: StudioWorkspaceProps) {
   const initial = useMemo(() => {
     const normalized = normalizeStudioDesign(initialDesign, projectId);
@@ -224,6 +264,8 @@ export function StudioWorkspace({
     id: initial.design.id,
     version: initial.design.version,
     createdAt: initial.design.createdAt,
+    revision: initial.design.revision ?? 1,
+    updatedAt: initial.design.updatedAt,
   }));
   const metaRef = useRef(meta);
   metaRef.current = meta;
@@ -237,11 +279,15 @@ export function StudioWorkspace({
     nonce: 0,
   });
   const [previewMode, setPreviewMode] = useState(false);
+  const [simulationOpen, setSimulationOpen] = useState(() => simulationRequest != null);
   const [openPanel, setOpenPanel] = useState<PanelId | null>(null);
   const [webglState, setWebglState] = useState<WebglState>("checking");
 
   const [libraryQuery, setLibraryQuery] = useState("");
+  const [libraryGroup, setLibraryGroup] = useState("all");
   const [libraryCategory, setLibraryCategory] = useState("all");
+  const [libraryFilters, setLibraryFilters] = useState<StudioLibraryFilterState>({});
+  const [librarySort, setLibrarySort] = useState<StudioLibrarySort>("relevance");
   const [previewComponentId, setPreviewComponentId] = useState<string | null>(null);
 
   const [connectionMode, setConnectionMode] = useState(false);
@@ -272,7 +318,11 @@ export function StudioWorkspace({
   const [failedSnapshot, setFailedSnapshot] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "error">("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
-  const savingRef = useRef(false);
+  const [changeSummary, setChangeSummary] = useState<StudioDesignChangeRecord | null>(null);
+  const saveInFlightRef = useRef<Promise<boolean> | null>(null);
+  const saveQueuedRef = useRef<Promise<boolean> | null>(null);
+  const savedSnapshotRef = useRef(savedSnapshot);
+  savedSnapshotRef.current = savedSnapshot;
   const touchedRef = useRef(false);
   const transformStartRef = useRef<StudioDocument | null>(null);
 
@@ -299,9 +349,12 @@ export function StudioWorkspace({
     () =>
       filterStudioComponents({
         query: libraryQuery,
+        groupId: libraryGroup,
         categoryId: libraryCategory,
+        filters: libraryFilters,
+        sort: libraryQuery.trim() ? librarySort : librarySort === "relevance" ? "name" : librarySort,
       }),
-    [libraryQuery, libraryCategory],
+    [libraryQuery, libraryGroup, libraryCategory, libraryFilters, librarySort],
   );
   const previewComponent = previewComponentId
     ? getStudioCatalogComponent(previewComponentId)
@@ -416,11 +469,14 @@ export function StudioWorkspace({
     touchedRef.current = true;
   }
 
-  async function saveNow(): Promise<void> {
-    if (savingRef.current) return;
-    const currentHistory = historyRef.current;
-    const doc = currentHistory.present;
+  const saveNowRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
+
+  async function performSave(): Promise<boolean> {
+    const doc = historyRef.current.present;
     const snapshotSerialized = serializeStudioDocument(doc);
+    if (!touchedRef.current && snapshotSerialized === savedSnapshotRef.current) {
+      return true;
+    }
     const currentMeta = metaRef.current;
     let lastAnalysis: StudioAnalysis["snapshot"] | undefined;
     try {
@@ -439,7 +495,6 @@ export function StudioWorkspace({
       connections: doc.connections,
       ...(lastAnalysis ? { lastAnalysis } : {}),
     };
-    savingRef.current = true;
     setSaveState("saving");
     setSaveError(null);
     try {
@@ -450,25 +505,30 @@ export function StudioWorkspace({
             id: result.design.id,
             version: result.design.version,
             createdAt: result.design.createdAt,
+            revision: result.design.revision ?? currentMeta.revision,
+            updatedAt: result.design.updatedAt,
           };
           metaRef.current = nextMeta;
           setMeta(nextMeta);
         }
+        savedSnapshotRef.current = snapshotSerialized;
         setSavedSnapshot(snapshotSerialized);
         setFailedSnapshot(null);
         setSaveError(null);
         setSaveState("idle");
+        if (result.change !== undefined) setChangeSummary(result.change);
         if (serializeStudioDocument(historyRef.current.present) === snapshotSerialized) {
           touchedRef.current = false;
         }
-      } else {
-        const message =
-          result.error ??
-          "FORGE could not save this design. Your previous saved version is unchanged.";
-        setSaveError(message);
-        setFailedSnapshot(snapshotSerialized);
-        setSaveState("error");
+        return true;
       }
+      const message =
+        result.error ??
+        "FORGE could not save this design. Your previous saved version is unchanged.";
+      setSaveError(message);
+      setFailedSnapshot(snapshotSerialized);
+      setSaveState("error");
+      return false;
     } catch (caught) {
       const message =
         caught instanceof Error && caught.message
@@ -477,22 +537,117 @@ export function StudioWorkspace({
       setSaveError(message);
       setFailedSnapshot(snapshotSerialized);
       setSaveState("error");
-    } finally {
-      savingRef.current = false;
+      return false;
     }
+  }
+
+  /** Serialize saves so autosave and an immediate tab-change flush cannot race. */
+  async function saveNow(): Promise<boolean> {
+    if (saveInFlightRef.current) {
+      if (saveQueuedRef.current) return saveQueuedRef.current;
+      const queued = saveInFlightRef.current.then(() => saveNow());
+      saveQueuedRef.current = queued;
+      try {
+        return await queued;
+      } finally {
+        if (saveQueuedRef.current === queued) saveQueuedRef.current = null;
+      }
+    }
+    const promise = performSave();
+    saveInFlightRef.current = promise;
+    try {
+      return await promise;
+    } finally {
+      if (saveInFlightRef.current === promise) saveInFlightRef.current = null;
+    }
+  }
+  saveNowRef.current = saveNow;
+
+  const simulationDesign = useMemo<StudioSimulationEvaluationInput["design"]>(
+    () => ({
+      id: meta.id,
+      revision: meta.revision,
+      updatedAt: meta.updatedAt,
+      components: document.components,
+      connections: document.connections,
+    }),
+    [meta.id, meta.revision, meta.updatedAt, document.components, document.connections],
+  );
+
+  async function resolveDesignForSimulation(): Promise<
+    StudioSimulationEvaluationInput["design"] | null
+  > {
+    if (dirty || touchedRef.current) {
+      const saved = await saveNow();
+      if (!saved) return null;
+    }
+    const currentMeta = metaRef.current;
+    const currentDoc = historyRef.current.present;
+    return {
+      id: currentMeta.id,
+      revision: currentMeta.revision,
+      updatedAt: currentMeta.updatedAt,
+      components: currentDoc.components,
+      connections: currentDoc.connections,
+    };
+  }
+
+  function handleInspectFromSimulation(instanceId: string) {
+    setSimulationOpen(false);
+    setToolMode("select");
+    setSelectedId(instanceId);
+    scheduleAnalysis(0);
+  }
+
+  async function handleApplySimulationChange(
+    change: StudioProposedDesignChange,
+  ): Promise<{ applied: boolean; error?: string }> {
+    if (!change.apply) {
+      return { applied: false, error: "This guidance has no automatic design change to apply." };
+    }
+    const current = historyRef.current;
+    const next = replaceCatalogInDocument(
+      current.present,
+      change.apply.instanceId,
+      change.apply.catalogComponentId,
+    );
+    if (!next) {
+      return {
+        applied: false,
+        error: "FORGE could not apply this component replacement to the current assembly.",
+      };
+    }
+    applyHistory(commitStudioDocument(current, next));
+    touchedRef.current = true;
+    setSelectedId(change.apply.instanceId);
+    setSelectedConnectionId(null);
+    setConnectionMode(false);
+    setDraft(null);
+    setAdjustmentNotice(
+      "Simulation proposal applied after confirmation. BOM, budget, checks, and build tasks update on save.",
+    );
+    clearEngineeringSelection();
+    setSimulationOpen(false);
+    const saved = await saveNow();
+    if (!saved) {
+      return {
+        applied: false,
+        error: "The replacement is in the editor, but saving failed. Retry Save design.",
+      };
+    }
+    return { applied: true };
   }
 
   // Debounced autosave after the student stops making changes.
   useEffect(() => {
-    if (!dirty || savingRef.current || !touchedRef.current) return;
+    if (!dirty || saveState === "saving" || !touchedRef.current) return;
     if (failedSnapshot !== null && failedSnapshot === currentSerialized) return;
     const timer = window.setTimeout(() => {
-      void saveNow();
+      void saveNowRef.current();
     }, 650);
     return () => window.clearTimeout(timer);
     // saveNow reads the latest state through refs; the serialized document drives scheduling.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dirty, currentSerialized, failedSnapshot]);
+  }, [dirty, currentSerialized, failedSnapshot, saveState]);
 
   // Warn before closing the tab when changes are not saved yet.
   const shouldWarnUnload = dirty && touchedRef.current;
@@ -522,31 +677,43 @@ export function StudioWorkspace({
     meta,
   };
   useEffect(() => {
+    if (!registerFlush) return;
+    registerFlush(() => saveNowRef.current());
+    return () => registerFlush(null);
+  }, [registerFlush]);
+
+  // Flush a pending edit when the Studio unmounts without a registered parent flush.
+  useEffect(() => {
     return () => {
       const latest = latestRef.current;
-      if (!latest.touched || !latest.dirty || latest.saveState !== "idle") return;
-      let lastAnalysis: StudioAnalysis["snapshot"] | undefined;
-      try {
-        lastAnalysis = analyzeStudioDesign(latest.document).snapshot;
-      } catch {
-        lastAnalysis = undefined;
-      }
-      const design: StudioDesign = {
-        id: latest.meta.id,
-        projectId,
-        name: latest.document.name.trim() || "Untitled assembly",
-        version: latest.meta.version,
-        createdAt: latest.meta.createdAt,
-        updatedAt: nowIso(),
-        components: latest.document.components,
-        connections: latest.document.connections,
-        ...(lastAnalysis ? { lastAnalysis } : {}),
-      };
-      void onSaveDesignRef.current(design);
+      if (!latest.touched || !latest.dirty) return;
+      void saveNowRef.current();
     };
-    // Flush only when leaving the Studio; the latest values come from the ref.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Flush only when leaving the Studio; the latest values come from refs.
   }, []);
+
+  // Locate components requested by Blueprint or a Roadmap task.
+  useEffect(() => {
+    if (!externalFocusRequest) return;
+    const validIds = externalFocusRequest.instanceIds.filter((id) =>
+      historyRef.current.present.components.some((component) => component.id === id),
+    );
+    if (validIds.length > 0) {
+      setSelectedId(validIds[0]);
+      setSelectedConnectionId(null);
+      setFocusedIssueId(null);
+      setDraft(null);
+      setConnectionMode(false);
+      setSnapPreview(null);
+      snapPreviewRef.current = null;
+      setToolMode("select");
+      setOpenPanel("properties");
+      focusInstances(validIds, "warning");
+    }
+    onFocusRequestHandled?.();
+    // Only a new external request should move the camera.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalFocusRequest?.nonce]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -638,6 +805,20 @@ export function StudioWorkspace({
     setConnectionMode(false);
     setDraft(null);
     setAdjustmentNotice(null);
+    clearEngineeringSelection();
+  }
+
+  function handleReplaceComponent(instanceId: string, catalogComponentId: string) {
+    const current = historyRef.current;
+    const next = replaceCatalogInDocument(current.present, instanceId, catalogComponentId);
+    if (!next) return;
+    applyHistory(commitStudioDocument(current, next));
+    touchedRef.current = true;
+    setSelectedId(instanceId);
+    setSelectedConnectionId(null);
+    setConnectionMode(false);
+    setDraft(null);
+    setAdjustmentNotice("Component replaced. BOM, budget, checks, and build tasks update on save.");
     clearEngineeringSelection();
   }
 
@@ -1153,11 +1334,21 @@ export function StudioWorkspace({
     : 0;
 
   const libraryPanel = (
-    <ComponentLibraryPanel
+    <StudioLibraryPanel
       query={libraryQuery}
       onQueryChange={setLibraryQuery}
+      groupId={libraryGroup}
+      onGroupChange={(value) => {
+        setLibraryGroup(value);
+        setLibraryCategory("all");
+        setLibraryFilters({});
+      }}
       categoryId={libraryCategory}
       onCategoryChange={setLibraryCategory}
+      filters={libraryFilters}
+      onFiltersChange={setLibraryFilters}
+      sort={librarySort}
+      onSortChange={setLibrarySort}
       results={results}
       previewComponent={previewComponent}
       onPreview={(componentId) =>
@@ -1198,6 +1389,7 @@ export function StudioWorkspace({
       onDesignNameChange={handleDesignNameChange}
       onDuplicate={handleDuplicate}
       onDelete={handleDelete}
+      onReplaceComponent={handleReplaceComponent}
       onTransformStart={handleTransformStart}
       onTransformChange={handleTransformLive}
       onTransformEnd={() => handleTransformEnd("")}
@@ -1268,6 +1460,34 @@ export function StudioWorkspace({
             </button>
             <button
               type="button"
+              data-testid="studio-simulate-button"
+              aria-pressed={simulationOpen}
+              onClick={() => {
+                setPreviewMode(false);
+                setSimulationOpen(true);
+              }}
+              className={cn(
+                "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                simulationOpen
+                  ? "border-accent/50 bg-accent/10 text-accent"
+                  : "border-line bg-surface-raised text-ink-muted hover:text-ink",
+              )}
+            >
+              <Activity className="h-3.5 w-3.5" aria-hidden />
+              Simulate
+            </button>
+            {onViewBlueprint ? (
+              <button
+                type="button"
+                onClick={onViewBlueprint}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-line bg-surface-raised px-2.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+              >
+                View Blueprint
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            ) : null}
+            <button
+              type="button"
               aria-pressed={previewMode}
               onClick={togglePreviewMode}
               className={cn(
@@ -1292,6 +1512,31 @@ export function StudioWorkspace({
               Save design
             </Button>
           </div>
+        </div>
+
+        <div
+          data-testid="studio-header-design-summary"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-1.5 font-mono text-[10px] text-ink-muted"
+        >
+          <span>{summary.componentCount} placed</span>
+          <StudioSummaryMetrics summary={summary} />
+          <span>
+            {summary.boundingBoxCm
+              ? `${summary.boundingBoxCm.x} × ${summary.boundingBoxCm.y} × ${summary.boundingBoxCm.z} cm`
+              : "Dimensions unknown"}
+          </span>
+          <span>
+            Validation:{" "}
+            {!analysis
+              ? "checking"
+              : analysis.snapshot.status === "pass"
+                ? "passed"
+                : analysis.snapshot.status === "warning"
+                  ? "warnings"
+                  : analysis.snapshot.status === "fail"
+                    ? "failed"
+                    : "unknown"}
+          </span>
         </div>
 
         {!previewMode ? (
@@ -1341,6 +1586,39 @@ export function StudioWorkspace({
         ) : null}
       </header>
 
+      {!previewMode && changeSummary ? (
+        <div
+          role="status"
+          data-testid="studio-change-summary"
+          className="flex shrink-0 flex-wrap items-start justify-between gap-2 border-b border-accent/30 bg-accent/[0.06] px-3 py-2"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-medium text-ink">
+              {changeSummary.title} · Revision {changeSummary.revision}
+            </p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-ink-muted">{changeSummary.summary}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {onViewBlueprint ? (
+              <button
+                type="button"
+                onClick={onViewBlueprint}
+                className="min-h-8 rounded border border-accent/45 bg-accent/10 px-2 text-[11px] font-medium text-accent hover:bg-accent/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+              >
+                Review affected systems
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setChangeSummary(null)}
+              className="min-h-8 rounded px-1.5 text-[11px] text-ink-faint hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {saveError ? (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-danger/25 bg-danger-soft/40 px-3 py-2" role="alert">
           <p className="min-w-0 flex-1 text-xs leading-relaxed text-ink">
@@ -1372,6 +1650,30 @@ export function StudioWorkspace({
         />
       ) : null}
 
+      {simulationOpen ? (
+        <StudioSimulationEnvironment
+          projectId={projectId}
+          projectTitle={projectTitle}
+          designName={designName}
+          design={simulationDesign}
+          studioComponents={document.components}
+          studioConnections={document.connections}
+          savedRuns={simulationRuns ?? []}
+          initialRequest={simulationRequest ?? null}
+          onRequestHandled={onSimulationRequestHandled}
+          onResolveDesignForSimulation={resolveDesignForSimulation}
+          onSaveSimulationRun={
+            onSaveSimulationRun ??
+            (async () => ({
+              saved: false,
+              error: "Saving simulation results is unavailable for this project.",
+            }))
+          }
+          onApplyProposedChange={handleApplySimulationChange}
+          onInspectComponent={handleInspectFromSimulation}
+          onReturnToAssembly={() => setSimulationOpen(false)}
+        />
+      ) : (
       <div
         className={cn(
           "flex min-h-0 flex-1",
@@ -1806,8 +2108,11 @@ export function StudioWorkspace({
           </aside>
         ) : null}
       </div>
+      )}
 
-      <StudioStatusBar summary={summary} saveStatusLabel={saveStatus === "saved" ? "SAVED." : saveStatus === "saving" ? "SAVING..." : saveStatus === "error" ? "SAVE FAILED" : "UNSAVED CHANGES"} />
+      {!simulationOpen ? (
+        <StudioStatusBar summary={summary} saveStatusLabel={saveStatus === "saved" ? "SAVED." : saveStatus === "saving" ? "SAVING..." : saveStatus === "error" ? "SAVE FAILED" : "UNSAVED CHANGES"} />
+      ) : null}
     </section>
   );
 }

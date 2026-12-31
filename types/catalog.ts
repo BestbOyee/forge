@@ -1,9 +1,14 @@
 /**
- * Structured component catalog types for FORGE Phase 3.
+ * Structured component catalog types for FORGE.
  *
  * The catalog is global, read-only reference data stored separately from
  * project selections. Project components reference a catalog record by id but
  * never modify it.
+ *
+ * Phase 5 expands the catalog with explicit subcategories, catalog groups,
+ * field-level provenance, geometry metadata, interfaces, and procurement
+ * references. All new fields are optional so existing saved projects and
+ * catalog records stay compatible.
  */
 
 export const CATALOG_DISCIPLINES = [
@@ -16,6 +21,34 @@ export const CATALOG_DISCIPLINES = [
 ] as const;
 export type CatalogDiscipline = (typeof CATALOG_DISCIPLINES)[number];
 
+/** Top-level library groups used for hierarchical navigation and reporting. */
+export const CATALOG_GROUPS = [
+  "electronics",
+  "motors-actuators",
+  "sensors-instrumentation",
+  "power-systems",
+  "mechanical",
+  "structural-materials",
+  "robotics-motion",
+  "aerospace",
+  "environmental",
+  "tools-connectors",
+] as const;
+export type CatalogGroup = (typeof CATALOG_GROUPS)[number];
+
+export const CATALOG_GROUP_LABELS: Record<CatalogGroup, string> = {
+  electronics: "Electronics and microcontrollers",
+  "motors-actuators": "Motors and actuators",
+  "sensors-instrumentation": "Sensors and instrumentation",
+  "power-systems": "Power systems and batteries",
+  mechanical: "Mechanical components and hardware",
+  "structural-materials": "Structural materials and components",
+  "robotics-motion": "Robotics and motion systems",
+  aerospace: "Aerospace components",
+  environmental: "Environmental engineering",
+  "tools-connectors": "Tools, connectors, and supporting hardware",
+};
+
 export const CATALOG_VERIFICATION_STATUSES = [
   "verified",
   "partially-verified",
@@ -24,10 +57,15 @@ export const CATALOG_VERIFICATION_STATUSES = [
 ] as const;
 export type CatalogVerificationStatus = (typeof CATALOG_VERIFICATION_STATUSES)[number];
 
+/** Field-level confidence status used in provenance records. */
+export const CATALOG_DATA_CONFIDENCE = ["verified", "estimated", "unknown"] as const;
+export type CatalogDataConfidence = (typeof CATALOG_DATA_CONFIDENCE)[number];
+
 export const CATALOG_SOURCE_TYPES = [
   "manufacturer-datasheet",
   "manufacturer-product-page",
   "official-documentation",
+  "distributor-product-page",
   "estimated-reference",
   "student-provided",
 ] as const;
@@ -49,14 +87,26 @@ export type SpecUnit =
   | "mA"
   | "µA"
   | "W"
+  | "mW"
+  | "kW"
+  | "Wh"
+  | "kWh"
   | "mAh"
   | "mm"
   | "cm"
   | "m"
+  | "in"
+  | "mm²"
   | "g"
   | "kg"
   | "kg·cm"
+  | "gf·cm"
+  | "N·m"
+  | "N"
+  | "kN"
   | "rpm"
+  | "m/s"
+  | "°"
   | "Hz"
   | "kHz"
   | "MHz"
@@ -66,12 +116,23 @@ export type SpecUnit =
   | "%RH"
   | "hPa"
   | "mbar"
+  | "Pa"
+  | "kPa"
+  | "bar"
   | "MPa"
+  | "kg/m³"
   | "L/min"
   | "pulses/L"
-  | "N"
-  | "kN"
+  | "lx"
+  | "nm"
+  | "µF"
+  | "nF"
+  | "pF"
+  | "µH"
+  | "mH"
   | "Ω"
+  | "kΩ"
+  | "MΩ"
   | "KB"
   | ":1";
 
@@ -81,14 +142,26 @@ export const SPEC_UNITS: readonly SpecUnit[] = [
   "mA",
   "µA",
   "W",
+  "mW",
+  "kW",
+  "Wh",
+  "kWh",
   "mAh",
   "mm",
   "cm",
   "m",
+  "in",
+  "mm²",
   "g",
   "kg",
   "kg·cm",
+  "gf·cm",
+  "N·m",
+  "N",
+  "kN",
   "rpm",
+  "m/s",
+  "°",
   "Hz",
   "kHz",
   "MHz",
@@ -98,12 +171,23 @@ export const SPEC_UNITS: readonly SpecUnit[] = [
   "%RH",
   "hPa",
   "mbar",
+  "Pa",
+  "kPa",
+  "bar",
   "MPa",
+  "kg/m³",
   "L/min",
   "pulses/L",
-  "N",
-  "kN",
+  "lx",
+  "nm",
+  "µF",
+  "nF",
+  "pF",
+  "µH",
+  "mH",
   "Ω",
+  "kΩ",
+  "MΩ",
   "KB",
   ":1",
 ] as const;
@@ -163,6 +247,8 @@ export interface ElectricalSpecs {
   spiBuses?: number;
   uartBuses?: number;
   maxCurrentPerIoPin?: SpecNumber;
+  /** Connector used for the main electrical connection when documented. */
+  connector?: string;
   regulatedOutputs?: RegulatedOutputSpec[];
 }
 
@@ -174,6 +260,8 @@ export interface PowerSpecs {
   peakDischargeCurrent?: SpecNumber;
   chargeVoltageMax?: SpecNumber;
   chargeCurrentMax?: SpecNumber;
+  energyWh?: SpecNumber;
+  cells?: number;
   chemistry?: string;
   connector?: string;
 }
@@ -184,8 +272,16 @@ export interface MechanicalSpecs {
   lengthMm?: SpecNumber;
   widthMm?: SpecNumber;
   heightMm?: SpecNumber;
+  thicknessMm?: SpecNumber;
   diameterMm?: SpecNumber;
   massG?: SpecNumber;
+  material?: string;
+  densityKgM3?: SpecNumber;
+  tensileStrengthMpa?: SpecNumber;
+  mountingNote?: string;
+  mountingHoleSpacingMm?: SpecNumber;
+  mountingHoleDiameterMm?: SpecNumber;
+  threadSize?: string;
   shaftDiameterMm?: SpecNumber;
   shaftType?: ShaftType;
   shaftLengthMm?: SpecNumber;
@@ -195,6 +291,8 @@ export interface MechanicalSpecs {
   supportedShaftTypes?: ShaftType[];
   supportedBoreMm?: number[];
   gearRatio?: SpecNumber;
+  gearTeeth?: number;
+  gearModuleMm?: SpecNumber;
   stallTorqueKgCm?: SpecNumber;
   ratedTorqueKgCm?: SpecNumber;
   noLoadSpeedRpm?: SpecNumber;
@@ -202,7 +300,14 @@ export interface MechanicalSpecs {
   dynamicLoadRatingN?: SpecNumber;
   staticLoadRatingN?: SpecNumber;
   limitingSpeedRpm?: SpecNumber;
-  mountingNote?: string;
+  forceRatingN?: SpecNumber;
+  strokeLengthMm?: SpecNumber;
+  rotationRangeDeg?: SpecNumber;
+  loadCapacityKg?: SpecNumber;
+  /** Propeller pitch in inches (diameter is the usual inch designation in the name). */
+  propellerPitchIn?: SpecNumber;
+  /** Liquid or air flow rate for pumps, valves, and flow sensors. */
+  flowRateLpm?: SpecNumber;
 }
 
 export const COMMUNICATION_PROTOCOLS = [
@@ -215,6 +320,12 @@ export const COMMUNICATION_PROTOCOLS = [
   "USB",
   "WiFi",
   "Bluetooth",
+  "CAN",
+  "RS485",
+  "1-Wire",
+  "LoRa",
+  "Ethernet",
+  "I2S",
 ] as const;
 export type CommunicationProtocol = (typeof COMMUNICATION_PROTOCOLS)[number];
 
@@ -267,12 +378,104 @@ export interface CatalogResourceRequirements {
   programmingLanguage?: string;
 }
 
+/** Geometry family used by the reusable 3D placeholder model system. */
+export const CATALOG_GEOMETRY_FAMILIES = [
+  "rectangular-enclosure",
+  "cylinder",
+  "wheel",
+  "shaft",
+  "gear",
+  "beam",
+  "plate",
+  "board",
+  "battery",
+  "motor",
+  "sensor",
+  "connector",
+  "panel",
+  "bracket",
+  "fastener",
+  "propeller",
+  "generic",
+] as const;
+export type CatalogGeometryFamily = (typeof CATALOG_GEOMETRY_FAMILIES)[number];
+
+export const CATALOG_GEOMETRY_CONFIDENCE = ["verified", "estimated", "placeholder"] as const;
+export type CatalogGeometryConfidence = (typeof CATALOG_GEOMETRY_CONFIDENCE)[number];
+
+export interface CatalogGeometryMeta {
+  family: CatalogGeometryFamily;
+  /** Future external asset reference such as a local .glb or .gltf file. */
+  modelAsset?: string | null;
+  /** Default orientation in degrees (XYZ) for the reusable primitive. */
+  defaultOrientation?: { x: number; y: number; z: number };
+  defaultScale?: number;
+  /** Connection point ids described by the interface list. */
+  connectionPoints?: string[];
+  geometryConfidence: CatalogGeometryConfidence;
+}
+
+export const CATALOG_INTERFACE_KINDS = [
+  "electrical-power",
+  "electrical-signal",
+  "communication",
+  "shaft",
+  "mounting-hole",
+  "threaded-mount",
+  "structural-join",
+  "fluid-port",
+] as const;
+export type CatalogInterfaceKind = (typeof CATALOG_INTERFACE_KINDS)[number];
+
+export interface CatalogInterface {
+  id: string;
+  kind: CatalogInterfaceKind;
+  type: string;
+  direction?: "in" | "out" | "bidirectional";
+  protocol?: string;
+  connector?: string;
+  notes?: string;
+  sourceIds?: string[];
+}
+
+export interface CatalogFieldProvenance {
+  status: CatalogDataConfidence;
+  sourceIds?: string[];
+  note?: string;
+}
+
+export interface CatalogProvenance {
+  specificationSource: string;
+  datasheetReference: string | null;
+  manufacturerReference: string | null;
+  verificationStatus: CatalogVerificationStatus;
+  lastVerifiedDate: string | null;
+  dataConfidence: CatalogDataConfidence;
+  /** Optional explicit field-level provenance keyed by field path. */
+  fields?: Record<string, CatalogFieldProvenance>;
+}
+
+export interface CatalogProcurement {
+  manufacturerProductUrl: string | null;
+  datasheetUrl: string | null;
+  distributorProductUrl: string | null;
+  /** Manufacturer-reported price when available; never invented. */
+  manufacturerReportedPrice: number | null;
+  priceCurrency: string | null;
+  priceLastCheckedDate: string | null;
+  priceIsEstimate: boolean;
+}
+
 export interface CatalogComponent {
   id: string;
   name: string;
   manufacturer: string | null;
   model: string | null;
   category: string;
+  /** Optional subcategory for hierarchical browsing and relevant filters. */
+  subcategory?: string | null;
+  /** Optional top-level catalog group for navigation and reporting. */
+  group?: CatalogGroup | null;
   disciplines: CatalogDiscipline[];
   description: string;
   primaryFunction: string;
@@ -293,11 +496,18 @@ export interface CatalogComponent {
   lastVerifiedDate: string | null;
   aliases: string[];
   tags: string[];
+  /** ISO date used for "recently added" sorting. */
+  addedAt?: string | null;
+  provenance?: CatalogProvenance | null;
+  procurement?: CatalogProcurement | null;
+  geometry?: CatalogGeometryMeta | null;
+  interfaces?: CatalogInterface[] | null;
 }
 
 export interface CatalogCategory {
   id: string;
   label: string;
+  group?: CatalogGroup;
   disciplines: CatalogDiscipline[];
   description: string;
 }

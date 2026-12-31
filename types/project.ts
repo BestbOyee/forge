@@ -28,7 +28,12 @@ import type {
 import type { EngineeringExperiment } from "./simulation";
 import type { BuildWorkspace } from "./build";
 import type { ProjectRoadmapTasks } from "./workflow";
-import type { StudioDesign } from "./studio";
+import type {
+  StudioDesign,
+  StudioDesignChangeRecord,
+  StudioDesignRevision,
+} from "./studio";
+import type { StudioSimulationRun } from "./studio-simulation";
 
 export const PROJECT_STATUSES = [
   "interpreted",
@@ -140,4 +145,12 @@ export interface EngineeringProject {
   /* Studio Phase 1 extension (optional for projects saved before Studio). */
   /** Saved 3D assembly belonging to this project. */
   studioDesign?: StudioDesign | null;
+  /* Studio Phase 3 extensions (optional for projects saved before Phase 3). */
+  /** Meaningful design revisions, oldest first. Snapshots preserve earlier assemblies. */
+  designRevisions?: StudioDesignRevision[];
+  /** Concise change summaries for meaningful Studio design updates, oldest first. */
+  designChangeHistory?: StudioDesignChangeRecord[];
+  /* Studio Phase 4 extensions (optional for projects saved before Phase 4). */
+  /** Saved deterministic Studio simulation runs, oldest first. Never overwritten. */
+  studioSimulationRuns?: StudioSimulationRun[];
 }

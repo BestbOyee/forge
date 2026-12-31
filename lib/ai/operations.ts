@@ -1,6 +1,10 @@
 import "server-only";
 
 import type {
+  StudioSimulationAiContext,
+  StudioSimulationAiExplanation,
+} from "@/types/studio-simulation";
+import type {
   AssistantMessage,
   AssistantProjectContext,
   AssistantResponse,
@@ -49,6 +53,7 @@ import { buildAssistantPrompt } from "@/lib/ai/prompts/engineering-assistant";
 import { buildBlueprintGuidancePrompt } from "@/lib/ai/prompts/blueprint-guidance";
 import { buildTroubleshootingPrompt } from "@/lib/ai/prompts/troubleshooting";
 import { buildSimulationAnalysisPrompt } from "@/lib/ai/prompts/simulation-analysis";
+import { buildStudioSimulationPrompt } from "@/lib/ai/prompts/studio-simulation";
 import { buildBuildAssistantPrompt } from "@/lib/ai/prompts/build-assistant";
 import {
   buildAssistantSchema,
@@ -58,6 +63,7 @@ import {
   simulationAnalysisSchema,
   type SimulationAnalysisSchemaOutput,
 } from "@/lib/ai/schemas/simulation-analysis-schema";
+import { studioSimulationExplanationSchema } from "@/lib/ai/schemas/studio-simulation-schema";
 import {
   AI_STEP_FALLBACK_NOTE,
   isUnsafeDiagnosticStep,
@@ -913,6 +919,58 @@ export async function explainSimulation(
     maxOutputTokens: 4096,
   });
   return normalizeSimulationAnalysis(raw, input.context);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Studio Phase 4: Simulation result explanation                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Explain deterministic Studio simulation results. The model receives only
+ * actual inputs, outputs, assumptions, warnings, and existing guidance; it
+ * never recomputes or modifies numerical results.
+ */
+export async function explainStudioSimulation(
+  context: StudioSimulationAiContext,
+): Promise<StudioSimulationAiExplanation> {
+  const prompt = buildStudioSimulationPrompt({ context });
+  const raw = await generateStructured({
+    operation: "studio-simulation-explanation",
+    systemInstruction: prompt.systemInstruction,
+    userPrompt: prompt.userPrompt,
+    schema: studioSimulationExplanationSchema,
+    temperature: 0.3,
+    maxOutputTokens: 3072,
+  });
+  const allText = [
+    raw.summary,
+    ...raw.calculatedResults.map((item) => `${item.label} ${item.statement}`),
+    ...raw.engineeringAssumptions,
+    ...raw.suggestedImprovements.map((item) => `${item.title} ${item.rationale} ${item.tradeoff ?? ""}`),
+    ...raw.requiresVerification,
+    ...raw.limitations,
+  ].join(" ");
+  if (containsSimulationSafetyOverclaim(allText)) {
+    throw new AiError(
+      "AI_INVALID_RESPONSE",
+      "The AI explanation overclaimed what the simulation proves. Please try again.",
+    );
+  }
+  return {
+    summary: raw.summary.trim(),
+    calculatedResults: raw.calculatedResults.map((item) => ({
+      label: item.label.trim(),
+      statement: item.statement.trim(),
+    })),
+    engineeringAssumptions: raw.engineeringAssumptions.map((item) => item.trim()),
+    suggestedImprovements: raw.suggestedImprovements.map((item) => ({
+      title: item.title.trim(),
+      rationale: item.rationale.trim(),
+      tradeoff: item.tradeoff ? item.tradeoff.trim() : null,
+    })),
+    requiresVerification: raw.requiresVerification.map((item) => item.trim()),
+    limitations: raw.limitations.map((item) => item.trim()),
+  };
 }
 
 /* -------------------------------------------------------------------------- */

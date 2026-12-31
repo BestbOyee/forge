@@ -1,13 +1,23 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ExternalLink, GitCompareArrows, Info } from "lucide-react";
-import type { CatalogComponent } from "@/types/catalog";
+import {
+  CATALOG_GROUP_LABELS,
+  type CatalogComponent,
+  type CatalogGeometryFamily,
+} from "@/types/catalog";
 import {
   CATALOG_DISCIPLINE_LABELS,
   getCatalogCategory,
   getCategoryLabel,
+  getComponentGroup,
   getComponentRole,
+  getComponentSubcategory,
 } from "@/lib/catalog/categories";
+import { getCatalogAlternatives } from "@/lib/catalog/alternatives";
+import { geometryMetaForComponent } from "@/lib/catalog/geometry";
+import { describeStudioGeometry } from "@/lib/studio/geometry";
 import { CATALOG_COMPONENTS } from "@/lib/catalog/data";
+import { AddToStudioButton } from "@/components/catalog/add-to-studio-button";
 import { buildSpecRows, CATALOG_VERIFICATION_LABELS, formatSourceLine, type SpecRow } from "@/lib/catalog/format";
 import {
   EVIDENCE_CONFIDENCE_LABELS,
@@ -21,6 +31,30 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, SectionLabel
 import { Badge } from "@/components/ui/badge";
 import { CatalogVerificationBadge } from "@/components/catalog/catalog-badges";
 import { formatUsd } from "@/lib/utils/format";
+
+const GEOMETRY_FAMILY_LABELS: Record<CatalogGeometryFamily, string> = {
+  "rectangular-enclosure": "Rectangular enclosure",
+  cylinder: "Cylindrical component",
+  wheel: "Wheel",
+  shaft: "Shaft",
+  gear: "Gear",
+  beam: "Structural beam",
+  plate: "Plate",
+  board: "Board",
+  battery: "Battery pack",
+  motor: "Motor",
+  sensor: "Sensor module",
+  connector: "Connector",
+  panel: "Panel",
+  bracket: "Bracket",
+  fastener: "Fastener",
+  propeller: "Propeller",
+  generic: "Generic placeholder",
+};
+
+function formatAngleVector(vector: { x: number; y: number; z: number }): string {
+  return `${vector.x}°, ${vector.y}°, ${vector.z}°`;
+}
 
 function groupRows(rows: SpecRow[]): { section: string; rows: SpecRow[] }[] {
   const groups: { section: string; rows: SpecRow[] }[] = [];
@@ -87,6 +121,13 @@ export function ComponentDetail({
   const category = getCatalogCategory(component.category);
   const role = getComponentRole(component.category);
   const peers = componentsWithRole(role, catalog).filter((item) => item.id !== component.id);
+  const group = getComponentGroup(component);
+  const subcategory = getComponentSubcategory(component);
+  const geometryMeta = geometryMetaForComponent(component);
+  const geometry = describeStudioGeometry(component);
+  const alternatives = getCatalogAlternatives(component, { catalog, limit: 4 });
+  const provenance = component.provenance ?? null;
+  const procurement = component.procurement ?? null;
   const compareHref =
     peers.length > 0
       ? `/components/compare?ids=${encodeURIComponent([component.id, peers[0].id].join(","))}`
@@ -103,7 +144,13 @@ export function ComponentDetail({
           Component explorer
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <Badge tone="outline">{CATALOG_GROUP_LABELS[group]}</Badge>
           <Badge tone="outline">{getCategoryLabel(component.category)}</Badge>
+          {subcategory && subcategory !== component.category ? (
+            <Badge tone="neutral">
+              {subcategory.replace(/-/g, " ")}
+            </Badge>
+          ) : null}
           {component.disciplines.map((discipline) => (
             <Badge key={discipline} tone="neutral">
               {CATALOG_DISCIPLINE_LABELS[discipline]}
@@ -126,15 +173,22 @@ export function ComponentDetail({
           {[component.manufacturer, component.model].filter(Boolean).join(" · ") ||
             "Manufacturer and model not recorded"}
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Link href={compareHref} className={buttonClasses({ variant: "secondary", size: "sm" })}>
-            <GitCompareArrows className="h-3.5 w-3.5" aria-hidden />
-            Compare with another {getCategoryLabel(component.category).toLowerCase()} part
-          </Link>
-          <Link href="/projects" className={buttonClasses({ variant: "ghost", size: "sm" })}>
-            Open a project to check fit
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-          </Link>
+        <div className="mt-3 space-y-2">
+          <AddToStudioButton
+            componentId={component.id}
+            componentName={component.name}
+            catalogComponentExists={catalog.some((item) => item.id === component.id)}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Link href={compareHref} className={buttonClasses({ variant: "secondary", size: "sm" })}>
+              <GitCompareArrows className="h-3.5 w-3.5" aria-hidden />
+              Compare with another {getCategoryLabel(component.category).toLowerCase()} part
+            </Link>
+            <Link href="/projects" className={buttonClasses({ variant: "ghost", size: "sm" })}>
+              Open a project to check fit
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -296,6 +350,196 @@ export function ComponentDetail({
               </CardContent>
             </Card>
           ) : null}
+
+          {component.interfaces && component.interfaces.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Interfaces and connections</CardTitle>
+                  <CardDescription>
+                    Electrical, mechanical, and structural interfaces recorded for this part. Studio
+                    generates connection points from these records and the component dimensions.
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {component.interfaces.map((entry) => (
+                    <li key={entry.id} className="rounded-md border border-line p-3">
+                      <p className="text-sm font-medium text-ink">
+                        {entry.type.replace(/-/g, " ")}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-ink-faint">
+                        {entry.kind.replace(/-/g, " ")}
+                        {entry.direction ? ` · ${entry.direction}` : ""}
+                      </p>
+                      {entry.connector ? (
+                        <p className="mt-1 text-xs text-ink-muted">Connector: {entry.connector}</p>
+                      ) : null}
+                      {entry.protocol ? (
+                        <p className="mt-0.5 text-xs text-ink-muted">Protocol: {entry.protocol}</p>
+                      ) : null}
+                      {entry.notes ? (
+                        <p className="mt-1 text-xs leading-relaxed text-ink-muted">{entry.notes}</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Interfaces and connections</CardTitle>
+                  <CardDescription>
+                    No explicit interface list is recorded for this part. Compatibility checks use
+                    the recorded specifications and category rules, and unknown combinations are
+                    not marked compatible.
+                  </CardDescription>
+                </div>
+              </CardHeader>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader>
+              <div>
+                <CardTitle>3D geometry</CardTitle>
+                <CardDescription>
+                  Reusable primitive geometry family used in Studio. Models are simplified shape
+                  templates, not manufacturer CAD.
+                </CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              <div>
+                <SectionLabel>Geometry family</SectionLabel>
+                <p className="mt-1 text-sm font-medium text-ink">
+                  {GEOMETRY_FAMILY_LABELS[geometryMeta.family]}
+                </p>
+              </div>
+              <div>
+                <SectionLabel>Geometry confidence</SectionLabel>
+                <p className="mt-1 text-sm font-medium text-ink">
+                  {geometry.geometryConfidence === "verified"
+                    ? "Verified dimensions"
+                    : geometry.geometryConfidence === "estimated"
+                      ? "Estimated from catalog dimensions"
+                      : "Approximate placeholder"}
+                </p>
+              </div>
+              <div>
+                <SectionLabel>Dimensions in Studio</SectionLabel>
+                <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                  {geometry.dimensionsLabel}
+                </p>
+              </div>
+              <div>
+                <SectionLabel>Model reference</SectionLabel>
+                <p className="mt-1 break-all font-mono text-xs text-ink-muted">
+                  {geometry.modelReference}
+                </p>
+              </div>
+              <div>
+                <SectionLabel>Default orientation</SectionLabel>
+                <p className="mt-1 font-mono text-xs text-ink-muted">
+                  {formatAngleVector(geometry.defaultOrientation)} · scale {geometry.defaultScale}
+                </p>
+              </div>
+              <div>
+                <SectionLabel>External model asset</SectionLabel>
+                <p className="mt-1 break-all font-mono text-xs text-ink-muted">
+                  {geometry.modelAsset ?? "None — primitive template only"}
+                </p>
+              </div>
+              {geometryMeta.connectionPoints && geometryMeta.connectionPoints.length > 0 ? (
+                <div className="sm:col-span-2">
+                  <SectionLabel>Connection point ids</SectionLabel>
+                  <p className="mt-1 font-mono text-xs text-ink-muted">
+                    {geometryMeta.connectionPoints.join(", ")}
+                  </p>
+                </div>
+              ) : null}
+              <p className="text-[11px] leading-relaxed text-ink-faint sm:col-span-2">
+                Studio places one instance per item in your design. Detailed GLB or GLTF assets can
+                be added later per record without loading them into the library list.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div>
+                <CardTitle>Catalog alternatives</CardTitle>
+                <CardDescription>
+                  Parts with a similar role, ranked by relevant known specifications. Inspect the
+                  tradeoffs before changing anything in your design. FORGE never replaces a part
+                  automatically.
+                </CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {alternatives.length === 0 ? (
+                <p className="rounded-md border border-dashed border-line px-4 py-4 text-sm text-ink-muted">
+                  No other catalog component with a similar role and enough recorded data was found.
+                </p>
+              ) : (
+                <ul className="space-y-3">
+                  {alternatives.map((alternative) => (
+                    <li
+                      key={alternative.component.id}
+                      className="rounded-md border border-line p-3"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <Link
+                            href={`/components/${alternative.component.id}`}
+                            className="text-sm font-medium text-ink hover:text-info hover:underline"
+                          >
+                            {alternative.component.name}
+                          </Link>
+                          <p className="mt-0.5 text-xs text-ink-faint">
+                            {[alternative.component.manufacturer, alternative.component.model]
+                              .filter(Boolean)
+                              .join(" · ") || "Manufacturer and model not recorded"}{" "}
+                            · {getCategoryLabel(alternative.component.category)}
+                          </p>
+                        </div>
+                        <Link
+                          href={`/components/${alternative.component.id}`}
+                          className="text-xs font-medium text-info underline underline-offset-2 hover:text-ink"
+                        >
+                          Inspect
+                        </Link>
+                      </div>
+                      {alternative.tradeoffs.length > 0 ? (
+                        <ul className="mt-2 space-y-1">
+                          {alternative.tradeoffs.map((tradeoff) => (
+                            <li
+                              key={tradeoff}
+                              className="text-xs leading-relaxed text-ink-muted"
+                            >
+                              {tradeoff}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-2 text-xs text-ink-faint">
+                          No comparable known specifications to rank tradeoffs yet.
+                        </p>
+                      )}
+                      {alternative.notes.map((note) => (
+                        <p key={note} className="mt-1.5 text-[11px] leading-relaxed text-ink-faint">
+                          {note}
+                        </p>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
         <aside className="min-w-0 space-y-5 lg:col-span-4">
@@ -361,6 +605,103 @@ export function ComponentDetail({
               </div>
             </CardContent>
           </Card>
+
+          {provenance || procurement ? (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Provenance and procurement</CardTitle>
+                  <CardDescription>
+                    How the data was sourced. Field-level statuses appear with each specification.
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {provenance ? (
+                  <div className="space-y-1.5 text-xs leading-relaxed text-ink-muted">
+                    <div>
+                      <SectionLabel>Specification source</SectionLabel>
+                      <p className="mt-1">{provenance.specificationSource}</p>
+                    </div>
+                    <div>
+                      <SectionLabel>Data confidence</SectionLabel>
+                      <p className="mt-1 capitalize">
+                        {provenance.dataConfidence}
+                        {provenance.verificationStatus
+                          ? ` · record status ${provenance.verificationStatus}`
+                          : ""}
+                      </p>
+                    </div>
+                    {provenance.datasheetReference ? (
+                      <div>
+                        <SectionLabel>Datasheet reference</SectionLabel>
+                        <p className="mt-1 break-all">{provenance.datasheetReference}</p>
+                      </div>
+                    ) : null}
+                    {provenance.manufacturerReference ? (
+                      <div>
+                        <SectionLabel>Manufacturer reference</SectionLabel>
+                        <p className="mt-1 break-all">{provenance.manufacturerReference}</p>
+                      </div>
+                    ) : null}
+                    {provenance.lastVerifiedDate ? (
+                      <p className="text-[11px] text-ink-faint">
+                        Last verified {provenance.lastVerifiedDate}
+                      </p>
+                    ) : null}
+                    {provenance.fields && Object.keys(provenance.fields).length > 0 ? (
+                      <p className="text-[11px] text-ink-faint">
+                        Field-level provenance recorded for {Object.keys(provenance.fields).length}{" "}
+                        fields (mixed statuses are shown per field above).
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+                {procurement ? (
+                  <div className="space-y-2 border-t border-line pt-3 text-xs leading-relaxed text-ink-muted">
+                    {procurement.manufacturerProductUrl ? (
+                      <a
+                        href={procurement.manufacturerProductUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 break-all text-info underline decoration-info/40 underline-offset-2 hover:text-ink"
+                      >
+                        Manufacturer product page
+                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
+                      </a>
+                    ) : null}
+                    {procurement.datasheetUrl ? (
+                      <a
+                        href={procurement.datasheetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 break-all text-info underline decoration-info/40 underline-offset-2 hover:text-ink"
+                      >
+                        Datasheet
+                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
+                      </a>
+                    ) : null}
+                    {procurement.distributorProductUrl ? (
+                      <a
+                        href={procurement.distributorProductUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 break-all text-info underline decoration-info/40 underline-offset-2 hover:text-ink"
+                      >
+                        Distributor listing
+                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
+                      </a>
+                    ) : null}
+                    <p className="text-[11px]">
+                      {procurement.manufacturerReportedPrice != null
+                        ? `Manufacturer-reported price: ${procurement.priceCurrency ?? "USD"} ${procurement.manufacturerReportedPrice.toFixed(2)}${procurement.priceIsEstimate ? " (estimate; prices change)" : ""}${procurement.priceLastCheckedDate ? ` · checked ${procurement.priceLastCheckedDate}` : ""}`
+                        : "No manufacturer-reported price is stored. Pricing is unavailable and FORGE does not invent one."}
+                    </p>
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
 
           <Card>
             <CardHeader>

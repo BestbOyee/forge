@@ -221,6 +221,8 @@ export interface StudioDesign {
   projectId: string;
   name: string;
   version: number;
+  /** Meaningful design revision. Drag-only changes keep the current revision. */
+  revision?: number;
   createdAt: string;
   updatedAt: string;
   components: StudioComponentInstance[];
@@ -230,10 +232,100 @@ export interface StudioDesign {
   lastAnalysis?: StudioAnalysisSnapshot;
 }
 
+/**
+ * Which project systems a Studio design change affects. Used to recalculate only
+ * the needed derived views and to explain the impact in plain language.
+ */
+export type StudioDesignImpactCategory =
+  | "inventory"
+  | "cost"
+  | "mass"
+  | "spatial"
+  | "connection"
+  | "compatibility"
+  | "build-plan";
+
+export interface StudioDesignChangeImpact {
+  inventory: boolean;
+  cost: boolean;
+  mass: boolean;
+  spatial: boolean;
+  connection: boolean;
+  compatibility: boolean;
+  buildPlan: boolean;
+  categories: StudioDesignImpactCategory[];
+}
+
+/** One concise, persisted summary of a meaningful Studio design change. */
+export interface StudioDesignChangeRecord {
+  id: string;
+  projectId: string;
+  at: string;
+  designId: string;
+  /** Design revision after this change. A move keeps the current revision. */
+  revision: number;
+  kind: "add" | "remove" | "replace" | "move" | "connection" | "revision" | "mixed";
+  title: string;
+  summary: string;
+  addedInstanceIds: string[];
+  removedInstanceIds: string[];
+  replacedInstanceIds: string[];
+  movedInstanceIds: string[];
+  connectionChanges: { added: number; removed: number };
+  massDeltaG: number | null;
+  costDeltaUsd: number | null;
+  addedCatalogComponentIds: string[];
+  removedCatalogComponentIds: string[];
+  affectedSystems: StudioDesignImpactCategory[];
+  newBuildTaskIds: string[];
+  reviewTaskIds: string[];
+  reviewReasons: string[];
+  revisionCreated: boolean;
+}
+
+/** Full snapshot stored with a named or meaningful design revision. */
+export interface StudioDesignRevisionSnapshot {
+  name: string;
+  components: StudioComponentInstance[];
+  connections: StudioConnection[];
+}
+
+export interface StudioDesignRevisionSummary {
+  componentCount: number;
+  knownMassG: number;
+  unknownMassCount: number;
+  knownCostUsd: number;
+  unknownCostCount: number;
+  costStatus: "complete" | "estimated" | "incomplete" | "unknown";
+  massStatus: "complete" | "estimated" | "incomplete" | "unknown";
+  dimensionsCm: { x: number; y: number; z: number } | null;
+}
+
+export interface StudioDesignRevision {
+  id: string;
+  revision: number;
+  designId: string;
+  createdAt: string;
+  label: string;
+  description: string;
+  explicit: boolean;
+  snapshot: StudioDesignRevisionSnapshot;
+  summary: StudioDesignRevisionSummary;
+}
+
+export interface StudioSaveOptions {
+  /** Create a new revision even when the geometry and inventory did not change. */
+  explicitRevision?: boolean;
+  /** Optional short label for an explicit or named revision. */
+  revisionLabel?: string;
+}
+
 /** Result returned by the project workspace when a Studio design is saved. */
 export interface StudioSaveResult {
   saved: boolean;
   design?: StudioDesign;
+  /** Summary of the meaningful change made by this save, when there was one. */
+  change?: StudioDesignChangeRecord | null;
   error?: string;
 }
 

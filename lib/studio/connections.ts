@@ -54,10 +54,16 @@ import { createId, nowIso } from "@/lib/utils/id";
 const BOARD_CATEGORIES = new Set([
   "development-board",
   "microcontroller",
+  "single-board-computer",
   "flight-controller",
   "data-acquisition",
   "environmental-controller",
   "communication-module",
+  "display",
+  "adc-dac",
+  "level-shifter",
+  "breadboard",
+  "educational-propulsion",
 ]);
 
 const MOTOR_DRIVER_CATEGORIES = new Set(["motor-driver", "motor-controller"]);
@@ -72,8 +78,8 @@ const SENSOR_CATEGORIES = new Set([
   "water-quality-sensor",
   "flow-sensor",
 ]);
-const STRUCTURAL_CATEGORIES = new Set(["structural-material", "frame", "chassis"]);
-const PASSIVE_CATEGORIES = new Set(["resistor", "capacitor", "transistor"]);
+const STRUCTURAL_CATEGORIES = new Set(["structural-material", "frame", "chassis", "panel", "airframe", "linear-motion"]);
+const PASSIVE_CATEGORIES = new Set(["resistor", "capacitor", "transistor", "diode", "led"]);
 
 function specNominal(spec: SpecNumber | undefined | null): number | null {
   const value = specBounds(spec).nominal;
@@ -403,6 +409,26 @@ export function getConnectionPointsForInstance(
     return points;
   }
 
+  if (category === "coupling") {
+    const bores = mechanical?.supportedBoreMm ??
+      (specNominal(mechanical?.boreDiameterMm) != null ? [specNominal(mechanical?.boreDiameterMm)!] : undefined);
+    for (const side of ["left", "right"] as const) {
+      add(`${side}-shaft`, {
+        name: side === "left" ? "Left coupling bore" : "Right coupling bore",
+        type: "shaft-coupling",
+        accepts: ["shaft-coupling"],
+        localPosition: { x: side === "left" ? -box.x / 2 : box.x / 2, y: 0, z: 0 },
+        localDirection: { x: side === "left" ? -1 : 1, y: 0, z: 0 },
+        direction: "in",
+        dimensions: {
+          dimensionsKnown,
+          ...(bores?.length ? { supportedBoreMm: bores } : {}),
+        },
+      });
+    }
+    return points;
+  }
+
   if (category === "battery") {
     add("power", {
       name: "Battery power output",
@@ -417,9 +443,9 @@ export function getConnectionPointsForInstance(
     return points;
   }
 
-  if (category === "power-supply") {
+  if (category === "power-supply" || category === "solar-panel") {
     add("power", {
-      name: "Power supply output",
+      name: category === "solar-panel" ? "Solar panel output" : "Power supply output",
       type: "electrical-power",
       accepts: ["electrical-power"],
       localPosition: { x: 0, y: box.y / 2, z: 0 },

@@ -302,6 +302,8 @@ export function completeBuildTask(
     progressNote: null,
     blockedReason: null,
     revisionReason: null,
+    designReviewRequired: false,
+    designReviewReason: null,
     notes,
     updatedAt: timestamp,
   };
@@ -351,6 +353,8 @@ export function reopenBuildTask(
     progressNote: null,
     blockedReason: null,
     revisionReason: null,
+    designReviewRequired: false,
+    designReviewReason: null,
     updatedAt: timestamp,
   };
   const nextTasks = tasks.map((item) => (item.id === taskId ? reopened : item));

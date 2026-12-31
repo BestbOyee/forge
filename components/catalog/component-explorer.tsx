@@ -6,20 +6,34 @@ import { ArrowRight, Search, SlidersHorizontal, X } from "lucide-react";
 import type {
   CatalogComponent,
   CatalogDiscipline,
+  CatalogGroup,
   CatalogVerificationStatus,
   CommunicationProtocol,
 } from "@/types/catalog";
-import { CATALOG_DISCIPLINES, CATALOG_VERIFICATION_STATUSES, COMMUNICATION_PROTOCOLS } from "@/types/catalog";
+import {
+  CATALOG_DISCIPLINES,
+  CATALOG_GROUPS,
+  CATALOG_GROUP_LABELS,
+  CATALOG_VERIFICATION_STATUSES,
+  COMMUNICATION_PROTOCOLS,
+} from "@/types/catalog";
 import {
   CATALOG_CATEGORIES,
   CATALOG_DISCIPLINE_LABELS,
+  getCategoryGroup,
   getCategoryLabel,
 } from "@/lib/catalog/categories";
 import { CATALOG_COMPONENTS } from "@/lib/catalog/data";
 import { formatSpecNumber, CATALOG_VERIFICATION_LABELS } from "@/lib/catalog/format";
 import { EVIDENCE_CONFIDENCE_LABELS, catalogEvidenceConfidence } from "@/lib/engineering/labels";
 import { EvidenceLabelBadge } from "@/components/engineering/badges";
-import { catalogStats, filterCatalog, sortCatalog, type CatalogSort } from "@/lib/catalog/search";
+import {
+  catalogStats,
+  filterCatalog,
+  listCatalogManufacturers,
+  sortCatalog,
+  type CatalogSort,
+} from "@/lib/catalog/search";
 import { buttonClasses } from "@/components/ui/button";
 import { Select, Input } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -27,6 +41,7 @@ import { CatalogVerificationBadge } from "@/components/catalog/catalog-badges";
 import { formatUsd } from "@/lib/utils/format";
 
 const MAX_COMPARE = 4;
+const PAGE_SIZE = 24;
 
 function primarySpecs(component: CatalogComponent): string[] {
   const out: string[] = [];
@@ -148,37 +163,63 @@ function ComponentCard({
 export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: CatalogComponent[] }) {
   const [query, setQuery] = useState("");
   const [discipline, setDiscipline] = useState<CatalogDiscipline | "all">("all");
+  const [group, setGroup] = useState<CatalogGroup | "all">("all");
+  const [manufacturer, setManufacturer] = useState<string>("all");
+  const [voltageText, setVoltageText] = useState("");
   const [category, setCategory] = useState<string>("all");
   const [verification, setVerification] = useState<CatalogVerificationStatus | "all">("all");
   const [protocol, setProtocol] = useState<CommunicationProtocol | "all">("all");
   const [sort, setSort] = useState<CatalogSort>("name");
   const [compareIds, setCompareIds] = useState<string[]>([]);
+  const voltageV = voltageText.trim() !== "" && Number.isFinite(Number(voltageText)) ? Number(voltageText) : null;
 
   const stats = useMemo(() => catalogStats(catalog), [catalog]);
+  const manufacturers = useMemo(() => listCatalogManufacturers(catalog), [catalog]);
   const categoryOptions = useMemo(
     () =>
       CATALOG_CATEGORIES.filter(
         (item) =>
           (discipline === "all" || item.disciplines.includes(discipline)) &&
+          (group === "all" || getCategoryGroup(item.id) === group) &&
           catalog.some((component) => component.category === item.id),
       ),
-    [catalog, discipline],
+    [catalog, discipline, group],
   );
 
   const results = useMemo(() => {
     const filtered = filterCatalog(catalog, {
       query,
       discipline,
+      group,
+      manufacturer,
+      voltageV,
       category,
       verification,
       protocol,
     });
-    return sortCatalog(filtered, sort);
-  }, [catalog, query, discipline, category, verification, protocol, sort]);
+    return sortCatalog(filtered, sort, { query });
+  }, [catalog, query, discipline, group, manufacturer, voltageV, category, verification, protocol, sort]);
+
+  // Pagination resets whenever any filter changes, without an effect cascading a render.
+  const filterKey = [query, discipline, group, manufacturer, voltageText, category, verification, protocol, sort].join("\u0000");
+  const [pageState, setPageState] = useState<{ key: string; page: number }>({ key: filterKey, page: 0 });
+  const page = pageState.key === filterKey ? pageState.page : 0;
+  const setPage = (updater: number | ((current: number) => number)) => {
+    const next = typeof updater === "function" ? updater(page) : updater;
+    setPageState({ key: filterKey, page: Math.max(0, next) });
+  };
+  const pageCount = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const visible = results.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const start = results.length === 0 ? 0 : safePage * PAGE_SIZE + 1;
+  const end = Math.min(results.length, (safePage + 1) * PAGE_SIZE);
 
   const activeFilterCount =
     (query.trim() ? 1 : 0) +
     (discipline !== "all" ? 1 : 0) +
+    (group !== "all" ? 1 : 0) +
+    (manufacturer !== "all" ? 1 : 0) +
+    (voltageV != null ? 1 : 0) +
     (category !== "all" ? 1 : 0) +
     (verification !== "all" ? 1 : 0) +
     (protocol !== "all" ? 1 : 0);
@@ -186,6 +227,9 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
   function resetFilters() {
     setQuery("");
     setDiscipline("all");
+    setGroup("all");
+    setManufacturer("all");
+    setVoltageText("");
     setCategory("all");
     setVerification("all");
     setProtocol("all");
@@ -243,7 +287,7 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search name, manufacturer, or model…"
+            placeholder="Search name, maker, model, or spec like 5V…"
             className="pl-9"
           />
         </div>
@@ -263,6 +307,57 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
               </option>
             ))}
           </Select>
+        </div>
+        <div className="lg:col-span-3">
+          <label htmlFor="catalog-group" className="sr-only">
+            Component group
+          </label>
+          <Select
+            id="catalog-group"
+            value={group}
+            onChange={(event) => {
+              const next = event.target.value as CatalogGroup | "all";
+              setGroup(next);
+              if (next !== "all" && category !== "all" && getCategoryGroup(category) !== next) setCategory("all");
+            }}
+          >
+            <option value="all">All groups</option>
+            {CATALOG_GROUPS.map((item) => (
+              <option key={item} value={item}>
+                {CATALOG_GROUP_LABELS[item]}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="lg:col-span-2">
+          <label htmlFor="catalog-manufacturer" className="sr-only">
+            Manufacturer
+          </label>
+          <Select
+            id="catalog-manufacturer"
+            value={manufacturer}
+            onChange={(event) => setManufacturer(event.target.value)}
+          >
+            <option value="all">All manufacturers</option>
+            {manufacturers.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="lg:col-span-2">
+          <label htmlFor="catalog-voltage" className="sr-only">
+            Operating voltage (V)
+          </label>
+          <Input
+            id="catalog-voltage"
+            type="number"
+            inputMode="decimal"
+            value={voltageText}
+            onChange={(event) => setVoltageText(event.target.value)}
+            placeholder="Voltage (V), e.g. 5"
+          />
         </div>
         <div className="lg:col-span-2">
           <label htmlFor="catalog-category" className="sr-only">
@@ -317,7 +412,12 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
               Sort components
             </label>
             <Select id="catalog-sort" value={sort} onChange={(event) => setSort(event.target.value as CatalogSort)}>
+              <option value="relevance">Sort: relevance</option>
               <option value="name">Sort: name</option>
+              <option value="manufacturer">Sort: manufacturer</option>
+              <option value="price">Sort: price</option>
+              <option value="weight">Sort: weight</option>
+              <option value="recently-added">Sort: recently added</option>
               <option value="category">Sort: category</option>
               <option value="verification">Sort: verification</option>
             </Select>
@@ -330,13 +430,13 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
         <div className="flex flex-wrap items-center gap-2">
           <SlidersHorizontal className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
           <p className="text-xs text-ink-muted" aria-live="polite">
-            Showing <span className="font-medium text-ink">{results.length}</span> of {stats.total}{" "}
-            components
+            Showing <span className="font-medium text-ink">{start}–{end}</span> of {results.length}{" "}
+            matching components ({stats.total} total)
           </p>
           <span className="hidden text-ink-faint sm:inline">·</span>
           <p className="w-full text-xs text-ink-faint sm:w-auto">
             {stats.byVerification.verified} verified · {stats.byVerification["partially-verified"]} partially
-            verified · {stats.byVerification.unverified} unverified generic
+            verified · {stats.byVerification.estimated} estimated · {stats.byVerification.unverified} unverified generic
           </p>
           {activeFilterCount > 0 ? (
             <button
@@ -395,7 +495,7 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
             <span>Status &amp; review</span>
           </div>
           <div className="divide-y divide-line">
-            {results.map((component) => (
+            {visible.map((component) => (
               <ComponentCard
                 key={component.id}
                 component={component}
@@ -407,6 +507,34 @@ export function ComponentExplorer({ catalog = CATALOG_COMPONENTS }: { catalog?: 
           </div>
         </div>
       )}
+
+      {results.length > PAGE_SIZE ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-mono text-[11px] text-ink-faint">
+            Page {safePage + 1} of {pageCount}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPage((current) => Math.max(0, current - 1))}
+              disabled={safePage === 0}
+              aria-label="Previous page"
+              className={buttonClasses({ variant: "secondary", size: "sm" })}
+            >
+              Previous page
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
+              disabled={safePage >= pageCount - 1}
+              aria-label="Next page"
+              className={buttonClasses({ variant: "secondary", size: "sm" })}
+            >
+              Next page
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <div className="rounded-md border border-line bg-surface-subtle p-4">
         <p className="font-mono text-[11px] tracking-[0.01em] text-ink-faint">
